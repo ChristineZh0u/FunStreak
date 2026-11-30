@@ -81,8 +81,10 @@ final class SleepSettlerTests: XCTestCase {
 
     func testNightStoreRoundTripsDayKeys() {
         let store = InMemoryNightStore()
-        store.markFailed(date(3, 9))
-        XCTAssertTrue(store.failedNights.contains(date(3, 9)))
+        let habit = UUID()
+        store.markFailed(date(3, 9), habit: habit)
+        XCTAssertTrue(store.failedNights(habit: habit).contains(date(3, 9)))
+        XCTAssertTrue(store.failedNights(habit: UUID()).isEmpty)   // per habit
         XCTAssertEqual(DayKey.string(date(3, 9, 23, 59), calendar: cal), "2026-03-09")
         XCTAssertEqual(DayKey.date("2026-03-09", calendar: cal), date(3, 9))
     }
@@ -96,11 +98,11 @@ final class SleepSettlerTests: XCTestCase {
         model.toggleToday(habit: habit.id)                     // going to bed on 03-10
         XCTAssertEqual(model.sleepStatus(habit: habit.id), .pending)
         XCTAssertEqual(model.current(habit: habit.id), 0)
-        store.markEnded(date(3, 10))
+        store.markEnded(date(3, 10), habit: habit.id)
         clock = date(3, 11, 7, 30)                              // morning
         XCTAssertEqual(model.sleepStatus(habit: habit.id), .passed)
         XCTAssertEqual(model.current(habit: habit.id), 1)
-        store.markFailed(date(3, 10))                           // phone used
+        store.markFailed(date(3, 10), habit: habit.id)            // phone used
         XCTAssertEqual(model.sleepStatus(habit: habit.id), .failed)
         XCTAssertEqual(model.current(habit: habit.id), 0)
     }

@@ -63,12 +63,12 @@ final class StreakCalculatorTests: XCTestCase {
         let model = AppModel(repository: InMemoryRepository(), calculator: calc)
         model.addHabit(name: "Sleep", emoji: "😴")
         let habit = model.data.habits[0]
-        model.addGroup(name: "Fam", habitID: habit.id, memberNames: ["Sam"])
+        model.addGroup(name: "Fam", habitIDs: [habit.id], demoMembers: ["Sam"])
         let group = model.data.groups[0]
         let sam = group.members[1]
-        model.toggleToday(habit: habit.id, member: sam.id)
+        model.toggleToday(habit: habit.id, member: sam.memberID)
         XCTAssertEqual(model.leaderboard(group).first?.member.name, "Sam")
-        model.toggleToday(habit: habit.id, member: sam.id)
-        XCTAssertEqual(model.current(habit: habit.id, member: sam.id), 0)
+        model.toggleToday(habit: habit.id, member: sam.memberID)
+        XCTAssertEqual(model.current(habit: habit.id, member: sam.memberID), 0)
     }
 }

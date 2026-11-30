@@ -17,7 +17,7 @@ struct GroupsView: View {
                         ForEach(model.data.groups) { group in
                             NavigationLink(value: group.id) {
                                 HStack {
-                                    Text(model.habit(group.habitID)?.emoji ?? "⭐️").font(.largeTitle)
+                                    Text(verbatim: group.emoji).font(.largeTitle)
                                     VStack(alignment: .leading) {
                                         Text(group.name).font(.headline)
                                         Text(tr("\(group.members.count) people")).font(.caption).foregroundStyle(.secondary)
@@ -49,7 +49,7 @@ struct GroupDetailView: View {
     let groupID: FriendGroup.ID
 
     var body: some View {
-        if let group = model.group(groupID), let habit = model.habit(group.habitID) {
+        if let group = model.group(groupID), let habit = group.links(of: AppData.meID).first.flatMap({ model.habit($0.habitID) }) {
             List {
                 Section {
                     ForEach(Array(model.leaderboard(group).enumerated()), id: \.element.id) { rank, row in
@@ -120,8 +120,8 @@ struct GroupEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(tr("Create")) {
                         guard let habitID else { return }
-                        model.addGroup(name: name.trimmingCharacters(in: .whitespaces), habitID: habitID,
-                                       memberNames: names.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
+                        model.addGroup(name: name.trimmingCharacters(in: .whitespaces), habitIDs: [habitID],
+                                       demoMembers: names.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || habitID == nil)

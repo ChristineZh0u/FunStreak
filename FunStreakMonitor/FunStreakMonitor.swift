@@ -1,33 +1,30 @@
 import DeviceActivity
 import Foundation
 
-/// Runs in the background while the phone is in its bedtime window.
-/// It only records "limit reached" and "night ended" into the App Group.
+/// Runs in the background while the phone is in a sleep habit's bedtime window.
+/// It only records "limit reached" and "night ended" for that habit into the App Group. It never calls the network.
 class FunStreakMonitor: DeviceActivityMonitor {
     private let store = AppGroupNightStore()
-    private var calendar: Calendar { .current }
 
-    /// The night is named by the day bedtime started, so after midnight it is still yesterday.
-    private func night() -> Date {
-        if let current = store.currentNight { return current }
-        let now = Date()
-        let today = calendar.startOfDay(for: now)
-        // shortcut: without a recorded start, treat the morning hours (before noon) as the previous night.
-        return calendar.component(.hour, from: now) < 12 ? calendar.date(byAdding: .day, value: -1, to: today)! : today
+    /// Activities are named "sleep.<habit uuid>" by the app.
+    private func habitID(_ activity: DeviceActivityName) -> UUID? {
+        let raw = activity.rawValue
+        guard raw.hasPrefix("sleep.") else { return nil }
+        return UUID(uuidString: String(raw.dropFirst("sleep.".count)))
     }
 
-    override func intervalDidStart(for activity: DeviceActivityName) {
-        super.intervalDidStart(for: activity)
-        store.beginNight(calendar.startOfDay(for: Date()))
-    }
+    /// The night is named by the evening it started, also for bedtimes after midnight.
+    private func night() -> Date { NightKey.night(for: Date()).start(in: .current) }
 
     override func eventDidReachThreshold(_ event: DeviceActivityEvent.Name, activity: DeviceActivityName) {
         super.eventDidReachThreshold(event, activity: activity)
-        store.markFailed(night())
+        guard let id = habitID(activity) else { return }
+        store.markFailed(night(), habit: id)
     }
 
     override func intervalDidEnd(for activity: DeviceActivityName) {
         super.intervalDidEnd(for: activity)
-        store.markEnded(night())
+        guard let id = habitID(activity) else { return }
+        store.markEnded(night(), habit: id)
     }
 }
