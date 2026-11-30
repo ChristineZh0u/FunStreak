@@ -45,3 +45,19 @@ enum L10n {
 
 /// Short name for `L10n.string`, used by every view and model.
 func tr(_ value: String.LocalizationValue) -> String { L10n.string(value) }
+
+/// Times of day shown in the chosen app language.
+enum TimeText {
+    static func minutes(_ minutes: Int) -> String {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        let date = c.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: minutes / 60, minute: minutes % 60))!
+        let f = DateFormatter()
+        f.calendar = c
+        f.timeZone = c.timeZone
+        f.locale = L10n.current.locale
+        f.timeStyle = .short
+        f.dateStyle = .none
+        return f.string(from: date)
+    }
+}

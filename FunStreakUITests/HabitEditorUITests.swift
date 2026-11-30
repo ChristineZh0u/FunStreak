@@ -49,3 +49,37 @@ final class HabitEditorUITests: XCTestCase {
         XCTAssertTrue(app.switches["Sleep habit"].exists)
     }
 }
+
+/// M2: create a group with a pretend person and see the group screen.
+final class GroupScreenUITests: XCTestCase {
+    func testCreateGroupAndAllowAJoinRequest() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "1"]
+        app.launch()
+
+        app.buttons["New group"].tap()
+        let name = app.textFields["Family"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        let groupName = "UITest \(Int.random(in: 1000...9999))"
+        name.typeText(groupName)
+        app.buttons["Create"].tap()
+
+        let row = app.staticTexts[groupName]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Group flame"].waitForExistence(timeout: 10))
+
+        let pretend = app.textFields["Name"]
+        for _ in 0..<4 where !pretend.isHittable { app.swipeUp() }
+        pretend.tap()
+        pretend.typeText("Ana")
+        app.buttons["Add a pretend join request"].tap()
+        for _ in 0..<4 where !app.buttons["Allow"].isHittable { app.swipeDown() }
+        XCTAssertTrue(app.staticTexts["Ana wants to join"].waitForExistence(timeout: 5))
+        app.buttons["Allow"].tap()
+        XCTAssertFalse(app.staticTexts["Ana wants to join"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["Ana"].waitForExistence(timeout: 5))
+    }
+}

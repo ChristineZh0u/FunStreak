@@ -117,7 +117,6 @@ enum Migration {
             let days = results.filter { $0.habitID == g.habitID && memberIDs.contains($0.memberID) }.map(\.day)
             // The group "existed" from the day before its first check-in, so its whole history counts.
             let created = (days.min() ?? today).adding(-1)
-            let myDays = results.filter { $0.habitID == g.habitID && $0.memberID == AppData.meID }.map(\.day)
             var people = g.members
             if !people.contains(where: { $0.id == AppData.meID }) { people.insert(AppData.me, at: 0) }
             let isSleep = habits.first { $0.id == g.habitID }?.sleep != nil
@@ -126,7 +125,7 @@ enum Migration {
                 members: people.map { p in
                     Membership(memberID: p.id, name: p.name, joinedAt: now, joinDay: created, state: .approved,
                                isDemo: p.id != AppData.meID, timeZoneID: tz,
-                               heartbeatDays: p.id == AppData.meID ? Set(myDays).union([today]) : [])
+                               heartbeatDays: Set(results.filter { $0.memberID == p.id }.map(\.day)).union([today]))
                 },
                 links: people.map { GroupLink(memberID: $0.id, habitID: g.habitID, isSleep: isSleep, linkedDay: created) },
                 isDemo: true)

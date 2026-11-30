@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Form section in the habit editor for a Sleep habit.
 struct SleepSection: View {
+    @EnvironmentObject private var model: AppModel
     @ObservedObject var draft: HabitEditorState
 
     private var chosenCount: Int {
@@ -15,6 +16,10 @@ struct SleepSection: View {
             if draft.sleepOn {
                 DatePicker(tr("Bedtime"), selection: time($draft.sleep.bedtimeMinutes), displayedComponents: .hourAndMinute)
                 DatePicker(tr("Wake time"), selection: time($draft.sleep.wakeMinutes), displayedComponents: .hourAndMinute)
+                if let rule = model.bedtimeRule(for: draft.habitID) {
+                    Text(tr("Latest bedtime \(TimeText.minutes(rule.latest)), set by \(rule.group)"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Picker(tr("Phone use allowed after bedtime"), selection: $draft.sleep.thresholdMinutes) {
                     ForEach(SleepSettings.thresholdChoices, id: \.self) { Text(tr("\($0) min")).tag($0) }
                 }

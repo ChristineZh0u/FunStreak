@@ -38,7 +38,6 @@ struct GroupStreakRules {
 
     /// No heartbeat on any of the 3 local days before `day`, counting only days from the join day on.
     func isInactive(_ m: Membership, day: LocalDay) -> Bool {
-        guard !m.isDemo else { return false }
         let first = day.adding(-inactiveAfterDays)
         guard first >= m.joinDay else { return false }
         return (1...inactiveAfterDays).allSatisfy { !m.heartbeatDays.contains(day.adding(-$0)) }

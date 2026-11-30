@@ -18,12 +18,15 @@ xcodebuild test -project FunStreak.xcodeproj -scheme FunStreak \
 - Habits: create, edit, delete (name, emoji, daily).
 - Big check-in button, current and best streak.
 - Streak rules in `StreakCalculator` (local calendar day; a missed day resets; today still open keeps yesterday's streak). Unit tests in `FunStreakTests`.
-- Groups: named placeholder members (you are added automatically), one habit per group, leaderboard. Tap a circle to check in for any member (demo).
-- Data behind `FunStreakRepository`. v1 uses a JSON file in Application Support.
+- Groups (local, M2): a group is a set of people; each links their own habits. Group flame, anonymous FlameDay ledger,
+  pretend join requests with Allow / Decline, inactive members greyed out, suggested goal with an optional latest bedtime
+  (up to 03:00), per-habit privacy switches. Rules in `GroupStreakRules` (pure, tested). Old v1 data is migrated with a backup.
+- Data behind `FunStreakRepository`, a JSON file in Application Support (format v2).
+- M0 CloudKit spike: Settings > Developer > CloudKit spike (Debug builds only). Steps in `docs/M0_SPIKE.md`.
 
 ## Next
 
-- Shared backend (CloudKit): a second `FunStreakRepository`, real members and invites.
+- Real sharing with CloudKit (`docs/SHARING_PLAN.md`, M3 onward). Waits for the M0 spike log from two iPhones.
 - Daily reminder notifications.
 - Home screen and lock screen widgets.
 - Per-habit schedules (not only daily), app icon, history calendar.

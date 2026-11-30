@@ -195,6 +195,13 @@ final class AppModel: ObservableObject {
                 d.results.append(DayResult(memberID: member, habitID: habit, day: day, status: .done,
                                            updatedAt: stamp, timeZoneID: tz))
             }
+            // A check-in means that person's app was used today (heartbeat, D1).
+            let today = LocalDay(stamp, in: timeZone)
+            for g in d.groups.indices {
+                if let m = d.groups[g].members.firstIndex(where: { $0.memberID == member }) {
+                    d.groups[g].members[m].heartbeatDays.insert(today)
+                }
+            }
         }
     }
 
@@ -210,7 +217,7 @@ final class AppModel: ObservableObject {
         let me = Membership(memberID: AppData.meID, name: AppData.me.name, joinedAt: stamp, joinDay: day,
                             timeZoneID: tz, heartbeatDays: [day])
         let others = demoMembers.map {
-            Membership(memberID: UUID(), name: $0, joinedAt: stamp, joinDay: day, isDemo: true, timeZoneID: tz)
+            Membership(memberID: UUID(), name: $0, joinedAt: stamp, joinDay: day, isDemo: true, timeZoneID: tz, heartbeatDays: [day])
         }
         let people = [me] + others
         let links = people.flatMap { p in
@@ -224,6 +231,105 @@ final class AppModel: ObservableObject {
 
     func deleteGroup(_ id: FriendGroup.ID) {
         commit { $0.groups.removeAll { $0.id == id } }
+    }
+
+    private func editGroup(_ id: FriendGroup.ID, _ change: (inout FriendGroup) -> Void) {
+        commit { d in
+            if let i = d.groups.firstIndex(where: { $0.id == id }) { change(&d.groups[i]) }
+        }
+    }
+
+    /// A pretend join request, so the approval step can be tried before sync exists.
+    func addPendingDemoMember(group id: FriendGroup.ID, name: String) {
+        let m = Membership(memberID: UUID(), name: name, joinedAt: now(), joinDay: todayKey, state: .pending,
+                           isDemo: true, timeZoneID: timeZone.identifier, heartbeatDays: [todayKey])
+        editGroup(id) { $0.members.append(m) }
+    }
+
+    /// Allow: the person is in from now and counts from their next full day (D2). Their habits are the group's
+    /// suggested goal if there is one, otherwise the same habits I linked (pretend people only).
+    func approve(group id: FriendGroup.ID, member: UUID) {
+        let day = todayKey
+        editGroup(id) { g in
+            guard let i = g.members.firstIndex(where: { $0.memberID == member && $0.state == .pending }) else { return }
+            g.members[i].state = .approved
+            g.members[i].joinedAt = now()
+            g.members[i].joinDay = day
+            let mine = g.links(of: AppData.meID).filter { $0.unlinkedDay == nil }
+            g.links += mine.map { GroupLink(memberID: member, habitID: $0.habitID, isSleep: $0.isSleep, linkedDay: day) }
+        }
+    }
+
+    func decline(group id: FriendGroup.ID, member: UUID) {
+        editGroup(id) { $0.members.removeAll { $0.memberID == member && $0.state == .pending } }
+    }
+
+    func isLinked(group: FriendGroup, habit: Habit.ID) -> Bool {
+        group.links.contains { $0.memberID == AppData.meID && $0.habitID == habit && $0.unlinkedDay == nil }
+    }
+
+    /// Links or unlinks one of my habits. A new link counts from tomorrow; an unlink stops it from tomorrow.
+    func setLinked(group id: FriendGroup.ID, habit: Habit.ID, _ on: Bool) {
+        let day = todayKey
+        let isSleep = self.habit(habit)?.sleep != nil
+        editGroup(id) { g in
+            let open = g.links.firstIndex { $0.memberID == AppData.meID && $0.habitID == habit && $0.unlinkedDay == nil }
+            if on, open == nil {
+                g.links.append(GroupLink(memberID: AppData.meID, habitID: habit, isSleep: isSleep, linkedDay: day))
+            } else if !on, let open {
+                // Linked and unlinked on the same day: it never counted, so drop it.
+                if g.links[open].linkedDay == day { g.links.remove(at: open) } else { g.links[open].unlinkedDay = day }
+            }
+        }
+    }
+
+    func setPrivacy(group id: FriendGroup.ID, habit: Habit.ID, showHistory: Bool, showBedtime: Bool) {
+        editGroup(id) { g in
+            for i in g.links.indices where g.links[i].memberID == AppData.meID && g.links[i].habitID == habit {
+                g.links[i].showHistory = showHistory
+                g.links[i].showBedtime = showBedtime
+            }
+        }
+    }
+
+    /// One tap: makes the group's suggested goal one of my habits and links it.
+    @discardableResult
+    func addSuggestedHabit(group id: FriendGroup.ID) -> Habit? {
+        guard let goal = group(id)?.suggestedGoal else { return nil }
+        let sleep = goal.latestBedtimeMinutes.map { latest in
+            var s = SleepSettings()
+            if !BedtimeRule.allows(bedtime: s.bedtimeMinutes, latest: latest) { s.bedtimeMinutes = latest }
+            return s
+        }
+        let habit = addHabit(name: goal.name, emoji: goal.emoji, sleep: sleep)
+        setLinked(group: id, habit: habit.id, true)
+        return habit
+    }
+
+    /// The strictest latest-bedtime rule among the groups this habit is linked to, and the group that set it (Q8).
+    func bedtimeRule(for habit: Habit.ID) -> (group: String, latest: Int)? {
+        BedtimeRule.strictest(data.groups.compactMap { g in
+            guard isLinked(group: g, habit: habit), let latest = g.suggestedGoal?.latestBedtimeMinutes else { return nil }
+            return (group: g.name, latest: latest)
+        })
+    }
+
+    func myMembership(_ group: FriendGroup) -> Membership? { group.members.first(where: \.isMe) }
+
+    func isInactive(_ member: Membership) -> Bool { rules.isInactive(member, day: todayKey) }
+
+    /// Today's state of one member's habit, for the small chips on the group screen.
+    enum ChipState { case done, waiting, failed, notYet }
+
+    func chipState(habit: Habit.ID, member: UUID) -> ChipState {
+        let day = dayKey(for: habit)
+        guard let r = effectiveResults.first(where: { $0.habitID == habit && $0.memberID == member && $0.day == day }) else { return .notYet }
+        switch r.status {
+        case .none: return .notYet
+        case .failed: return .failed
+        case .passed: return .done
+        case .done: return self.habit(habit)?.sleep != nil ? .waiting : .done
+        }
     }
 
     func group(_ id: FriendGroup.ID) -> FriendGroup? { data.groups.first { $0.id == id } }
