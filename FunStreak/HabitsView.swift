@@ -42,11 +42,11 @@ struct HabitRow: View {
             Text(habit.emoji).font(.largeTitle)
             VStack(alignment: .leading) {
                 Text(habit.name).font(.headline)
-                Text("Best \(model.best(habit: habit.id))").font(.caption).foregroundStyle(.secondary)
+                Text("Best: \(model.best(habit: habit.id)) days").font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             if model.isCheckedInToday(habit: habit.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
-            Text("🔥 \(model.current(habit: habit.id))").font(.title3.bold())
+            Text(verbatim: "🔥 \(model.current(habit: habit.id))").font(.title3.bold())
         }
     }
 }
@@ -64,7 +64,7 @@ struct HabitDetailView: View {
             let done = model.isCheckedInToday(habit: habitID)
             VStack(spacing: 28) {
                 Spacer()
-                Text("🔥 \(model.current(habit: habitID))")
+                Text(verbatim: "🔥 \(model.current(habit: habitID))")
                     .font(.system(size: 64, weight: .heavy, design: .rounded))
                     .contentTransition(.numericText())
                 Text("day streak")
@@ -77,7 +77,7 @@ struct HabitDetailView: View {
                 } label: {
                     VStack(spacing: 6) {
                         Text(habit.emoji).font(.system(size: 80))
-                        Text(done ? "Done today!" : "Tap to check in")
+                        Text(done ? LocalizedStringKey("Done today!") : LocalizedStringKey("Tap to check in"))
                             .font(.title3.bold())
                     }
                     .frame(width: 230, height: 230)
@@ -88,8 +88,8 @@ struct HabitDetailView: View {
                 .buttonStyle(.plain)
                 .scaleEffect(done ? 1.0 : 0.95)
                 .sensoryFeedback(.success, trigger: bounce)
-                .accessibilityLabel(done ? "Undo today's check-in" : "Check in for today")
-                Text("Best streak: \(model.best(habit: habitID))").font(.headline)
+                .accessibilityLabel(done ? String(localized: "Undo today's check-in") : String(localized: "Check in for today"))
+                Text("Best streak: \(model.best(habit: habitID)) days").font(.headline)
                 Spacer()
             }
             .frame(maxWidth: .infinity)
@@ -138,7 +138,7 @@ struct HabitEditor: View {
                 }
                 Section { Label("Every day", systemImage: "calendar") }
             }
-            .navigationTitle(habit == nil ? "New habit" : "Edit habit")
+            .navigationTitle(habit == nil ? LocalizedStringKey("New habit") : LocalizedStringKey("Edit habit"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

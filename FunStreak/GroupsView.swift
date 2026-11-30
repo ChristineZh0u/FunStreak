@@ -10,8 +10,8 @@ struct GroupsView: View {
                 if model.data.groups.isEmpty {
                     ContentUnavailableView("No groups yet", systemImage: "person.3",
                                            description: Text(model.data.habits.isEmpty
-                                                             ? "Make a habit first, then start a group."
-                                                             : "Tap + to start a group with friends."))
+                                                             ? LocalizedStringKey("Make a habit first, then start a group.")
+                                                             : LocalizedStringKey("Tap + to start a group with friends.")))
                 } else {
                     List {
                         ForEach(model.data.groups) { group in
@@ -56,11 +56,11 @@ struct GroupDetailView: View {
                         HStack(spacing: 12) {
                             Text(medal(rank)).font(.title2).frame(width: 36)
                             VStack(alignment: .leading) {
-                                Text(row.member.name).font(.headline)
-                                Text("Best \(row.best)").font(.caption).foregroundStyle(.secondary)
+                                Text(row.member.displayName).font(.headline)
+                                Text("Best: \(row.best) days").font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text("🔥 \(row.current)").font(.title3.bold())
+                            Text(verbatim: "🔥 \(row.current)").font(.title3.bold())
                             Button {
                                 withAnimation { model.toggleToday(habit: habit.id, member: row.member.id) }
                             } label: {
@@ -69,12 +69,12 @@ struct GroupDetailView: View {
                                     .foregroundStyle(row.doneToday ? .green : .gray)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(row.member.name) checked in today")
-                            .accessibilityValue(row.doneToday ? "yes" : "no")
+                            .accessibilityLabel(String(localized: "\(row.member.displayName) checked in today"))
+                            .accessibilityValue(row.doneToday ? String(localized: "Yes") : String(localized: "No"))
                         }
                     }
                 } header: {
-                    Text("\(habit.emoji) \(habit.name)")
+                    Text(verbatim: "\(habit.emoji) \(habit.name)")
                 } footer: {
                     Text("Demo mode: tap a circle to check in for that person today.")
                 }
@@ -103,7 +103,7 @@ struct GroupEditor: View {
                 Section("Group name") { TextField("Family", text: $name) }
                 Section("Habit") {
                     Picker("Habit", selection: $habitID) {
-                        ForEach(model.data.habits) { Text("\($0.emoji) \($0.name)").tag(Optional($0.id)) }
+                        ForEach(model.data.habits) { Text(verbatim: "\($0.emoji) \($0.name)").tag(Optional($0.id)) }
                     }
                 }
                 Section("Friends (you are added for free)") {
