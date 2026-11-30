@@ -29,7 +29,7 @@ struct HabitsView: View {
                 Button { showingNew = true } label: { Image(systemName: "plus") }
                     .accessibilityLabel(tr("New habit"))
             }
-            .sheet(isPresented: $showingNew) { HabitEditor(habit: nil) }
+            .navigationDestination(isPresented: $showingNew) { HabitEditor(habit: nil) }
         }
     }
 }
@@ -118,7 +118,7 @@ struct HabitDetailView: View {
                     Button(tr("Delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }
                 } label: { Image(systemName: "ellipsis.circle") }
             }
-            .sheet(isPresented: $editing) { HabitEditor(habit: habit) }
+            .navigationDestination(isPresented: $editing) { HabitEditor(habit: habit) }
             .confirmationDialog(tr("Delete this habit and its history?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button(tr("Delete"), role: .destructive) { model.deleteHabit(habitID); dismiss() }
             }
@@ -132,68 +132,62 @@ struct HabitEditor: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
     let habit: Habit?
-    @State private var name = ""
-    @State private var emoji = "💪"
-    @State private var sleepOn = false
-    @State private var sleep = SleepSettings()
-    @State private var selection = FamilyActivitySelection()
-    @State private var monitoringMessage: String?
+    /// Owned by this page, created once, so going to the Screen Time page and back keeps the draft.
+    @StateObject private var draft: HabitEditorState
+
+    init(habit: Habit?) {
+        self.habit = habit
+        _draft = StateObject(wrappedValue: HabitEditorState(habit: habit))
+    }
 
     private static let choices = ["💪", "😴", "🏃", "📚", "💧", "🧘", "🥗", "🎸", "🧹", "🚴", "✍️", "🦷"]
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section(tr("Name")) { TextField(tr("Sleep before 11pm"), text: $name) }
-                Section(tr("Emoji")) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
-                        ForEach(Self.choices, id: \.self) { e in
-                            Text(e).font(.largeTitle)
-                                .padding(4)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(e == emoji ? Color.orange.opacity(0.3) : .clear))
-                                .onTapGesture { emoji = e }
-                        }
+        Form {
+            Section(tr("Name")) { TextField(tr("Sleep before 11pm"), text: $draft.name) }
+            Section(tr("Emoji")) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
+                    ForEach(Self.choices, id: \.self) { e in
+                        Text(e).font(.largeTitle)
+                            .padding(4)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(e == draft.emoji ? Color.orange.opacity(0.3) : .clear))
+                            .onTapGesture { draft.emoji = e }
                     }
-                    TextField(tr("Or type your own"), text: $emoji)
-                        .onChange(of: emoji) { _, new in if new.count > 2 { emoji = String(new.suffix(1)) } }
                 }
-                Section { Label(tr("Every day"), systemImage: "calendar") }
-                SleepSection(enabled: $sleepOn, settings: $sleep, selection: $selection)
-                if let monitoringMessage {
-                    Section { Text(monitoringMessage).foregroundStyle(.orange) }
-                }
+                TextField(tr("Or type your own"), text: $draft.emoji)
+                    .onChange(of: draft.emoji) { _, new in if new.count > 2 { draft.emoji = String(new.suffix(1)) } }
             }
-            .navigationTitle(habit == nil ? tr("New habit") : tr("Edit habit"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(tr("Save")) { save() }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
+            Section { Label(tr("Every day"), systemImage: "calendar") }
+            SleepSection(draft: draft)
+            if let problem = draft.problem {
+                Section { Text(problem).foregroundStyle(.orange) }
             }
-            .onAppear {
-                if let habit {
-                    name = habit.name; emoji = habit.emoji
-                    sleepOn = habit.sleep != nil; sleep = habit.sleep ?? SleepSettings()
-                    selection = SelectionStore.load(habit.id)
-                }
+        }
+        .navigationTitle(habit == nil ? tr("New habit") : tr("Edit habit"))
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(tr("Save")) { save() }.disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
     }
 
     private func save() {
-        let n = name.trimmingCharacters(in: .whitespaces)
-        let e = emoji.isEmpty ? "⭐️" : emoji
+        let n = draft.name.trimmingCharacters(in: .whitespaces)
+        let e = draft.emoji.isEmpty ? "⭐️" : draft.emoji
+        let sleep = draft.sleepOn ? draft.sleep : nil
         let saved: Habit
         if var habit {
-            habit.name = n; habit.emoji = e; habit.sleep = sleepOn ? sleep : nil
+            habit.name = n; habit.emoji = e; habit.sleep = sleep
             model.updateHabit(habit)
             saved = habit
         } else {
-            saved = model.addHabit(name: n, emoji: e, sleep: sleepOn ? sleep : nil)
+            saved = model.addHabit(name: n, emoji: e, sleep: sleep)
         }
         // The habit is saved either way. If the phone check cannot start, say why and let the user close.
-        if let message = model.syncMonitoring(for: saved, selection: selection) { monitoringMessage = message }
+        if let message = model.syncMonitoring(for: saved, selection: draft.selection) { draft.problem = message }
         else { dismiss() }
     }
 }

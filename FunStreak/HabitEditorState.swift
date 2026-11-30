@@ -1,0 +1,55 @@
+import FamilyControls
+import Foundation
+
+/// The habit editor's draft. Lives only in the editor until Save, so nothing outside can reset it.
+@MainActor
+final class HabitEditorState: ObservableObject {
+    @Published var name = ""
+    @Published var emoji = "💪"
+    @Published var sleepOn = false
+    @Published var sleep = SleepSettings()
+    @Published var selection = FamilyActivitySelection()
+    /// Shown inside the editor and the Screen Time page when something could not be done.
+    @Published var problem: String?
+
+    init(habit: Habit?) {
+        guard let habit else { return }
+        name = habit.name
+        emoji = habit.emoji
+        sleepOn = habit.sleep != nil
+        sleep = habit.sleep ?? SleepSettings()
+        selection = SelectionStore.load(habit.id)
+    }
+
+    /// Asks for Screen Time access. Returns true when the picker can be shown.
+    /// A failure only sets `problem`; the draft is never touched.
+    func requestAccess(using screenTime: ScreenTimeMonitoring, timeout: Duration = .seconds(20)) async -> Bool {
+        // In the Simulator the request can hang with no answer, so give up after `timeout`.
+        let answered: Bool = await withCheckedContinuation { continuation in
+            let once = ResumeOnce(continuation)
+            Task { @MainActor in
+                do { try await screenTime.requestAuthorization(); once.resume(true) } catch { once.resume(false) }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: timeout)
+                once.resume(false)
+            }
+        }
+        guard answered, screenTime.isAuthorized else {
+            problem = tr("Screen Time access was not granted. It needs a real iPhone, and you can change it in the Settings app.")
+            return false
+        }
+        problem = nil
+        return true
+    }
+}
+
+/// Resumes a continuation with the first answer only. Only touched from main-actor tasks.
+private final class ResumeOnce: @unchecked Sendable {
+    private var continuation: CheckedContinuation<Bool, Never>?
+    init(_ continuation: CheckedContinuation<Bool, Never>) { self.continuation = continuation }
+    func resume(_ value: Bool) {
+        continuation?.resume(returning: value)
+        continuation = nil
+    }
+}

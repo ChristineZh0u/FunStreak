@@ -1,0 +1,75 @@
+import FamilyControls
+import XCTest
+@testable import FunStreak
+
+private struct FailingScreenTime: ScreenTimeMonitoring {
+    struct Denied: Error {}
+    var isAuthorized: Bool { false }
+    func requestAuthorization() async throws { throw Denied() }
+    func startMonitoring(habitID: Habit.ID, settings: SleepSettings, selection: FamilyActivitySelection) throws {}
+    func stopMonitoring(habitID: Habit.ID) {}
+}
+
+private struct GrantingScreenTime: ScreenTimeMonitoring {
+    var isAuthorized: Bool { true }
+    func requestAuthorization() async throws {}
+    func startMonitoring(habitID: Habit.ID, settings: SleepSettings, selection: FamilyActivitySelection) throws {}
+    func stopMonitoring(habitID: Habit.ID) {}
+}
+
+private struct HangingScreenTime: ScreenTimeMonitoring {
+    var isAuthorized: Bool { false }
+    func requestAuthorization() async throws { try await Task.sleep(for: .seconds(3600)) }
+    func startMonitoring(habitID: Habit.ID, settings: SleepSettings, selection: FamilyActivitySelection) throws {}
+    func stopMonitoring(habitID: Habit.ID) {}
+}
+
+@MainActor
+final class HabitEditorStateTests: XCTestCase {
+    private func filledDraft() -> HabitEditorState {
+        let draft = HabitEditorState(habit: nil)
+        draft.name = "Early bird"
+        draft.emoji = "😴"
+        draft.sleepOn = true
+        draft.sleep = SleepSettings(bedtimeMinutes: 22 * 60 + 30, wakeMinutes: 6 * 60, thresholdMinutes: 5)
+        return draft
+    }
+
+    func testDraftIsKeptWhenAccessFails() async {
+        let draft = filledDraft()
+        let ok = await draft.requestAccess(using: FailingScreenTime())
+        XCTAssertFalse(ok)
+        XCTAssertNotNil(draft.problem)
+        XCTAssertEqual(draft.name, "Early bird")
+        XCTAssertEqual(draft.emoji, "😴")
+        XCTAssertTrue(draft.sleepOn)
+        XCTAssertEqual(draft.sleep, SleepSettings(bedtimeMinutes: 22 * 60 + 30, wakeMinutes: 6 * 60, thresholdMinutes: 5))
+    }
+
+    func testHangingRequestGivesUpAndKeepsDraft() async {
+        let draft = filledDraft()
+        let ok = await draft.requestAccess(using: HangingScreenTime(), timeout: .milliseconds(200))
+        XCTAssertFalse(ok)
+        XCTAssertNotNil(draft.problem)
+        XCTAssertEqual(draft.name, "Early bird")
+    }
+
+    func testAccessGrantedClearsTheProblem() async {
+        let draft = filledDraft()
+        draft.problem = "old"
+        let ok = await draft.requestAccess(using: GrantingScreenTime())
+        XCTAssertTrue(ok)
+        XCTAssertNil(draft.problem)
+        XCTAssertEqual(draft.name, "Early bird")
+    }
+
+    func testFailureMessageIsTranslated() async {
+        let key = L10n.storageKey
+        let saved = UserDefaults.standard.string(forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+        UserDefaults.standard.set("zh-Hans", forKey: key)
+        let draft = filledDraft()
+        _ = await draft.requestAccess(using: FailingScreenTime())
+        XCTAssertEqual(draft.problem, "没有获得屏幕使用时间权限。这需要真实的 iPhone，你可以在“设置”App 中更改。")
+    }
+}
