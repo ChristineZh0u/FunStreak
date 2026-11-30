@@ -4,7 +4,7 @@ struct Habit: Identifiable, Codable, Hashable {
     var id = UUID()
     var name: String
     var emoji: String
-    // Daily only in v1.
+    var sleep: SleepSettings?   // set for a Sleep habit. Daily only in v1.
 }
 
 struct Member: Identifiable, Codable, Hashable {

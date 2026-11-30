@@ -15,6 +15,8 @@ struct FunStreakApp: App {
 struct RootView: View {
     @AppStorage(L10n.storageKey) private var languageRaw = AppLanguage.system.rawValue
     @AppStorage("selectedTab") private var tab = 0
+    @Environment(\.scenePhase) private var scenePhase
+    @EnvironmentObject private var model: AppModel
 
     var body: some View {
         TabView(selection: $tab) {
@@ -30,6 +32,7 @@ struct RootView: View {
         }
         // A new id rebuilds the screens so every string is read again in the new language.
         .id(languageRaw)
+        .onChange(of: scenePhase) { _, phase in if phase == .active { model.refresh() } }
         .environment(\.locale, (AppLanguage(rawValue: languageRaw) ?? .system).locale)
     }
 }
