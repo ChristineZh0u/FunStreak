@@ -175,19 +175,8 @@ struct HabitEditor: View {
     }
 
     private func save() {
-        let n = draft.name.trimmingCharacters(in: .whitespaces)
-        let e = draft.emoji.isEmpty ? "⭐️" : draft.emoji
-        let sleep = draft.sleepOn ? draft.sleep : nil
-        let saved: Habit
-        if var habit {
-            habit.name = n; habit.emoji = e; habit.sleep = sleep
-            model.updateHabit(habit)
-            saved = habit
-        } else {
-            saved = model.addHabit(name: n, emoji: e, sleep: sleep)
-        }
-        // The habit is saved either way. If the phone check cannot start, say why and let the user close.
-        if let message = model.syncMonitoring(for: saved, selection: draft.selection) { draft.problem = message }
-        else { dismiss() }
+        // The habit is saved either way. If the phone check cannot start, the message stays and the page stays open.
+        // A second Save updates the same habit (the draft keeps one id), so nothing is added twice.
+        if draft.save(into: model) { dismiss() }
     }
 }

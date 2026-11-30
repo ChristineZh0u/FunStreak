@@ -54,6 +54,28 @@ final class HabitEditorStateTests: XCTestCase {
         XCTAssertEqual(draft.name, "Early bird")
     }
 
+    func testSavingTwiceAfterScreenTimeFailureAddsOneHabit() {
+        let model = AppModel(repository: InMemoryRepository(), nightStore: InMemoryNightStore(), screenTime: FailingScreenTime())
+        let draft = filledDraft()
+        XCTAssertFalse(draft.save(into: model))   // phone check cannot start, page stays open
+        XCTAssertNotNil(draft.problem)
+        draft.name = "Early bird 2"
+        XCTAssertFalse(draft.save(into: model))   // second Save
+        XCTAssertEqual(model.data.habits.count, 1)
+        XCTAssertEqual(model.data.habits.first?.id, draft.habitID)
+        XCTAssertEqual(model.data.habits.first?.name, "Early bird 2")
+    }
+
+    func testSavingAnExistingHabitKeepsItsID() {
+        let model = AppModel(repository: InMemoryRepository(), nightStore: InMemoryNightStore(), screenTime: NoScreenTime())
+        let habit = model.addHabit(name: "Run", emoji: "🏃")
+        let draft = HabitEditorState(habit: habit)
+        draft.name = "Run far"
+        XCTAssertTrue(draft.save(into: model))
+        XCTAssertEqual(model.data.habits.map(\.id), [habit.id])
+        XCTAssertEqual(model.data.habits.first?.name, "Run far")
+    }
+
     func testAccessGrantedClearsTheProblem() async {
         let draft = filledDraft()
         draft.problem = "old"

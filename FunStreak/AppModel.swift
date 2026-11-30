@@ -49,6 +49,14 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Inserts the habit the first time, then updates it. Saving the same id twice never adds a copy.
+    func upsertHabit(_ habit: Habit) {
+        commit { d in
+            if let i = d.habits.firstIndex(where: { $0.id == habit.id }) { d.habits[i] = habit }
+            else { d.habits.append(habit) }
+        }
+    }
+
     func deleteHabit(_ id: Habit.ID) {
         commit { d in
             d.habits.removeAll { $0.id == id }

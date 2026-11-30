@@ -4,6 +4,8 @@ import Foundation
 /// The habit editor's draft. Lives only in the editor until Save, so nothing outside can reset it.
 @MainActor
 final class HabitEditorState: ObservableObject {
+    /// One id for the whole editing session, so a second Save updates instead of adding a copy.
+    let habitID: Habit.ID
     @Published var name = ""
     @Published var emoji = "💪"
     @Published var sleepOn = false
@@ -13,12 +15,25 @@ final class HabitEditorState: ObservableObject {
     @Published var problem: String?
 
     init(habit: Habit?) {
+        habitID = habit?.id ?? UUID()
         guard let habit else { return }
         name = habit.name
         emoji = habit.emoji
         sleepOn = habit.sleep != nil
         sleep = habit.sleep ?? SleepSettings()
         selection = SelectionStore.load(habit.id)
+    }
+
+    /// Saves the draft and starts or stops the phone check.
+    /// Returns true when the editor can close; on false, `problem` says why and the habit is already saved.
+    func save(into model: AppModel) -> Bool {
+        let habit = Habit(id: habitID,
+                          name: name.trimmingCharacters(in: .whitespaces),
+                          emoji: emoji.isEmpty ? "⭐️" : emoji,
+                          sleep: sleepOn ? sleep : nil)
+        model.upsertHabit(habit)
+        problem = model.syncMonitoring(for: habit, selection: selection)
+        return problem == nil
     }
 
     /// Asks for Screen Time access. Returns true when the picker can be shown.
