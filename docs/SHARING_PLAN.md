@@ -1,78 +1,75 @@
 # Fun Streak: plan for real sharing with family and friends
 
-Status: plan only, for review. Nothing in this plan is built yet. No Apple-side or AWS-side resources were created.
+Status: **v2**, after review (`docs/SHARING_PLAN_REVIEW.md`, points 1-43) and the user's decisions D1-D7.
+Approved for building. M0 (spike code), M1 and M2 are built next; M3 sync waits for the M0 spike log from real phones.
+No Apple-side resources exist yet. Nothing is ever created in CloudKit **Production** during development.
 
-Decision already made by the user: everyone in the groups uses an iPhone, so the backend is **CloudKit**, using
-shared record zones and `CKShare` invite links. The other backends stay in section 2 as a short record.
+Backend: **CloudKit** (all members use iPhones), shared record zones with `CKShare`.
 
-Apple documentation read for this plan (all links were opened and read):
+Apple documentation read for this plan (opened and read):
 
-- [Sharing CloudKit data with other iCloud users](https://developer.apple.com/documentation/cloudkit/sharing-cloudkit-data-with-other-icloud-users) (sample: zones, `UICloudSharingController`, `CKDatabaseSubscription`, change tokens, `CKSharingSupported`)
-- [CKShare](https://developer.apple.com/documentation/cloudkit/ckshare) (one share per record or zone, 100 participants, write permission covers every record in the share)
-- [CKShare init(recordZoneID:)](https://developer.apple.com/documentation/cloudkit/ckshare/init(recordzoneid:)) (zone-wide sharing, the zone appears in the participant's shared database)
-- [CKFetchShareParticipantsOperation](https://developer.apple.com/documentation/cloudkit/ckfetchshareparticipantsoperation) (private shares: the owner adds participants; a participant cannot accept a private share until the owner adds them)
-- [CKUserIdentity.LookupInfo](https://developer.apple.com/documentation/cloudkit/ckuseridentity/lookupinfo-swift.class) (look up by email, phone or user record ID)
+- [Sharing CloudKit data with other iCloud users](https://developer.apple.com/documentation/cloudkit/sharing-cloudkit-data-with-other-icloud-users)
+- [CKShare](https://developer.apple.com/documentation/cloudkit/ckshare) (one share per record or zone; 100 participants; write permission covers every record in the share)
+- [CKShare init(recordZoneID:)](https://developer.apple.com/documentation/cloudkit/ckshare/init(recordzoneid:))
+- [CKFetchShareParticipantsOperation](https://developer.apple.com/documentation/cloudkit/ckfetchshareparticipantsoperation) (private share: owner adds people first)
+- [CKUserIdentity.LookupInfo](https://developer.apple.com/documentation/cloudkit/ckuseridentity/lookupinfo-swift.class) (by email, phone or user record ID)
 - [CKAcceptSharesOperation](https://developer.apple.com/documentation/cloudkit/ckacceptsharesoperation)
-- [CKSyncEngine](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5) (iOS 17+, batches of at most 250 records, makes its own database subscription, does not resolve `serverRecordChanged` for you)
-- [CKDatabaseSubscription](https://developer.apple.com/documentation/cloudkit/ckdatabasesubscription) (silent pushes for private and shared databases; notifications are coalesced, so treat them as "something changed")
-- [CKError.serverRecordChanged](https://developer.apple.com/documentation/cloudkit/ckerror/code/serverrecordchanged) (client, server and ancestor copies for merging)
-- [Deploying an iCloud container's schema](https://developer.apple.com/documentation/cloudkit/deploying-an-icloud-container-s-schema) (development vs production, additive-only schema)
-- [CloudKit overview](https://developer.apple.com/icloud/cloudkit/) (private data lives in the user's iCloud account; encrypted fields)
-- [App privacy details](https://developer.apple.com/app-store/app-privacy-details/) (what "collect" means for the App Store label)
+- [CKSyncEngine](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5) (iOS 17+, 250 records per request, own database subscription, account-change events, no automatic `serverRecordChanged` handling)
+- [CKDatabaseSubscription](https://developer.apple.com/documentation/cloudkit/ckdatabasesubscription) (private and shared databases; coalesced silent pushes)
+- [CKError.serverRecordChanged](https://developer.apple.com/documentation/cloudkit/ckerror/code/serverrecordchanged)
+- [Deploying an iCloud container's schema](https://developer.apple.com/documentation/cloudkit/deploying-an-icloud-container-s-schema) (Production schema is additive: deployed types and fields can't be deleted; Reset Development)
+- [CloudKit overview](https://developer.apple.com/icloud/cloudkit/)
+- [App privacy details](https://developer.apple.com/app-store/app-privacy-details/) (definition of "collect")
+
+Not checked against Apple pages (review point 7): CloudKit quota numbers. Data sizes below are our own estimates.
 
 ---
 
-## 0. What Apple's docs changed in this plan
+## 0. What the docs and the review changed
 
-The choice of CloudKit stands. One detail in the docs changes the layout:
-
-> [CKShare](https://developer.apple.com/documentation/cloudkit/ckshare): participants with write permission can modify or delete **any** record in the share.
-
-So "one shared group zone that everyone writes into" cannot stop Mom from editing my check-ins. CloudKit has no per-record
-write rule inside one share. The fix used below: **each member writes only into zones they own**, and shares those zones
-**read-only** with the group. Ownership is then enforced by Apple's server, not by our app.
-
-A second detail: a record and a zone can be in only **one** share. That decides how one habit reaches many groups (section 3.4).
+1. Write permission on a share covers **every** record in it ([CKShare](https://developer.apple.com/documentation/cloudkit/ckshare)).
+   So each member writes only into zones **they own**, shared **read-only** with the group. Apple's server enforces it.
+2. A record or zone is in only **one** share. One habit reaches several groups through per-group copies of its day results (§3.5).
+3. A read-only invite link cannot let a joiner write (review 2). Joiners write into a separate **door** zone (§3.4).
+4. Anyone holding a link must not see the group (review 8, D2). New joiners are **pending** until approved.
+5. Leaving deletes the leaver's zone, which would rewrite the flame's history (review 9, D4). A **FlameDay ledger** keeps it.
+6. A day needs an end even if someone never opens the app (review 10, D1): final at local end of day **+ 36 h**.
 
 ---
 
 ## 1. Goal and scope
 
-People in a group see each other's habits, check-ins and streaks, close to live, and join by an invite link.
+People in a group see each other's habits, check-ins and streaks, close to live, and join by invite link plus approval.
 
-| Feature | v1 of sharing | Later |
+| Feature | Sharing v1 | Later |
 |---|---|---|
-| Groups of people, invite link, join, leave, remove | yes | |
-| Link my own habits into a group (different habits per person) | yes | |
-| Live check-ins, personal streaks, leaderboard | yes | |
-| Sleep pass/fail from Screen Time, shared as pass/fail only | yes | |
-| Group flame (grows only when every counted member finishes) | yes | |
-| Suggested goal template for a group | yes (simple) | richer rules |
-| Pokes (push "go check in") | no | M9 |
-| Reactions (emoji on a check-in) | no | M9 |
-| Proof photos | no | later (storage, moderation, kids) |
-| Android | no | out of scope, everyone is on iPhone |
+| Groups of people, invite link, approval, leave, remove, hand-off | yes | |
+| Link my own habits (different per person; one habit in many groups) | yes | |
+| Check-ins, personal streaks, leaderboard by streak days | yes | |
+| Sleep pass/fail from Screen Time (pass/fail only) | yes | |
+| Group flame + anonymous FlameDay ledger | yes | |
+| Suggested goal template | yes | |
+| Report or remove a member, support link, privacy policy URL (review 25) | yes | |
+| Pokes, reactions | no | after first TestFlight (Q10) |
+| Proof photos, Android, local-only mode (D7) | no | not planned |
 
 ---
 
 ## 2. Backend comparison (record; choice made)
 
-Choice: **CloudKit**, because every member uses an iPhone. The other rows are kept as a record only.
-The AWS account will not be used, so there is no AWS deep-dive.
+Choice: **CloudKit**, because every member uses an iPhone. AWS, Firebase and Supabase are kept only as a record.
+The AWS account will not be used.
 
-| | CloudKit (shared zones + CKShare) | CloudKit public DB | Firebase | Supabase | AWS (Cognito + AppSync/API GW + Lambda + DynamoDB + SNS, or Amplify Gen 2) | Small custom server |
+| | CloudKit shared zones | CloudKit public DB | Firebase | Supabase | AWS (Cognito, AppSync/API GW + Lambda, DynamoDB, SNS; or Amplify Gen 2) | Custom server |
 |---|---|---|---|---|---|---|
-| Cost | $0 to us; data counts against the zone owner's iCloud storage, tiny here | $0 up to Apple's public quota | free tier, then per read/write | free tier, then ~$25/month | roughly $0-5/month at 10 users, ~$5-20 at 100, ~$20-80 at 1,000 (estimate, not priced) | VM ~$5-20/month + our time |
-| Sign-in | the iCloud account, nothing to build | iCloud account | Sign in with Apple via Firebase Auth | Sign in with Apple | Cognito + Sign in with Apple | we build it |
-| Android later | no native SDK | no | yes | yes | yes | yes |
-| Offline + conflicts | local copy + `serverRecordChanged` merge; CKSyncEngine helps | same, weaker | good offline cache | weak offline | AppSync/DataStore offline, more setup | we build it |
-| Push for pokes | CloudKit subscriptions, no APNs server | yes | FCM | needs extra service | SNS + APNs keys | APNs keys + code |
-| Privacy | data in users' own iCloud; we cannot read it | we can read it | we hold it | we hold it | we hold it | we hold it |
-| Work | medium (sharing UX, sync) | medium, no fine access control | medium | medium | high (IaC, IAM, auth, ops) | highest |
-| Lock-in | Apple only | Apple only | Google | low (Postgres) | AWS | none |
-
-Why the public database is not used: every record there is visible to every user of the app unless we add our own access
-checks, which CloudKit's public DB does not give per group. Shared zones give per-group access for free.
+| Cost | $0 to us; owner's iCloud storage | $0 within Apple quota | free tier, then usage | free tier, then ~$25/mo | rough estimate $0-5 / $5-20 / $20-80 a month at 10 / 100 / 1,000 users | ~$5-20/mo + time |
+| Sign-in | iCloud account | iCloud | Sign in with Apple | Sign in with Apple | Cognito + Sign in with Apple | build it |
+| Android | no | no | yes | yes | yes | yes |
+| Offline + conflicts | local cache + merge | weaker | good | weak | AppSync offline, more setup | build it |
+| Push | subscriptions, no server | yes | FCM | extra service | SNS + APNs | APNs + code |
+| Privacy | users' own iCloud; we can't read it | we can read it | we hold it | we hold it | we hold it | we hold it |
+| Work | medium-high (sharing UX, sync) | medium | medium | medium | high | highest |
+| Lock-in | Apple | Apple | Google | low | AWS | none |
 
 ---
 
@@ -80,331 +77,320 @@ checks, which CloudKit's public DB does not give per group. Shared zones give pe
 
 ### 3.1 Core idea
 
-- A **group is a set of people**, not one goal.
-- A **habit belongs to one member.** It has its own settings (for sleep: that member's bedtime and wake time).
-- A member **links** any of their own habits into a group. Habits in a group can differ: I link "Exercise", Mom links "Sleep".
-- One habit can be linked into **many groups**. There is **one result per habit per local day**. Every linked group sees the same result.
-- The **personal streak belongs to the habit**. It is the same number in every group.
-- The **group flame belongs to the group**. Each group has its own.
+- A **group is a set of people**. It has an optional **suggested goal** (template, e.g. "Sleep on time" with an optional latest bedtime).
+- A **habit belongs to one member**, with that member's own settings (sleep: their own bedtime and wake time, their time zone).
+- A member **links** any of their own habits into a group. Links differ per person. One habit can be in many groups.
+- **One result per habit per local day**, written once by the owner, seen by every linked group.
+- The **personal streak belongs to the habit** (same number everywhere). The **group flame belongs to the group**.
 
-### 3.2 Records
+### 3.2 Keys and time
 
-| Record | Owner (only writer) | Lives in | Fields (short) | Seen by |
+- `localDay` is a calendar date string `YYYY-MM-DD` in the **owner's** time zone at the moment of the result.
+- Daily habits: the day the check-in happened.
+- Sleep habits: the **night start date** (review 15). A night is named by the evening it begins. Tapping "going to bed" at
+  00:20 belongs to the previous date. Rule: night key = local date of (time − 12 h).
+- Every result stores its `timeZoneID` (review 15).
+- Bedtimes after midnight are allowed (D6), up to **03:00**. Wake time is the next wake time after bedtime.
+  M1 removes the before-midnight shortcut from `SleepSettler`.
+
+### 3.3 Records
+
+| Record | Only writer | Zone | Fields | Seen by |
 |---|---|---|---|---|
-| `Habit` | the member | member's private zone `MyData` (not shared) | id, name, emoji, kind (`daily`/`sleep`), sleep settings (bedtime, wake, limit), timeZone | only the member |
-| `DayResult` (canonical) | the member | `MyData` | habitID, localDate `YYYY-MM-DD`, status (`done`/`passed`/`failed`), settledAt | only the member |
-| `Group` | group creator | creator's zone `G-<groupID>-hub`, shared to all members | id, name, emoji, createdAt, suggested goal (optional), rule `latestBedtime` (optional) | group |
-| `Roster` entry | each member writes **their own** card, in their own zone (see 3.3) | member zone | memberID (iCloud user record ID), displayName, emoji avatar, joinedAt (UTC + their timeZone), leftAt?, memberZone share URL | group |
-| `LinkedHabit` | the member | member's zone for that group `G-<groupID>-m-<me>` | habitID, emoji, display name, linkedAt, unlinkedAt?, privacy flags (`showHistory` default on, `showBedtime` default off), bedtime/wake only if `showBedtime` | group |
-| `SharedResult` (mirror) | the member | member's zone for that group | habitID, localDate, status, streakShown, settledAt | group |
-| `Reaction` (later) | the reactor | reactor's own member zone for that group | target result id, emoji | group |
+| `Habit` | member | `MyData` (private, not shared) | id, name, emoji, kind, sleep settings | member |
+| `DayResult` | member | `MyData` | habitID, localDay, status (`none`/`done`/`passed`/`failed`), updatedAt, timeZoneID, settled | member |
+| `Group` | current group owner | `G-hub` (read-only share) | id, name, emoji, createdAt, createdDay, suggestedGoal?, latestBedtime? | approved members |
+| `DoorInfo` | group owner | `G-door` (invite share, read-write) | group name, member count only | anyone with the open link |
+| `JoinRequest` | the joiner | `G-door` | displayName, member-zone share URL; CloudKit's `creatorUserRecordID` identifies the joiner | members |
+| `Approval` | the approving member | approver's own member zone | approved user record ID, at | members |
+| `MemberCard` | member | `G-m-<me>` (read-only share) | displayName, emoji, joinedAt, joinDay, timeZoneID, leftDay? | approved members |
+| `Heartbeat` | member | `G-m-<me>` | lastSeenLocalDay, at | approved members |
+| `LinkedHabit` | member | `G-m-<me>` | habitID, emoji, name, linkedDay, unlinkedDay?, showHistory (on), showBedtime (off), bedtime/wake only if shown | approved members |
+| `SharedResult` | member | `G-m-<me>` | habitID, localDay, status, updatedAt, timeZoneID, settled | approved members |
+| `FlameDay` | each member, write-once | `G-m-<me>` (copy per member) | localDay, countedMembers, complete | approved members |
 
-What never leaves the phone: which apps were used, how long, any Screen Time token or `FamilyActivitySelection`,
-the habit's full history when `showHistory` is off, and the bedtime/wake time unless `showBedtime` is on.
+No stored streak numbers (review 16). Readers compute streaks from `SharedResult`s. With `showHistory` off, only results
+from `linkedDay` on are mirrored. Turning it off deletes older mirrors; turning it on backfills them.
 
-Sleep results: the group sees only `passed` or `failed` for a night. Never usage, never minutes, never apps.
+Never shared: Screen Time usage, app tokens, the app picker selection, any habit not linked, bedtime unless `showBedtime`.
+Sleep results are only `passed`/`failed`.
 
-### 3.3 Zone and share layout per group
+### 3.4 Zones and shares per group
 
-For a group G with members A (creator), B, C:
+For a group G with an owner A and members B, C:
 
-```
-A's private DB                      B's private DB                 C's private DB
-  MyData            (not shared)      MyData       (not shared)     MyData       (not shared)
-  G-hub   ── share S_hub, readOnly ─▶ seen by B, C
-  G-m-A   ── share S_A,   readOnly ─▶ seen by B, C
-                                      G-m-B ── share S_B, readOnly ─▶ seen by A, C
-                                                                    G-m-C ── share S_C, readOnly ─▶ A, B
-```
+| Zone | Owner | Share | Who is in it |
+|---|---|---|---|
+| `G-hub` | group owner | private, read-only | approved members |
+| `G-door` | group owner | `publicPermission = .readWrite` **only while an invite is open** | joiners with the link |
+| `G-m-A`, `G-m-B`, `G-m-C` | each member | private, read-only | approved members |
+| `MyData` | each member | not shared | the member only |
 
-- `G-hub` (owned by the creator): the `Group` record and the creator's settings for it. Shared readOnly.
-- `G-m-<member>` (owned by each member): that member's roster card, `LinkedHabit` records and `SharedResult` mirrors for this group.
-  Shared readOnly with the other members.
-- Every share is a **private** share (`publicPermission = .none`) except the invite share (below).
-  Participants are added by the owner with `CKFetchShareParticipantsOperation` using `LookupInfo(userRecordID:)`,
-  so only group members can accept.
+`Group` and the join requests live in different zones (review 18), so a joiner with write access to the door cannot touch
+the `Group` record. Every hub and door record is checked against CloudKit's `lastModifiedUserRecordID`.
+CloudKit sets that field, so a client cannot forge it.
 
-How a member writes only their own check-ins: they only ever write to zones they **own**. Everyone else is a
-readOnly participant there. This is enforced by Apple's server ([CKShare](https://developer.apple.com/documentation/cloudkit/ckshare)).
+**Invite and approval (D2, review 2, 3, 4, 8, 19, 35, 36):**
 
-How members find each other's zones: each member's roster card holds the URL of their own `G-m-<member>` share.
-The cards must be readable by all, so the **hub** needs one more channel. Two ways:
+1. The owner taps Invite. Their phone opens `G-door` (sets `.readWrite`) and shares the link through the share sheet.
+2. The joiner taps the link. The app accepts the door share (`CKFetchShareMetadataOperation` + `CKAcceptSharesOperation`).
+   The joiner now sees only `DoorInfo`: group name and member count.
+3. The joiner's phone creates `G-m-<joiner>` and its private share, then writes a `JoinRequest` with that share URL into the door.
+   The joiner's user record ID comes from the request's `creatorUserRecordID` (review 3).
+4. The door closes after the first join (review 36): the owner's phone sets `publicPermission = .none` when it sees a request.
+   A new link can be shared any time (a new door share).
+5. Every member sees the joiner as **pending**. Any approved member or the owner taps **Allow**. That writes an `Approval`
+   into the approver's own member zone.
+6. A phone adds the joiner as a participant to its own `G-m-<me>` share **only if** a valid `Approval` exists: written in an
+   approved member's own zone, with `lastModifiedUserRecordID` equal to that member (review 19).
+   Adding someone who is already a participant is skipped, so concurrent adds are safe (review 22).
+7. The group owner's phone adds the joiner to `G-hub`.
+8. Each phone reads the joiner's share URL from the `JoinRequest`, then fetches its metadata and accepts it (review 4).
+   It also checks that the share's **owner** equals the request's `creatorUserRecordID` and the approved ID (review 19).
+9. The joiner's phone, seeing participants added, accepts every member share and the hub through URLs in `MemberCard`s.
 
-| Way | How | Trade-off |
-|---|---|---|
-| A. Hub is readWrite for members, holds only roster pointers | members write a small `RosterPointer {memberID, shareURL}` into the hub | any member could delete or edit a pointer. Readers verify each pointer: the fetched share's **owner** must equal the pointer's memberID, so a forged pointer cannot show fake results. Worst case is hiding someone, which the creator can repair. |
-| B. Creator's phone copies pointers into the readOnly hub | a joiner sends their share URL to the creator's zone through their own zone; the creator's phone copies it into the hub | joins wait until the creator's phone is online |
+Adding a participant sends no notice by itself (review 4). The URL travels through the door or member cards. M0 tests this.
 
-Pick **A**, with the owner check on every read. Joins do not depend on the creator being online.
+Group size cap: **20 members** (Q4). A join touches about 20 shares.
 
-Invite link: the hub share `S_hub` starts with `publicPermission = .readOnly` while an invite is open, so anyone with
-the link can accept it. The creator can close invites (set back to `.none`). On accept, the new member's phone:
-1. reads the hub and the roster pointers;
-2. creates its own `G-m-<me>` zone and private share, adds every current member as a readOnly participant;
-3. writes its `RosterPointer` into the hub;
-4. every other phone sees the new pointer (push), adds the new member as a participant to its own `G-m-<member>` share, and accepts the new member's share.
+### 3.5 One habit in many groups
 
-Fan-out cost: a group of N has N+1 shares. Each join touches N shares. With the 100-participant limit, groups are capped at
-**20 members** in v1 to keep fan-out small (open question Q4).
+| Option | Write cost per habit per day | Per-group privacy | Copies equal |
+|---|---|---|---|
+| **Per-group mirror (chosen)** | 1 canonical + 1 per linked group | yes | fixed record name `r-<habitID>-<localDay>`; idempotent rewrite; reconcile on launch and after each settle |
+| One share per habit, union of members | 1 | no | n/a |
+| One zone for all my groups | 1 | no | n/a |
 
-### 3.4 One habit in many groups
+Leaving one group deletes only that group's `G-m-<me>`. `MyData` and other groups are untouched.
 
-A record or zone can be in only one share, so a habit cannot be "the same record" in several groups.
+### 3.6 Times per person
 
-| Option | How | Write cost per habit per day | Privacy per group | Keeping copies equal |
-|---|---|---|---|---|
-| **1. Per-group zone with mirrored result (chosen)** | canonical `DayResult` in `MyData`; the phone writes one small `SharedResult` into each linked group's `G-m-<me>` | 1 + (number of linked groups) tiny records, e.g. 3 groups = 4 writes | yes, each group's mirror has its own flags | the mirror is derived from the canonical record with a fixed record name `r-<habitID>-<localDate>`, so rewriting it is idempotent; a reconcile pass on launch and after each settle rewrites any mirror that differs |
-| 2. One share per habit, participants = everyone in all linked groups | habit zone shared to the union of members | 1 write | no: group A sees group B's people in the participant list, and one set of flags for all groups | n/a |
-| 3. One "my data" zone shared to all my groups | | 1 write | no: every group sees every habit | n/a |
+- Each member's habit keeps its own bedtime and wake time in their own time zone.
+- A group may set `latestBedtime` up to **03:00** (D6). The habit editor refuses a later bedtime for a habit linked to that group.
+  When two groups disagree, the strictest wins, and the editor names the group that set it (Q8).
+- Screen Time runs only on the owner's iPhone, in the owner's window, and settles at the owner's wake time.
+- The group sees `passed`/`failed`. Bedtime is visible only if `showBedtime` is on for that group (default off).
+- Sleep results arrive late (review 13). The result is settled when the app next runs after wake time.
+  Plan: a `BGAppRefreshTask` near wake time, and a local notification "Good morning, open to keep your streak".
+  The UI treats "waiting" as normal. `FunStreakMonitor` never calls CloudKit (extension memory and time limits).
 
-Option 1 is the only one that keeps "leaving one group must not touch the others" and per-group privacy.
-The extra writes are a few small records a day, far below any rate limit.
+### 3.7 Final days, the flame and the ledger
 
-Leaving group G: delete my `G-m-<me>` zone (removes my data from that group), remove my pointer, leave `S_hub`.
-`MyData` and the other groups' zones are untouched.
+A group day is a date label D. For each member it means **their own local** D.
 
-### 3.5 Times per person
+**Counted member on D:** approved, joined before D (first full local day after joining), not left before D,
+not inactive on D, and with at least one linked habit active on D.
 
-- Each member's habit has its own bedtime and wake time, in the member's own time zone.
-- A group may set an optional rule, e.g. `latestBedtime = 01:00`. The editor won't let the member pick a later bedtime
-  for a habit linked to that group. If a member's habit is linked to two groups with different rules, the strictest wins.
-- The Screen Time check on each phone uses its owner's window and settles at its owner's wake time.
-- The group sees only `passed`/`failed`. Bedtime is shown only if that member turned on `showBedtime` for that group (default off).
+**Inactive (D1):** no heartbeat on any of the 3 local days before D, counting only days on or after their join day.
+Inactive members show greyed out and are not counted. Returning on day R counts from R + 1.
 
-### 3.6 Group day and the group flame
+**Member day final (D1):** when each active link has a settled result for D, or when their local end of D **+ 36 h** has passed.
+After the timeout, a missing result is a miss.
 
-A group day is a **calendar date** D (for example 2026-12-05). For each member, day D means **their own local** D.
+**Group day final:** when every counted member's day is final. A day with no counted member is a pause (Q7).
 
-- A member is **counted** on D if they have at least one habit linked to the group that is active on D
-  (see the join rules in 3.7). A member with no linked habit does not count.
-- A counted member **completes** D when every habit they linked to the group has a final result for local D that is `done` or `passed`.
-- D is **final** once every counted member's results for D are settled. Daily habits settle at the end of the member's local D.
-  Sleep habits settle at the member's wake time on local D+1.
-- The flame grows by 1 on D if D is final and every counted member completed D.
-- The flame breaks on D if D is final and any counted member did not complete it.
-- A D with no counted member is a pause: no change.
-- While D is not final the flame shows its value with a "waiting for Mom 🌙" hint.
+**Flame:** starts at 0 when the group is created. For each final day in order: pause if nobody counted, +1 if every counted
+member completed all their active links, otherwise back to 0. A non-final day shows "waiting for …".
 
-Time zones: the date label is shared; each phone uses its owner's local date. A member in Tokyo finishes their D earlier than
-a member in New York. D becomes final when the last member (usually the one furthest west, or with the latest wake time) settles.
+**FlameDay ledger (D4, review 9):** when a group day becomes final, each phone writes `FlameDay{localDay, countedMembers, complete}`
+once into its own member zone. Entries are write-once (review 11). The flame is computed from the ledger for every ledger day,
+so a leaver's deleted zone never rewrites history. New members copy the approver's ledger. If two copies disagree, the entry
+created first wins.
 
-Every phone computes the flame itself from the shared `SharedResult`, `LinkedHabit` and roster records. No phone writes the flame,
-so there is nothing to conflict. All phones see the same records, so they get the same number.
+**Write-once results (review 11):** once a member's day is final, later changes to that day's results are ignored by readers.
 
-### 3.7 When streaks start after joining (pure rules)
+**Merge for one person's two devices (review 12):** results store an explicit `none` and `updatedAt`.
+Before settling: latest write wins (so an un-check wins if later). After settling: `failed` beats everything (a fail is never lost).
 
-A new pure type `GroupStreakRules`, unit-tested like `StreakCalculator`:
+### 3.8 Join, link and leave rules (pure, `GroupStreakRules`)
 
-- **Personal streak carries over.** Linking a habit never resets it. A 40-day habit shows 40 in the group.
-- **Show my streak from before I joined** (per group, per habit, default on). When off, the group sees the run counted from
-  the join date only. The habit's real streak is never changed.
-- **The group flame starts at 0** when the group is created and never counts days before it existed.
-- **Joining a group that already has a flame**: the flame keeps going. The new member is counted from their first full local day
-  after joining. The join day neither breaks nor adds.
-- **Linking a habit mid-day**: the habit counts from the next full local day.
-- **Leaving or unlinking**: the member or habit stops counting from the next day. On the leave day itself, it counts only if it was
-  already completed; an unfinished leave day is skipped. It never breaks the flame. (Open question Q6.)
+- Linking never resets the personal streak (a 40-day habit shows 40).
+- "Show my streak from before I joined" (per group, per habit, default on). Off: the group sees the run counted from the join day.
+- A new member counts from the first full local day after joining; the join day neither breaks nor adds.
+- A habit linked mid-day counts from the next full day.
+- Leaving or unlinking on D: counts on D only if already done; otherwise D skips them. Never breaks the flame (Q6).
+- Leaving deletes the leaver's zone and results. The anonymous ledger keeps the flame (D4).
 
-Test cases to write:
+### 3.9 Tests (pure, M1)
 
-| # | Case | Expected |
-|---|---|---|
-| 1 | link a habit with a 40-day streak | group shows 40 |
-| 2 | same, `showHistory` off, joined 3 days ago, done all 3 | group shows 3 (or 4 with today done); real streak still 40/41 |
-| 3 | join a group whose flame is 10, on day D | D: flame unaffected by the new member; D+1: new member counted |
-| 4 | join day: new member does nothing on D | flame still grows on D if the others completed |
-| 5 | link a 2nd habit at 15:00 on D, not done on D | D not broken by that habit; D+1 needs both habits |
-| 6 | member leaves on D after finishing | D counts them; D+1 not counted |
-| 7 | member leaves on D before finishing | D skips them, flame does not break |
-| 8 | unlink one of two habits | from D+1 only the other habit counts |
-| 9 | everyone unlinks | days are pauses, flame unchanged |
-| 10 | Tokyo + New York members | D final only after NY's settle; both use local D |
-| 11 | sleep habit, wake 07:00 local | D settles at 07:00 on D+1 local; flame for D waits for it |
-| 12 | member moves time zone mid-streak | their local dates follow the device; no double or lost day (uses the date written on the result) |
-| 13 | DST night | settle time uses real clock time (existing `SleepSettler` tests) |
-| 14 | group created today | flame 0; past days never count |
+| # | Case |
+|---|---|
+| 1 | link a habit with a 40-day streak → group shows 40 |
+| 2 | showHistory off, joined 3 days ago → group shows days since join; real streak unchanged |
+| 3 | join mid-flame on D → D unaffected, counted from D + 1 |
+| 4 | join day with nothing done → flame still grows |
+| 5 | link a 2nd habit at 15:00 → needed from D + 1 |
+| 6 | leave on D after finishing → counted D, gone D + 1 |
+| 7 | leave on D before finishing → D skips them, no break |
+| 8 | unlink one of two habits |
+| 9 | everyone unlinked → pauses |
+| 10 | Tokyo + New York → D final after NY settles; both local D |
+| 11 | sleep night settles at wake time on D + 1 |
+| 12 | time-zone move mid-streak; date-line flight with 0 or 2 nights in one calendar day |
+| 13 | DST nights |
+| 14 | group created today → flame 0 |
+| 15 | final-day timeout: missing result after end + 36 h is a miss |
+| 16 | inactive after 3 days without heartbeat; returns, counted from next day |
+| 17 | write-once: a change to a final day is ignored |
+| 18 | merge: un-check wins before settle; fail wins after settle |
+| 19 | ledger keeps the flame after a member's results disappear |
+| 20 | bedtime 00:30 and 02:59; 03:00 rule; later bedtime refused; strictest group wins with its name |
+| 21 | night key: tap at 00:20 belongs to the previous date |
+| 22 | migration: v1 JSON → v2; corrupt and partial JSON keeps a backup |
+| 23 | pending member is not counted and sees no results |
+
+Tests that need sync (M3+, with the in-memory fake): concurrent joins, removal while a phone is offline, hub deletion and
+rebuild, account switch, two devices of one user, forged join request, sleep result published late.
 
 ---
 
 ## 4. Privacy and safety
 
-- **Least data**: only display name, emoji avatar, linked habit name and emoji, daily status, the shown streak, and
-  optional bedtime (opt-in). No email, phone number or contacts are stored by us.
-- **Never leaves the device**: Screen Time usage, app tokens, the app picker selection, the unshared habit history,
-  any habit not linked to a group.
-- **Who can read**: only accepted participants of each share. Private shares after the invite closes.
-- **Encryption**: use CloudKit encrypted fields (`encryptedValues`) for display name and habit names
-  ([CloudKit overview](https://developer.apple.com/icloud/cloudkit/)).
-- **Kids in family groups**: every member needs their own iCloud account. Children's accounts come from Family Sharing.
-  No public links for groups with children: invite links close after first use by default (open question Q3).
-  No photos, no free text chat in v1, so there is nothing to moderate.
-- **Leaving a group**: delete my `G-m-<me>` zone and pointer, leave the hub share. Others immediately stop seeing my data.
-- **Removing a member** (creator only): remove them from `S_hub` and delete their pointer. Each other phone removes them
-  from its own share. Their own zone is theirs; it stops being read.
-- **Deleting all data**: one button deletes `MyData` and every `G-m-<me>` zone, and leaves every share.
-  If I created a group, it asks to pass it on (open question Q5) or close it (deletes the hub).
-- **App Store privacy label**: data lives in the users' own iCloud and we cannot read it, so under Apple's definition of
-  "collect" ([App privacy details](https://developer.apple.com/app-store/app-privacy-details/)) the label is likely
-  "Data Not Collected". This must be confirmed by the user before submission.
+- **Least data:** display name, emoji, linked habit names and emojis, day status, optional bedtime. No email or phone.
+- **Where data lives (D7, review 24):** all habit data stays in the user's own iCloud account (CloudKit private database)
+  and nowhere else. Shared data is in the sharer's iCloud and visible only to the group's approved members.
+  There is no local-only mode in v1. Screen Time usage, app tokens and the app picker selection never leave the iPhone.
+- **Encrypted fields:** use `encryptedValues` for names. Whether it works in shared zones is unconfirmed (review 5). M0 tests it.
+- **Approval (D2):** pending joiners see only the group name and member count.
+- **Children (D5):** Fun Streak is **not** a Kids-category app. Approval is the control. A child in a group shares their
+  display name, linked habit names and emojis, and pass/fail per day with approved members. Never usage, apps or location.
+  Legal review (COPPA in the US, GDPR-K in the EU) is an **open item before App Store release**. It does not block development.
+- **Leaving (D4):** confirmation text in English and Chinese: "Your results in this group will be deleted. The group keeps
+  only an anonymous record of which days the flame grew." / "你在这个小组里的记录会被删除。小组只保留匿名的火焰记录：哪些天火焰增长了。"
+- **Removing a member:** removal waits until each member's phone has removed them from its own share (review 17).
+  The UI shows "removal pending". For a child, rotate: recreate the member zone and share without that person.
+- **Report or remove (review 25):** group screen menu "Report or remove member", a support link, a privacy policy URL.
+- **Delete all data:** deletes `MyData` and every zone I own, and leaves every share. Copies already cached on other
+  members' phones may remain until they sync (review 28).
+- **App Store label (review 27, Q9):** likely "Data Not Collected", because we can never read private or shared zones.
+  Check the App Store Connect questions **early**, in M2, and again if analytics, crash reports or public records are added.
 
 ---
 
-## 5. Invite flow and UX
+## 5. UX
 
-1. **Create group**: name, emoji, optional suggested goal ("Sleep on time", optional latest bedtime). Then "Link your habits":
-   a list of my habits with switches, plus "Add the suggested goal" (one tap creates my own habit from the template).
-2. **Share link**: `ShareLink` with a `CKShare` transfer representation, or `UICloudSharingController` for managing people.
-   v1 uses `UICloudSharingController` for invite and manage, because it handles participants and permissions.
-3. **Before joining**, the person sees: group name, emoji, who is in it (names only), the suggested goal, and a plain line
-   about what the group will see ("pass or fail per day, never which apps"). Buttons: Join, Not now.
-4. **Accept**: the system opens the app (`CKSharingSupported` = true). The app runs the join steps in 3.3 and then shows
-   "Link your habits". Joining with no linked habit is allowed; that person is not counted for the flame.
-5. **No iCloud**: show "Sign in to iCloud in Settings to join groups". The app works fully local without iCloud; groups stay demo-only.
-6. **Group screen**: leaderboard by streak days; each row shows the member's linked habits as emoji with today's state
-   (✓ done, 🌙 waiting, ✗ missed). The flame at the top with "waiting for ..." when the day is not final.
-7. **Per-group privacy**: on each linked habit: "Show my streak from before I joined" (on), "Show my bedtime" (off).
+1. **No iCloud, first run:** "Sign in to iCloud in Settings to use groups. Your own habits still work." (M2)
+2. **Create group:** name, emoji, optional suggested goal with optional latest bedtime (≤ 03:00). Then "Link your habits".
+3. **Invite:** share sheet with the door link. One join per link; "Share a new link" afterwards.
+4. **Pending (joiner):** group name, member count, "Waiting for someone in the group to let you in".
+5. **Pending (members):** a banner "Ana wants to join. Allow / Decline".
+6. **Group screen:** flame on top ("waiting for …" when not final); leaderboard by streak days; each row shows that member's
+   linked habit emojis with today's state (✓ done, 🌙 waiting, ✗ missed). Inactive members greyed out.
+7. **Per link privacy:** "Show my streak from before I joined" (on), "Show my bedtime" (off).
+8. **Leave:** confirmation from §4. **End group:** a separate, explicit action for the owner.
+9. **Approval UI** is our own screen (review 35); `UICloudSharingController` can't enforce approval.
 
 ---
 
 ## 6. Fit with the current code
 
-Today: `FunStreakRepository` loads and saves one `AppData` JSON file. A `FriendGroup` has **one** `habitID` and placeholder
-`Member`s. Screen Time writes **one** night record per device (`AppGroupNightStore`: `failedNights`, `endedNights`, `currentNight`).
-
-Changes:
-
-| Part | Now | After |
+| Part | Now | After M1 |
 |---|---|---|
-| Group | `FriendGroup{habitID, members}` | `Group{id, name, emoji, createdAt, suggestedGoal?, latestBedtime?}` + `Membership{memberID, joinedAt, leftAt?}` + `GroupLink{habitID, groupID, linkedAt, unlinkedAt?, showHistory, showBedtime}` |
-| Check-ins | `CheckIn{habitID, memberID, day}` | `DayResult{habitID, localDate: String, status, settledAt}` for my habits; remote members' results are read-only `SharedResult`s |
-| Night store | one set of nights per device | keyed **per habit**: `failed[habitID]`, `ended[habitID]`; the extension already has one `DeviceActivityName` per habit (`sleep.<uuid>`), so it can key by it |
-| Repository | `load()/save(AppData)` | keep `FunStreakRepository` for local data; add `GroupSync` protocol: `publish(results:)`, `groups`, `remoteResults(group:)`, `join(url:)`, `leave(group:)`. `LocalOnlyGroupSync` (demo) and `CloudKitGroupSync` (CKSyncEngine) conform |
-| Flame and streak in group | computed from one habit | `GroupStreakRules` (pure) over `SharedResult` + memberships + links |
+| Group | `FriendGroup{habitID, members}` | `Group` + `Membership` (state, joinDay, leftDay, heartbeat days, timeZoneID) + `GroupLink` |
+| Results | `CheckIn{habitID, memberID, day: Date}` | `DayResult{memberID, habitID, localDay, status, updatedAt, timeZoneID, settled}` |
+| Night store | one set of nights per device | keyed per habit (`sleep.<habitID>` activity name) |
+| Sleep window | bedtime before midnight | bedtime up to 03:00 after midnight |
+| Sync | none | M3: `GroupSync` protocol, in-memory fake, then CloudKit |
 
-Migration of local JSON (one-time, on first launch of the new version, keep a backup copy of the old file):
+**Migration (M1):** on first launch, the old file is copied to `funstreak.v1.backup.json`. Owner check-ins become `DayResult`s.
+Each old group becomes a **demo group** with the owner's link to the old habit and its placeholder members as **demo members**
+linked to the same habit. Old global night records apply to every sleep habit. A corrupt or partial file: the backup is
+kept, readable parts are used, and the app starts with what it could read.
 
-- Each old `CheckIn` for the owner (`AppData.meID`) becomes a `DayResult` with the day as a local `YYYY-MM-DD`.
-- Each old `FriendGroup` becomes a **local demo group**: `Group` + a `GroupLink` for the owner's habit, `linkedAt` = group's first check-in or now.
-- Placeholder members stay as **demo members** marked `isDemo`, each with one demo link to the same habit, and their toggled check-ins
-  become demo results. Demo groups never sync. A banner offers "Make this a real group": it creates a real group from the name and
-  emoji, links my habit, and drops the demo members (they can be invited for real).
-- Old night records become `failed[habitID]` for every current sleep habit (they were shared before).
+Demo groups never sync. A banner later offers "Make this a real group".
 
 ---
 
 ## 7. Milestones
 
-Each milestone ends with tests passing and something to see. Times are rough, for one developer with the current codebase.
-
-| # | Milestone | What you can test | Time |
+| # | Milestone | Testable result | Time |
 |---|---|---|---|
-| M1 | **New local model**: people-groups, `GroupLink`, `DayResult`, per-habit night store, migration with backup; demo groups keep working | unit tests for migration (old JSON fixture -> new model), per-habit nights, demo group screens unchanged | 1-1.5 days |
-| M2 | **`GroupStreakRules`** pure type: personal streak in group, show-history option, flame, join/link/leave rules, time zones, sleep settle | the 14 cases in 3.7 as unit tests | 1 day |
-| M3 | **Group UI on local data**: create group, link several habits, suggested goal template, leaderboard with per-member habits, flame with "waiting" | UI test with demo members | 1 day |
-| M4 | **CloudKit spike on 2 real iPhones** (needs the user): container, one private zone, read-only zone share, accept by link, owner-added participant, push via subscription | manual checklist on 2 Apple IDs; confirms the private-share and readOnly assumptions | 0.5-1 day |
-| M5 | **CloudKitGroupSync with CKSyncEngine**: `MyData` sync, publish `SharedResult` mirrors, reconcile pass, fetch remote zones | unit tests with a fake sync; device test with 2 Apple IDs | 2-3 days |
-| M6 | **Invite and join**: hub share, invite link, join steps, roster pointers with owner check, fan-out of participants | 2 devices: A creates, B joins by link, both see each other within seconds | 1.5-2 days |
-| M7 | **Leave, remove, delete all data**, close invites, creator hand-off rules | 3 devices or 3 Apple IDs (2 devices + simulator with iCloud for reading) | 1 day |
-| M8 | **Production readiness**: schema deploy to Production, privacy texts in en + zh-Hans, App Store privacy answers draft, error and no-iCloud states | TestFlight build against Production schema | 1 day |
-| M9 | Later: pokes and reactions (silent push via subscription + local notification) | 2 devices | 1-1.5 days |
+| M0 | **CloudKit spike**: hidden DEBUG screen, logs pass/fail per check; `docs/M0_SPIKE.md` | user runs on 2 iPhones, sends the log | code 0.5 d, user 1 h |
+| M1 | **Local model + all pure rules** (streak, flame, ledger, join/leave, timeout, inactive, write-once, merge, night key, after-midnight bedtimes, migration) | tests 1-23 | 2-3 d |
+| M2 | **Group screens on local data**: people-groups, link habits, suggested goal, pending/approval, inactive, no-iCloud first run; App Store label questions checked | UI on demo data | 1.5-2 d |
+| M3 | **Sync protocol + in-memory fake**, then CloudKit with CKSyncEngine (private + shared engines, conflicts, zone deletion, account change) | fake-backed tests; then 2 devices | 4-6 d |
+| M4 | **Invite, door, approval, join** | 2 devices | 3-4 d |
+| M5 | **Leave and remove** (removal pending, rotation) | 2-3 devices | 1 d |
+| M6 | **Hand-off** (D3: oldest member rebuilds the hub from cached rosters) and **End group** | 3 devices | 1 d |
+| M7 | **Delete all data** | 2 devices | 0.5 d |
+| M8 | **Production readiness**: Reset Development, deploy schema, privacy texts en + zh-Hans, report/support/privacy links, label answers | TestFlight | 1 d |
+| M9 | Pokes, reactions (later) | 2 devices | 1-1.5 d |
 
-Total for M1-M8: about 9-12 working days.
+M3 does not start until the M0 log is back.
 
 ---
 
 ## 8. CloudKit details
 
-### 8.1 CKSyncEngine vs by hand
+### 8.1 CKSyncEngine
 
-| | CKSyncEngine | By hand (operations) |
-|---|---|---|
-| Min OS | iOS 17, same as the app | any |
-| Scheduling, retries, rate limits, account changes | done for us | we write it |
-| Subscriptions | creates the `CKDatabaseSubscription` itself | we create and track it |
-| Conflicts (`serverRecordChanged`) | **we** still resolve | we resolve |
-| Batching | 250 records per request, batch builder provided | we split |
-| State | we persist its opaque state | we persist change tokens |
+One engine for the private database, one for the shared database. Sharing operations (create, add participant, accept)
+run next to them. We resolve `serverRecordChanged` ourselves with the merge rule in §3.7.
 
-Pick **CKSyncEngine**: one engine for the private database, one for the shared database.
-Sharing (creating shares, adding participants, accepting) is still done with normal operations next to it.
+### 8.2 Live updates
 
-### 8.2 Live updates and pokes
+CKSyncEngine creates database subscriptions. Pushes are hints; fetch changes after each. Needs Background Modes:
+Remote notifications. Pokes (later) are records in the poker's own member zone, shown as a local notification.
 
-- Database subscriptions on the private and the shared database (CKSyncEngine makes them). Silent pushes; then fetch changes.
-- Notifications are coalesced, so they are a hint, not data ([CKDatabaseSubscription](https://developer.apple.com/documentation/cloudkit/ckdatabasesubscription)).
-- Needs the Background Modes capability: Remote notifications.
-- Pokes (later): a `Poke` record written into **my own** member zone for that group, addressed to a member; their phone gets the
-  silent push, sees the new poke and shows a local notification. No APNs server. Rate-limit pokes in the app (for example 1 per person per day).
+### 8.3 Account changes and new phones (review 21)
 
-### 8.3 Two phones edit offline
+Signing out or switching Apple ID clears the previous account's cache (CKSyncEngine `accountChange` event), with a test.
+A new phone or restore gets `MyData` back from iCloud. Screen Time selections and the night store do **not** come back;
+the app asks to pick apps again.
 
-- Each record has one writer (its owner), so two **people** never write the same record.
-- One person on two devices (iPhone + iPad) can: last settle wins is wrong for results, so merge rules:
-  - `DayResult`: `failed` beats `passed` beats `done` beats nothing for the same habit and date (a fail is never lost). Then `settledAt` latest.
-  - `Habit` settings: field-by-field, newest change time wins.
-  - Merge into the server copy from `serverRecordChanged`, then save again ([CKError.serverRecordChanged](https://developer.apple.com/documentation/cloudkit/ckerror/code/serverrecordchanged)).
-- Mirrors are rewritten from the canonical result, so they always end equal.
-- Screen Time runs on one device only (the iPhone with the habit's monitor). Other devices do not settle sleep.
+### 8.4 Limits
 
-### 8.4 Limits and quotas
+100 participants per share (cap 20). 250 records per request. Shared data uses the owner's iCloud storage; our estimate is
+well under 1 MB per member per year (not checked against Apple's quota page).
 
-- 100 participants per share ([CKShare](https://developer.apple.com/documentation/cloudkit/ckshare)); the plan caps groups at 20.
-- 250 records per request ([CKSyncEngine](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5)).
-- Shared data uses the **owner's** iCloud storage. A year of daily results for 5 habits in 3 groups is well under 1 MB.
-- `requestRateLimited` and `zoneBusy` are retried by CKSyncEngine.
-- Every participant needs an active iCloud account.
+### 8.5 Development vs Production (review 7)
 
-### 8.5 Development vs Production schema
-
-- Build and test against **Development**. Record types are created automatically there on first save.
-- Before TestFlight/App Store, **deploy the schema** to Production in CloudKit Console. Production is additive only:
-  record types and fields can't be deleted later, so name fields carefully
-  ([Deploying a schema](https://developer.apple.com/documentation/cloudkit/deploying-an-icloud-container-s-schema)).
-- Indexes needed: queryable `recordName` for change fetches is default; add indexes only for any queries we add.
-- Reset Development between big model changes.
+Development builds use the Development environment (set in the entitlements). TestFlight and App Store builds use Production.
+Groups and share links made on a development build **cannot** move to TestFlight. Before the first TestFlight test:
+Reset Development, deploy the schema, start fresh groups. Production schema changes are additive only.
 
 ---
 
-## 9. What the user must do on Apple's side
+## 9. Needs the user
 
-| Item | Needs the user |
+| Item | When |
 |---|---|
-| Use the Individual team **8GJMM3BB96** for signing (not the free Personal Team) | yes |
-| Add the iCloud capability with CloudKit and create container `iCloud.com.christinezhou.funstreak` (Xcode does it on click) | yes |
-| Add Background Modes: Remote notifications | yes (Xcode click; I can prepare the change) |
-| Two real iPhones (or one iPhone + one iPad) signed in to **two different Apple IDs**, iCloud Drive on | yes |
-| Run M4 and M6 checklists on those devices | yes |
-| Deploy the schema to Production in CloudKit Console before TestFlight | yes |
-| App Store privacy answers in App Store Connect | yes |
-| Family Controls (Distribution) request for the app and the monitor extension (already needed for Screen Time) | yes |
-| A child account through Family Sharing, if kids should be tested | yes |
+| Signing with the Individual team **8GJMM3BB96**, including the App Group and the monitor extension (review 32) | before M0 run |
+| iCloud container `iCloud.com.christinezhou.funstreak` (Xcode creates it on first signed build) | M0 run |
+| Two iPhones with **two different Apple IDs**, iCloud on | M0 run |
+| Run `docs/M0_SPIKE.md`, send the log | M0 |
+| Request **Family Controls (Distribution)** now; approval can take weeks (review 32) | now |
+| Check App Store Connect privacy questions early | M2 |
+| Legal review COPPA / GDPR-K | before App Store |
+| Deploy schema to Production, privacy policy URL, support link | M8 |
 
 ---
 
-## 10. Risks and open questions
+## 10. Decisions (final)
 
-Risks:
+| # | Decision |
+|---|---|
+| D1 | A member's day is final at their local end of day + 36 h; then a missing result is a miss. 3 local days without heartbeat → inactive, greyed, not counted; counts again from the next full day after returning. |
+| D2 | New joiners are pending and see only group name and member count until a member or the owner taps Allow. Phones add participants only for approved requests. Links close after the first join; share a new link any time. |
+| D3 | When the owner leaves, the group passes to the oldest remaining member, who rebuilds the hub from cached rosters. "End group" is an explicit action. |
+| D4 | An anonymous FlameDay ledger per group (date, counted members, complete). The leaver's zone and results are deleted. The leave confirmation says so in both languages. |
+| D5 | Not a Kids-category app. Approval is the control. A child's shared data is stated plainly. Legal review is an open item before App Store release. |
+| D6 | Bedtimes after midnight are supported; latest-bedtime rule up to 03:00. M1 removes the shortcut, with tests. |
+| D7 | No local-only mode in v1; privacy text says data stays in the user's own iCloud. |
+| Q4 | 20 members. |
+| Q6 | Leave day counts if already done, otherwise skipped. |
+| Q7 | A day with nobody counted is a pause. |
+| Q8 | Strictest latest-bedtime wins; the editor names the group that set it. |
+| Q9 | Check the App Store label questions early (M2), not at M8. |
+| Q10 | Pokes and reactions after the first TestFlight. |
 
-1. **Private share + programmatic accept**: the plan relies on owners adding participants by user record ID and the other phone
-   accepting without a link tap. Docs say a private share can be accepted once the owner adds the person; M4 must confirm this works
-   without a second link for each member zone. Fallback: each member zone uses a readOnly link share whose URL is only in the hub.
-2. **Roster pointer tampering** in a readWrite hub: limited to hiding members; readers verify share owners. Acceptable for family use.
-3. **Fan-out at join** grows with group size; fine at 20, slow at 100.
-4. **Owner leaves**: the hub belongs to the creator. If the creator leaves or deletes their data, the group ends unless handed off (Q5).
-5. **Push timing**: silent pushes are coalesced and may be delayed; "live" means seconds to minutes.
-6. **Clock and time-zone tricks**: a member can change the phone's time zone to gain a day. v1 accepts this for family use.
+Replaced earlier defaults: Q1 (Way A) → door zone + approval (§3.4). Q2 → our own approval screen. Q3 → close after first join.
+Q5 → hand-off (D3).
 
-Open questions for the user:
+## 11. Risks
 
-| # | Question | My default |
-|---|---|---|
-| Q1 | Roster pointers: readWrite hub with owner checks (A) or creator-copied pointers (B)? | A |
-| Q2 | Use `UICloudSharingController` (Apple's standard screen) or our own invite screen with `ShareLink`? | Apple's screen in v1 |
-| Q3 | Invite links: close after first join, after 7 days, or stay open until closed? | close after 7 days, creator can reopen |
-| Q4 | Max group size | 20 |
-| Q5 | When the creator leaves: pass the group to the next oldest member (needs rebuilding the hub) or end the group? | end the group in v1, hand-off later |
-| Q6 | Leave day: counts if done, skipped if not (as written) or always skipped? | as written |
-| Q7 | A day with no counted members: pause (as written) or break? | pause |
-| Q8 | Strictest latest-bedtime rule wins when a habit is in two groups with different rules? | yes |
-| Q9 | Privacy label "Data Not Collected": confirm after reading App Store Connect questions | confirm at M8 |
-| Q10 | Are pokes and reactions wanted in the first TestFlight, or after? | after (M9) |
+1. Private share + programmatic accept, read-only enforcement and encryption in shared zones are unproven until M0.
+2. Removal is only as fast as the slowest member's phone (§4).
+3. Sleep results can arrive hours late (§3.6).
+4. Time-zone changes can gain a day (accepted for v1).
+5. Owner-only door control: if the owner's phone is offline, a request waits until it closes the door.
