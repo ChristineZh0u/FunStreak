@@ -8,8 +8,8 @@ struct HabitsView: View {
         NavigationStack {
             Group {
                 if model.data.habits.isEmpty {
-                    ContentUnavailableView("No habits yet", systemImage: "flame",
-                                           description: Text("Tap + to start your first streak."))
+                    ContentUnavailableView(tr("No habits yet"), systemImage: "flame",
+                                           description: Text(tr("Tap + to start your first streak.")))
                 } else {
                     List {
                         ForEach(model.data.habits) { habit in
@@ -22,11 +22,11 @@ struct HabitsView: View {
                     }
                 }
             }
-            .navigationTitle("Fun Streak 🔥")
+            .navigationTitle(tr("Fun Streak 🔥"))
             .navigationDestination(for: Habit.ID.self) { HabitDetailView(habitID: $0) }
             .toolbar {
                 Button { showingNew = true } label: { Image(systemName: "plus") }
-                    .accessibilityLabel("New habit")
+                    .accessibilityLabel(tr("New habit"))
             }
             .sheet(isPresented: $showingNew) { HabitEditor(habit: nil) }
         }
@@ -42,7 +42,7 @@ struct HabitRow: View {
             Text(habit.emoji).font(.largeTitle)
             VStack(alignment: .leading) {
                 Text(habit.name).font(.headline)
-                Text("Best: \(model.best(habit: habit.id)) days").font(.caption).foregroundStyle(.secondary)
+                Text(tr("Best: \(model.best(habit: habit.id)) days")).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             if model.isCheckedInToday(habit: habit.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
@@ -67,7 +67,7 @@ struct HabitDetailView: View {
                 Text(verbatim: "🔥 \(model.current(habit: habitID))")
                     .font(.system(size: 64, weight: .heavy, design: .rounded))
                     .contentTransition(.numericText())
-                Text("day streak")
+                Text(tr("day streak"))
                     .font(.title3).foregroundStyle(.secondary)
                 Button {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) {
@@ -77,7 +77,7 @@ struct HabitDetailView: View {
                 } label: {
                     VStack(spacing: 6) {
                         Text(habit.emoji).font(.system(size: 80))
-                        Text(done ? LocalizedStringKey("Done today!") : LocalizedStringKey("Tap to check in"))
+                        Text(done ? tr("Done today!") : tr("Tap to check in"))
                             .font(.title3.bold())
                     }
                     .frame(width: 230, height: 230)
@@ -88,8 +88,8 @@ struct HabitDetailView: View {
                 .buttonStyle(.plain)
                 .scaleEffect(done ? 1.0 : 0.95)
                 .sensoryFeedback(.success, trigger: bounce)
-                .accessibilityLabel(done ? String(localized: "Undo today's check-in") : String(localized: "Check in for today"))
-                Text("Best streak: \(model.best(habit: habitID)) days").font(.headline)
+                .accessibilityLabel(done ? tr("Undo today's check-in") : tr("Check in for today"))
+                Text(tr("Best streak: \(model.best(habit: habitID)) days")).font(.headline)
                 Spacer()
             }
             .frame(maxWidth: .infinity)
@@ -97,16 +97,16 @@ struct HabitDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 Menu {
-                    Button("Edit", systemImage: "pencil") { editing = true }
-                    Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    Button(tr("Edit"), systemImage: "pencil") { editing = true }
+                    Button(tr("Delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }
                 } label: { Image(systemName: "ellipsis.circle") }
             }
             .sheet(isPresented: $editing) { HabitEditor(habit: habit) }
-            .confirmationDialog("Delete this habit and its history?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) { model.deleteHabit(habitID); dismiss() }
+            .confirmationDialog(tr("Delete this habit and its history?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button(tr("Delete"), role: .destructive) { model.deleteHabit(habitID); dismiss() }
             }
         } else {
-            ContentUnavailableView("Habit not found", systemImage: "questionmark")
+            ContentUnavailableView(tr("Habit not found"), systemImage: "questionmark")
         }
     }
 }
@@ -123,8 +123,8 @@ struct HabitEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Name") { TextField("Sleep before 11pm", text: $name) }
-                Section("Emoji") {
+                Section(tr("Name")) { TextField(tr("Sleep before 11pm"), text: $name) }
+                Section(tr("Emoji")) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
                         ForEach(Self.choices, id: \.self) { e in
                             Text(e).font(.largeTitle)
@@ -133,17 +133,17 @@ struct HabitEditor: View {
                                 .onTapGesture { emoji = e }
                         }
                     }
-                    TextField("Or type your own", text: $emoji)
+                    TextField(tr("Or type your own"), text: $emoji)
                         .onChange(of: emoji) { _, new in if new.count > 2 { emoji = String(new.suffix(1)) } }
                 }
-                Section { Label("Every day", systemImage: "calendar") }
+                Section { Label(tr("Every day"), systemImage: "calendar") }
             }
-            .navigationTitle(habit == nil ? LocalizedStringKey("New habit") : LocalizedStringKey("Edit habit"))
+            .navigationTitle(habit == nil ? tr("New habit") : tr("Edit habit"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button(tr("Save")) { save() }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
             .onAppear { if let habit { name = habit.name; emoji = habit.emoji } }

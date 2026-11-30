@@ -11,8 +11,8 @@ struct Member: Identifiable, Codable, Hashable {
     var id = UUID()
     var name: String
 
-    /// The owner is stored as "Me" but shown in the device language.
-    var displayName: String { id == AppData.meID ? String(localized: "Me") : name }
+    /// The owner is stored as "Me" but shown in the chosen app language.
+    var displayName: String { id == AppData.meID ? tr("Me") : name }
 }
 
 struct FriendGroup: Identifiable, Codable, Hashable {

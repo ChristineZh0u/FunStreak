@@ -1,0 +1,47 @@
+import Foundation
+
+/// The language the user picked in Settings. `system` follows the device.
+enum AppLanguage: String, CaseIterable, Identifiable {
+    case system
+    case en
+    case zhHans = "zh-Hans"
+
+    var id: String { rawValue }
+
+    /// Shown in its own language so it can be found even when the app is in the wrong one.
+    var nativeName: String {
+        switch self {
+        case .system: "Follow system / 跟随系统"
+        case .en: "English"
+        case .zhHans: "简体中文"
+        }
+    }
+
+    /// Folder with the compiled strings for this language. `.main` follows the device.
+    var bundle: Bundle {
+        guard self != .system,
+              let path = Bundle.main.path(forResource: rawValue, ofType: "lproj"),
+              let bundle = Bundle(path: path) else { return .main }
+        return bundle
+    }
+
+    var locale: Locale { self == .system ? .current : Locale(identifier: rawValue) }
+}
+
+/// The one place every user-facing string goes through, so a language change
+/// reaches Text, plurals, accessibility labels and strings built in the model alike.
+enum L10n {
+    static let storageKey = "appLanguage"
+
+    static var current: AppLanguage {
+        AppLanguage(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .system
+    }
+
+    static func string(_ value: String.LocalizationValue, language: AppLanguage? = nil) -> String {
+        let language = language ?? current
+        return String(localized: value, bundle: language.bundle, locale: language.locale)
+    }
+}
+
+/// Short name for `L10n.string`, used by every view and model.
+func tr(_ value: String.LocalizationValue) -> String { L10n.string(value) }
