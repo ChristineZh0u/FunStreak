@@ -2,6 +2,9 @@ import SwiftUI
 
 @main
 struct FunStreakApp: App {
+    #if DEBUG
+    @UIApplicationDelegateAdaptor(SpikeAppDelegate.self) private var spikeDelegate
+    #endif
     @StateObject private var model = AppModel()
 
     var body: some Scene {

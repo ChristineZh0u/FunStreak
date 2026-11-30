@@ -10,6 +10,11 @@ struct SettingsView: View {
                     ForEach(AppLanguage.allCases) { Text(verbatim: $0.nativeName).tag($0.rawValue) }
                 }
                 .pickerStyle(.inline)
+                #if DEBUG
+                Section {
+                    NavigationLink { CloudKitSpikeView() } label: { Text(verbatim: "CloudKit spike (M0)") }
+                } header: { Text(verbatim: "Developer") }
+                #endif
             }
             .navigationTitle(tr("Settings"))
         }
