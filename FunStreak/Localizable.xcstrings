@@ -1686,6 +1686,22 @@
           }
         }
       }
+    },
+    "Sleep habits and the Screen Time check are not available in this build.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep habits and the Screen Time check are not available in this build."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个版本暂不支持睡眠习惯和屏幕使用时间检查。"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

@@ -1,4 +1,4 @@
-#if DEBUG
+#if DEBUG || M0_SPIKE
 import CloudKit
 import SwiftUI
 import UIKit
@@ -51,6 +51,28 @@ final class CloudKitSpike: ObservableObject {
     private func describe(_ error: Error) -> String {
         if let ck = error as? CKError { return "CKError \(ck.code.rawValue) \(ck.code) – \(ck.localizedDescription)" }
         return String(describing: error)
+    }
+
+    // MARK: Schema (run once in Development, before deploying the schema to Production)
+
+    /// Saves one sample of every record type the spike uses, in a throw-away zone, so CloudKit creates the types and fields
+    /// in the Development schema. In Production this must fail: record types cannot be created there. Deploy the schema first.
+    func seedSchema() {
+        run("0 seed schema") { [self] in
+            let zone = CKRecordZone.ID(zoneName: "spike-schema", ownerName: CKCurrentUserDefaultName)
+            let db = container.privateCloudDatabase
+            _ = try await db.modifyRecordZones(saving: [CKRecordZone(zoneID: zone)], deleting: [])
+            let result = CKRecord(recordType: "SpikeResult", recordID: CKRecord.ID(recordName: "seed-result", zoneID: zone))
+            result["status"] = "done"
+            result["changedAt"] = Date()
+            result.encryptedValues["secretName"] = "Mom"
+            let request = CKRecord(recordType: "SpikeJoinRequest", recordID: CKRecord.ID(recordName: "seed-request", zoneID: zone))
+            request["displayName"] = "Phone B"
+            let (saved, _) = try await db.modifyRecords(saving: [result, request], deleting: [])
+            for (_, r) in saved { _ = try r.get() }
+            _ = try await db.modifyRecordZones(saving: [], deleting: [zone])
+            log.add(.pass, "0 seed schema", "SpikeResult(status, changedAt, secretName encrypted) and SpikeJoinRequest(displayName) exist; seed zone deleted")
+        }
     }
 
     // MARK: Both phones
@@ -315,6 +337,7 @@ struct CloudKitSpikeView: View {
             Section {
                 Text(verbatim: "Run on 2 iPhones with 2 Apple IDs. Follow docs/M0_SPIKE.md. Then send the log.")
                     .font(.callout)
+                button("0 Seed schema (Development creates the types; TestFlight checks the deployed schema)", spike.seedSchema)
                 button("1 Check iCloud account (both)", spike.checkAccount)
                 LabeledContent("My ID") { Text(verbatim: spike.myID.isEmpty ? "–" : spike.myID).font(.caption2).textSelection(.enabled) }
                 if !spike.myID.isEmpty { ShareLink(item: spike.myID) { Text(verbatim: "Send my ID") } }

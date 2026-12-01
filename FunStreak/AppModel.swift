@@ -1,4 +1,6 @@
+#if !NO_SCREEN_TIME
 import FamilyControls
+#endif
 import Foundation
 
 final class AppModel: ObservableObject {
@@ -296,11 +298,15 @@ final class AppModel: ObservableObject {
     @discardableResult
     func addSuggestedHabit(group id: FriendGroup.ID) -> Habit? {
         guard let goal = group(id)?.suggestedGoal else { return nil }
+        #if NO_SCREEN_TIME
+        let sleep: SleepSettings? = nil   // the phone check is not in this build, so the goal becomes a plain daily habit
+        #else
         let sleep = goal.latestBedtimeMinutes.map { latest in
             var s = SleepSettings()
             if !BedtimeRule.allows(bedtime: s.bedtimeMinutes, latest: latest) { s.bedtimeMinutes = latest }
             return s
         }
+        #endif
         let habit = addHabit(name: goal.name, emoji: goal.emoji, sleep: sleep)
         setLinked(group: id, habit: habit.id, true)
         return habit

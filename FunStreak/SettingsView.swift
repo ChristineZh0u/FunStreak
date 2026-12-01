@@ -10,7 +10,7 @@ struct SettingsView: View {
                     ForEach(AppLanguage.allCases) { Text(verbatim: $0.nativeName).tag($0.rawValue) }
                 }
                 .pickerStyle(.inline)
-                #if DEBUG
+                #if DEBUG || M0_SPIKE
                 Section {
                     NavigationLink { CloudKitSpikeView() } label: { Text(verbatim: "CloudKit spike (M0)") }
                 } header: { Text(verbatim: "Developer") }

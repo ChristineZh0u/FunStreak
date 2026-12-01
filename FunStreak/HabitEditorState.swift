@@ -1,4 +1,6 @@
+#if !NO_SCREEN_TIME
 import FamilyControls
+#endif
 import Foundation
 
 /// The habit editor's draft. Lives only in the editor until Save, so nothing outside can reset it.

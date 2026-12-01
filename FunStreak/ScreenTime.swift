@@ -1,6 +1,18 @@
+import Foundation
+#if !NO_SCREEN_TIME
 import DeviceActivity
 import FamilyControls
-import Foundation
+#endif
+
+#if NO_SCREEN_TIME
+/// TestFlight build: Apple has not approved Family Controls for distribution, so the real framework is left out.
+/// This stand-in has the same name and shape, so the rest of the app compiles unchanged and finds nothing selected.
+struct FamilyActivitySelection: Codable, Equatable {
+    var applicationTokens = Set<Int>()
+    var categoryTokens = Set<Int>()
+    var webDomainTokens = Set<Int>()
+}
+#endif
 
 /// The app side of Screen Time. Kept behind a protocol so tests and the Simulator need no entitlement.
 protocol ScreenTimeMonitoring {
@@ -10,6 +22,15 @@ protocol ScreenTimeMonitoring {
     func stopMonitoring(habitID: Habit.ID)
 }
 
+#if NO_SCREEN_TIME
+struct DeviceActivityScreenTime: ScreenTimeMonitoring {
+    struct Unavailable: Error {}
+    var isAuthorized: Bool { false }
+    func requestAuthorization() async throws { throw Unavailable() }
+    func startMonitoring(habitID: Habit.ID, settings: SleepSettings, selection: FamilyActivitySelection) throws { throw Unavailable() }
+    func stopMonitoring(habitID: Habit.ID) {}
+}
+#else
 struct DeviceActivityScreenTime: ScreenTimeMonitoring {
     var isAuthorized: Bool { AuthorizationCenter.shared.authorizationStatus == .approved }
 
@@ -37,6 +58,8 @@ struct DeviceActivityScreenTime: ScreenTimeMonitoring {
         DeviceActivityCenter().stopMonitoring([name(habitID)])
     }
 }
+
+#endif
 
 /// Does nothing. Used by tests.
 struct NoScreenTime: ScreenTimeMonitoring {

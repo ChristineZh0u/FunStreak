@@ -1,4 +1,5 @@
 build/
+build-tf/
 DerivedData/
 xcuserdata/
 .DS_Store

@@ -1,4 +1,6 @@
+#if !NO_SCREEN_TIME
 import FamilyControls
+#endif
 import SwiftUI
 
 /// Form section in the habit editor for a Sleep habit.
@@ -11,6 +13,14 @@ struct SleepSection: View {
     }
 
     var body: some View {
+        #if NO_SCREEN_TIME
+        Section {
+            Label(tr("Sleep habits and the Screen Time check are not available in this build."), systemImage: "moon.zzz")
+                .font(.callout)
+        } header: {
+            Text(tr("Sleep"))
+        }
+        #else
         Section {
             Toggle(tr("Sleep habit"), isOn: $draft.sleepOn)
             if draft.sleepOn {
@@ -33,6 +43,7 @@ struct SleepSection: View {
         } footer: {
             if draft.sleepOn { Text(tr("Your bedtime tap counts in the morning, after your wake time.")) }
         }
+        #endif
     }
 
     /// DatePicker works with dates; the settings store minutes after midnight.
@@ -47,6 +58,7 @@ struct SleepSection: View {
     }
 }
 
+#if !NO_SCREEN_TIME
 /// Explains what Screen Time is used for, asks for access, then opens Apple's app picker.
 /// It is a pushed page, so Apple's access prompt and picker have nothing to tear down.
 struct ScreenTimeSetupView: View {
@@ -97,3 +109,4 @@ struct ScreenTimeSetupView: View {
         .onAppear { authorized = model.screenTime.isAuthorized }
     }
 }
+#endif

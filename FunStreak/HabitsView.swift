@@ -1,4 +1,6 @@
+#if !NO_SCREEN_TIME
 import FamilyControls
+#endif
 import SwiftUI
 
 struct HabitsView: View {
