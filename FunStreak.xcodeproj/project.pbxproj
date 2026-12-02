@@ -49,11 +49,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		A00000000000000000000080 /* FunStreak.app (TestFlight) */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FunStreakTestFlight.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000011 /* FunStreak.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FunStreak.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000012 /* FunStreakTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FunStreakTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000050 /* FunStreakMonitor.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FunStreakMonitor.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000070 /* FunStreakUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FunStreakUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000080 /* FunStreakTestFlight.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FunStreakTestFlight.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -113,7 +113,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		A00000000000000000000083 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A00000000000000000000083 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -136,7 +142,7 @@
 				A00000000000000000000012 /* FunStreakTests.xctest */,
 				A00000000000000000000050 /* FunStreakMonitor.appex */,
 				A00000000000000000000070 /* FunStreakUITests.xctest */,
-				A00000000000000000000080 /* FunStreak.app (TestFlight) */,
+				A00000000000000000000080 /* FunStreakTestFlight.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -249,7 +255,7 @@
 			);
 			name = "FunStreak-TestFlight";
 			productName = "FunStreak-TestFlight";
-			productReference = A00000000000000000000080 /* FunStreak.app (TestFlight) */;
+			productReference = A00000000000000000000080 /* FunStreakTestFlight.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -269,15 +275,15 @@
 						CreatedOnToolsVersion = 26.0;
 						TestTargetID = A00000000000000000000020;
 					};
-					A00000000000000000000081 = {
-						CreatedOnToolsVersion = 26.0;
-					};
 					A00000000000000000000053 = {
 						CreatedOnToolsVersion = 26.0;
 					};
 					A00000000000000000000073 = {
 						CreatedOnToolsVersion = 26.0;
 						TestTargetID = A00000000000000000000020;
+					};
+					A00000000000000000000081 = {
+						CreatedOnToolsVersion = 26.0;
 					};
 				};
 			};
@@ -333,8 +339,36 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		A00000000000000000000084 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A00000000000000000000084 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		A00000000000000000000085 /* Build number from git commit count */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build number from git commit count";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "n=$(git -C \"$SRCROOT\" rev-list --count HEAD 2>/dev/null)\nif [ -n \"$n\" ]; then\n  /usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $n\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		A00000000000000000000017 /* Sources */ = {
@@ -365,30 +399,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		A00000000000000000000082 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-/* End PBXSourcesBuildPhase section */
-
-/* Begin PBXShellScriptBuildPhase section */
-		A00000000000000000000085 /* Build number from git commit count */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
+		A00000000000000000000082 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Build number from git commit count";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
 			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "n=$(git -C \"$SRCROOT\" rev-list --count HEAD 2>/dev/null)\nif [ -n \"$n\" ]; then\n  /usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $n\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\nfi\n";
 		};
-/* End PBXShellScriptBuildPhase section */
+/* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
 		A0000000000000000000001B /* PBXTargetDependency */ = {
@@ -732,7 +750,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		A00000000000000000000086 /* Build configuration list for PBXNativeTarget "FunStreak-TestFlight" */ = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000087, A00000000000000000000088, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A00000000000000000000086 /* Build configuration list for PBXNativeTarget "FunStreak-TestFlight" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000087 /* Debug */,
+				A00000000000000000000088 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 	};
 	rootObject = A00000000000000000000001 /* Project object */;

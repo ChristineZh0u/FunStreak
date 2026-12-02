@@ -83,9 +83,9 @@ Not needed for 2 phones.
 ## Step 8. Seed the CloudKit schema in Development (YOU DO THIS, 15 minutes)
 
 Why: a TestFlight build always uses CloudKit **Production**. Production cannot create record types on the fly (Development can).
-So the two record types the spike uses must exist in Development first, and then be **deployed** to Production.
+So the record types the spike and the sharing code use must exist in Development first, and then be **deployed** to Production.
 
-What the spike uses (this is everything):
+What the spike and the sharing code use (this is everything; `FSRecord` is the one record type of the group sharing):
 
 | Record type | Field | Type | Index needed |
 |---|---|---|---|
@@ -93,6 +93,8 @@ What the spike uses (this is everything):
 | `SpikeResult` | `changedAt` | Date/Time | none |
 | `SpikeResult` | `secretName` | Encrypted String (written with `encryptedValues`) | none |
 | `SpikeJoinRequest` | `displayName` | String | none |
+| `FSRecord` | `kind` | String | none |
+| `FSRecord` | `payload` | Bytes | none |
 
 No index is needed because the spike never runs a query: it fetches by record ID, saves, deletes zones and subscribes.
 `CKShare` is a built-in system type, nothing to add. Zones and subscriptions are made at run time and are allowed in Production.
@@ -101,15 +103,15 @@ Easiest way (creates the types for you):
 1. In Xcode choose scheme **FunStreak-TestFlight** and an **iPhone simulator that is signed in to iCloud** (Simulator > Settings app > Sign in).
    Run it. A simulator run uses the Development environment.
 2. Settings tab > Developer > CloudKit spike > **0 Seed schema**. It must log **PASS**. It writes one sample of each type in a throw-away zone and deletes the zone.
-3. Check at [CloudKit Console](https://icloud.developer.apple.com/dashboard) > container `iCloud.com.christinezhou.funstreak` > **Development** > Schema > Record Types: both types are listed with the fields above.
+3. Check at [CloudKit Console](https://icloud.developer.apple.com/dashboard) > container `iCloud.com.christinezhou.funstreak` > **Development** > Schema > Record Types: all three types are listed with the fields above.
 
 Fallback: create the two record types by hand in the Console (Schema > Record Types > +). If the Console does not offer an encrypted string type, use the simulator way.
 
 ## Step 9. Deploy the schema to Production (YOU DO THIS, 5 minutes)
 
-1. CloudKit Console > container > **Deploy Schema Changes...** > review the list (the 2 record types) > **Deploy**.
+1. CloudKit Console > container > **Deploy Schema Changes...** > review the list (the 3 record types) > **Deploy**.
    You need Admin rights on the team ([Deploying a schema](https://developer.apple.com/documentation/cloudkit/deploying-an-icloud-container-s-schema)).
-2. **This cannot be undone for record types and fields.** Production schema is add-only. The two types are tiny and harmless.
+2. **This cannot be undone for record types and fields.** Production schema is add-only. The types are tiny and harmless.
 3. The spike's test zones and records are deleted in spike step 13. Only the empty types stay.
 4. Never deploy anything else until we decide the real schema (M3).
 

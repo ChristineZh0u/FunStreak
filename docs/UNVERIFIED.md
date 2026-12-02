@@ -1,0 +1,27 @@
+# Things that are NOT verified on a real iPhone
+
+The sharing code was written from Apple's documentation and tested only against `InMemoryCloud`, a fake that follows the
+same rules. **No real CloudKit call has run.** Each row names where the guess is used in the code (a comment
+`UNVERIFIED(Mxx)` marks the spot) and which step of `docs/M0_SPIKE.md` checks it on two phones.
+The real layer is the single file `FunStreak/Sharing/CloudKitBackend.swift`; a wrong guess is a fix there, not in the group logic.
+
+| # | What we assume | Where | Check on a device | Fake behaviour |
+|---|---|---|---|---|
+| U1 | The owner can add a person to a **private** share by their user record ID, and that person's phone can then accept the share by URL without tapping the link in Messages | `CloudKitBackend.addParticipant`, `acceptShare` | M0 steps 2 and 3 | `addParticipant` then `acceptShare` works; an uninvited person gets `notInvited` |
+| U2 | A **read-only** participant's write is refused by the server | `CloudKitBackend.save` (maps `permissionFailure`) | M0 step 6 (must say PASS "refused") | `permissionDenied` |
+| U3 | A share with `publicPermission = .readWrite` lets a person with the link write into the zone (the "door") | door flow in `GroupSharing` | M0 steps 5 and 6b | joiner can write |
+| U4 | `creatorUserRecordID` and `lastModifiedUserRecordID` name the real writer in a shared zone and cannot be forged | `CloudKitBackend.backendRecord`, forged-request checks | M0 step 7 | `creator` / `lastModifiedBy` set by the fake server |
+| U5 | Setting `publicPermission = .none` closes the link but people who already joined keep their access | door closing | M0 step 8 (look at "participant(s) still listed") | participants stay |
+| U6 | A silent push arrives for the **shared** database and CKSyncEngine fetches because of it | `CloudKitBackend` engines | M0 steps 9 and 10 | `updates` stream |
+| U7 | A removed participant loses read access, and how fast | `removeParticipant`, "removal pending" UI | M0 steps 11 and 12 | gone on the next sync |
+| U8 | A zone deleted by its owner (or a share removed) reaches the other phone as a **database deletion** in the shared engine | `handleEvent(.fetchedDatabaseChanges)` | M0 steps 13 and 14 | `zonesRemoved` on next sync |
+| U9 | A participant leaves by deleting the share record from the shared database | `CloudKitBackend.leave` | M0 step 15 | `leave` |
+| U10 | Fields written with `encryptedValues` can be read in a shared zone. **Not used:** payloads are plain Bytes (`encryptPayload = false`) | `CloudKitBackend.encryptPayload` | M0 step 4b | n/a |
+| U11 | The record type `FSRecord` (`kind` String, `payload` Bytes) is created by the first save in Development and must be deployed to Production before a TestFlight build can write | `CloudKitBackend.recordType` | `docs/TESTFLIGHT.md` steps 8 and 9, spike button "0 Seed schema" | n/a |
+| U12 | CKSyncEngine on the shared database starts delivering a zone right after `accept`, we resolve `serverRecordChanged` by overwriting (we are the only writer of our records), and the cache we keep matches the engine state | `CloudKitBackend.handleEvent`, `acceptShare` | M0 steps 3 and 4 | n/a |
+| U13 | Tapping a share link opens the app and delivers the share metadata through the scene delegate (`userDidAcceptCloudKitShareWith`). The spike used paste only | M6 `ShareLinkOpener` | not covered by the spike: tap a link in Messages on a TestFlight build | paste a link |
+| U14 | Zone names such as `m-<group>-<user hash>` are accepted by CloudKit | `GroupZones` | any spike step that creates a zone | any name |
+| U15 | Looking up a person by user record ID for `addParticipant` works for people who are not in the owner's contacts | `CloudKitBackend.addParticipant` | M0 step 2 uses two Apple IDs that may not know each other | n/a |
+
+How to read the log: if a spike line fails, find its row here, and fix `CloudKitBackend.swift`. The group rules and tests
+do not change, because they only see `SharingBackend`.

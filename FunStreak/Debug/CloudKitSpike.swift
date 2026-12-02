@@ -68,10 +68,14 @@ final class CloudKitSpike: ObservableObject {
             result.encryptedValues["secretName"] = "Mom"
             let request = CKRecord(recordType: "SpikeJoinRequest", recordID: CKRecord.ID(recordName: "seed-request", zoneID: zone))
             request["displayName"] = "Phone B"
-            let (saved, _) = try await db.modifyRecords(saving: [result, request], deleting: [])
+            // The sharing code stores everything in one record type (CloudKitBackend.recordType).
+            let sharing = CKRecord(recordType: CloudKitBackend.recordType, recordID: CKRecord.ID(recordName: "seed-fs", zoneID: zone))
+            sharing["kind"] = "seed"
+            sharing["payload"] = Data("{}".utf8)
+            let (saved, _) = try await db.modifyRecords(saving: [result, request, sharing], deleting: [])
             for (_, r) in saved { _ = try r.get() }
             _ = try await db.modifyRecordZones(saving: [], deleting: [zone])
-            log.add(.pass, "0 seed schema", "SpikeResult(status, changedAt, secretName encrypted) and SpikeJoinRequest(displayName) exist; seed zone deleted")
+            log.add(.pass, "0 seed schema", "SpikeResult, SpikeJoinRequest and FSRecord(kind, payload) exist; seed zone deleted")
         }
     }
 
