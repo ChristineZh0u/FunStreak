@@ -64,7 +64,7 @@ func converge(_ phones: [Phone], rounds: Int = 6, file: StaticString = #filePath
         for p in phones {
             do {
                 let failures = try await p.sharing.reconcile()
-                _ = failures
+                for (group, error) in failures { XCTFail("reconcile of \(group) failed for \(p.user): \(error)", file: file, line: line) }
             } catch { XCTFail("reconcile failed for \(p.user): \(error)", file: file, line: line) }
         }
     }

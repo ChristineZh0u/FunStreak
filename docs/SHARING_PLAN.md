@@ -418,3 +418,14 @@ Written during M4. The design still follows D1-D7; these are the smallest change
 7. **One door per invite.** Each invite opens a new door zone; the door closes when the first valid request is read.
 8. **Not built in M4:** syncing "my own data" (habits, results) to my private iCloud zone for restoring a phone (section 3.3 `MyData`).
    The local file stays the source of truth. Only group data is sent. The privacy text therefore stays true ("nothing leaves except what you share").
+9. **Leaving deletes the leaver's data at once** on every phone (results and linked habits of that person). The ledger keeps the
+   flame. Because of that, the leave day is skipped for the leaver, not counted even if done (a small change to Q6).
+10. **Hand-off needs no message.** When the hub vanishes and the old owner's own zone is gone too, every phone computes the
+    same successor (oldest remaining approved member, ties by user ID). Only that phone acts: it builds a new hub from its copy of the
+    roster, adds the others, and announces the new hub link in its own zone. Pending requests are lost; those people ask again.
+11. **Removed or left is told from "hub gone" by the other zones.** If other members exist and none of their zones is reachable, this
+    phone was removed. Removal is written down by the owner (roster `removed`), and each phone removes the person from its own zone
+    and writes a receipt, which the owner shows as "removal pending".
+12. **A joiner leaves the door** once the hub is accepted, and the owner also removes a removed person from every door.
+13. **End group** writes an `end` marker into the hub. Members see it, leave the cloud and keep the group read-only on their phone.
+    Known limit: a phone that stays offline until the owner has deleted everything sees only a missing hub and may rebuild it.

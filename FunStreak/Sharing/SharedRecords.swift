@@ -154,6 +154,15 @@ enum SharedCodec {
     static func decode<T: Decodable>(_ data: Data, as type: T.Type = T.self) -> T? { try? decoder.decode(T.self, from: data) }
 }
 
+/// Who takes over the hub when the owner is gone (plan D3): the oldest remaining approved member, ties by user ID.
+/// Every phone computes the same answer from its own copy of the roster; only that person acts.
+enum OwnerSuccession {
+    static func next(roster: [RosterEntry], excluding: Set<UserID>) -> UserID? {
+        roster.filter { $0.state == .approved && !excluding.contains($0.userID) }
+            .min { ($0.joinedAt, $0.userID) < ($1.joinedAt, $1.userID) }?.userID
+    }
+}
+
 /// Pure rules for letting someone in (plan D2, review points 18-19).
 enum JoinDecisionRules {
     struct Ballot: Equatable {

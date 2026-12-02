@@ -109,7 +109,7 @@ struct AppData: Codable, Equatable {
     static let me = Member(id: meID, name: "Me")
 }
 
-enum RosterState: String, Codable { case pending, approved, removed, left }
+enum RosterState: String, Codable { case pending, approved, declined, removed, left }
 
 /// One person in a shared group, as the group owner wrote it into the hub.
 struct RosterEntry: Codable, Hashable {
@@ -141,5 +141,8 @@ struct RemoteGroup: Codable, Hashable {
     var doorZones: [ZoneRef] = [] // the owner: the doors I opened
     var acceptedZones: [ZoneRef] = []
     var roster: [RosterEntry] = []
-    var ended = false
+    /// Set when this phone is no longer part of the group. The group stays on the phone, read-only, until it is forgotten.
+    var endedReason: EndReason?
 }
+
+enum EndReason: String, Codable { case removed, ended, left }

@@ -55,7 +55,7 @@ final class GroupSharing {
 
     var today: LocalDay { LocalDay(now(), in: timeZone) }
 
-    private func day(in tzID: String) -> LocalDay { LocalDay(now(), in: TimeZone(identifier: tzID) ?? timeZone) }
+    func day(in tzID: String) -> LocalDay { LocalDay(now(), in: TimeZone(identifier: tzID) ?? timeZone) }
 
     // MARK: Creating and inviting
 
@@ -166,7 +166,7 @@ final class GroupSharing {
     }
 
     func reconcileGroup(_ id: UUID) async throws {
-        guard let r = remote(of: id), !r.ended else { return }
+        guard let r = remote(of: id), r.endedReason == nil else { return }
         if r.role == .joiner { try await reconcileJoiner(id) } else { try await reconcileMember(id) }
     }
 
@@ -195,31 +195,59 @@ final class GroupSharing {
                 g.members[m].joinDay = today
             }
         }
+        // The door has done its job: leave it, so nobody keeps a way to write into the owner's zones (review point 18).
+        try? await backend.leave(zone: door)
+        editRemote(id) { $0.doorZone = nil }
         try await backend.sync()
         try await reconcileMember(id)
     }
 
-    private func memberZone(_ id: UUID, _ user: UserID) -> ZoneRef { ZoneRef(name: GroupZones.member(id, user: user), owner: user) }
+    func memberZone(_ id: UUID, _ user: UserID) -> ZoneRef { ZoneRef(name: GroupZones.member(id, user: user), owner: user) }
 
-    private func reconcileMember(_ id: UUID) async throws {
+    func reconcileMember(_ id: UUID) async throws {
         guard var r = remote(of: id), let hub = r.hubZone else { return }
         let me = r.myUserID
         let isOwner = r.role == .owner
 
+        // 0. The hub is gone: someone rebuilt it, the owner left, or I was removed (plan D3).
+        let visibleNow = Set(await backend.visibleZones())
+        guard visibleNow.contains(hub) else {
+            try await handleHubGone(id)
+            return
+        }
+
         // 1. The roster, as the owner wrote it. Only the owner's own writes count.
         let hubRecords = await backend.records(in: hub)
+        if !isOwner && hubRecords.contains(where: { $0.kind == Kind.end && $0.lastModifiedBy == hub.owner }) {
+            try await groupEnded(id)
+            return
+        }
         var roster: [UserID: RosterEntry] = [:]
         for rec in hubRecords where rec.kind == Kind.roster && rec.lastModifiedBy == hub.owner {
             if let e: RosterEntry = SharedCodec.decode(rec.payload) { roster[e.userID] = e }
         }
         var changed = Set<UserID>()
 
+        // 1b. A member whose zone I had accepted and that has vanished has left (the owner writes it down, plan D4).
+        let vanished = r.acceptedZones.filter { !visibleNow.contains($0) }
+        if isOwner {
+            for z in vanished {
+                if var e = roster[z.owner], e.state == .approved {
+                    e.state = .left
+                    e.leftDay = day(in: e.timeZoneID)
+                    roster[z.owner] = e
+                    changed.insert(z.owner)
+                }
+            }
+        }
+        r.acceptedZones.removeAll { vanished.contains($0) }
+
         // 2. The owner reads its doors for new requests.
         if isOwner { try await collectRequests(id, r: r, roster: &roster, changed: &changed) }
 
         // 3. Accept the zones of approved members. A link that leads to a zone someone else owns is refused (review point 19).
         let accepted = Set(r.acceptedZones)
-        let visible = Set(await backend.visibleZones())
+        let visible = visibleNow
         for e in roster.values where e.state == .approved && e.userID != me {
             let expected = memberZone(id, e.userID)
             if accepted.contains(expected) && visible.contains(expected) { continue }
@@ -253,7 +281,7 @@ final class GroupSharing {
         if isOwner {
             for var e in roster.values where e.state == .pending {
                 guard let allow = JoinDecisionRules.decide(ballots[e.userID] ?? []) else { continue }
-                e.state = allow ? .approved : .removed
+                e.state = allow ? .approved : .declined
                 e.joinDay = day(in: e.timeZoneID)
                 roster[e.userID] = e
                 changed.insert(e.userID)
@@ -275,6 +303,17 @@ final class GroupSharing {
         for e in roster.values where e.state == .approved && e.userID != me && !have.contains(e.userID) {
             if e.userID == hub.owner || JoinDecisionRules.decide(ballots[e.userID] ?? []) == true {
                 try await backend.addParticipant(e.userID, to: r.myZone, permission: .readOnly)
+            }
+        }
+
+        // 6b. People who left or were removed lose access to my zone. For a removal I also write a receipt, so the owner can
+        // show "removal pending" until every phone has acted (review point 17).
+        let mine = Set(await backend.records(in: r.myZone).map(\.name))
+        for e in roster.values where (e.state == .removed || e.state == .left) && e.userID != me {
+            if have.contains(e.userID) { try await backend.removeParticipant(e.userID, from: r.myZone) }
+            if e.state == .removed && !mine.contains(Names.removalAck(e.userID)) {
+                try await backend.save([RecordDraft(zone: r.myZone, name: Names.removalAck(e.userID), kind: Kind.removalAck,
+                                                    payload: SharedCodec.encode(RemovalAck(userID: e.userID)))])
             }
         }
 
@@ -310,7 +349,7 @@ final class GroupSharing {
 
     /// Writes my card, heartbeat, linked habits, results and flame days into my own zone. Only what changed is sent.
     func publishMine(_ id: UUID) async throws {
-        guard let g = group(id), let r = g.remote, r.role != .joiner, !r.ended else { return }
+        guard let g = group(id), let r = g.remote, r.role != .joiner, r.endedReason == nil else { return }
         let mem = g.members.first(where: \.isMe)
         var wanted: [String: RecordDraft] = [:]
         func add(_ name: String, _ kind: String, _ payload: Data) {
@@ -357,12 +396,14 @@ final class GroupSharing {
         var flame: [LocalDay: FlameDay] = [:]
         for f in g.ledger { flame[f.day] = f }
 
-        for e in r.roster where e.userID != r.myUserID && e.state != .removed {
+        var leftIDs = Set<UUID>()
+        for e in r.roster where e.userID != r.myUserID && (e.state == .pending || e.state == .approved || e.state == .left) {
             let mid = UserKey.uuid(e.userID)
             let zone = memberZone(id, e.userID)
             var card: MemberCard?
             var heartbeats: Set<LocalDay> = [e.joinDay]
-            if visible.contains(zone) {
+            if e.state == .left { leftIDs.insert(mid) }
+            if visible.contains(zone) && e.state != .left {
                 for rec in await backend.records(in: zone) where rec.creator == e.userID {      // only what that person wrote
                     switch rec.kind {
                     case Kind.memberCard: card = SharedCodec.decode(rec.payload)
@@ -396,6 +437,10 @@ final class GroupSharing {
             d.groups[i].members = me + members
             d.groups[i].links = d.groups[i].links.filter { $0.memberID == AppData.meID } + links
             d.groups[i].ledger = flame.values.sorted { $0.day < $1.day }
+            // People who left take their results and habits with them (plan D4). The anonymous ledger stays.
+            d.groups[i].links.removeAll { leftIDs.contains($0.memberID) }
+            let usedElsewhere = Set(d.groups.enumerated().filter { $0.offset != i }.flatMap { $0.element.links.map(\.memberID) })
+            d.results.removeAll { leftIDs.contains($0.memberID) && !usedElsewhere.contains($0.memberID) }
             if let info { d.groups[i].name = info.name; d.groups[i].emoji = info.emoji; d.groups[i].suggestedGoal = info.goal }
             // Results of other people: a settled day never changes once stored; otherwise the merge rule decides.
             var index: [GroupStreakRules.Key: Int] = [:]

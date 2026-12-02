@@ -1702,6 +1702,246 @@
           }
         }
       }
+    },
+    "Leave group?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave group?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要离开小组吗？"
+          }
+        }
+      }
+    },
+    "Your results in this group will be deleted. The group keeps only an anonymous record of which days the flame grew.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your results in this group will be deleted. The group keeps only an anonymous record of which days the flame grew."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在这个小组里的记录会被删除。小组只保留匿名的火焰记录：哪些天火焰增长了。"
+          }
+        }
+      }
+    },
+    "You started this group. The oldest member takes it over.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You started this group. The oldest member takes it over."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你创建了这个小组。最早加入的成员会接手。"
+          }
+        }
+      }
+    },
+    "Leave": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离开"
+          }
+        }
+      }
+    },
+    "Remove %@ from the group?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@ from the group?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要把 %@ 移出小组吗？"
+          }
+        }
+      }
+    },
+    "They lose access as each person's phone catches up. Their results in this group are deleted.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They lose access as each person's phone catches up. Their results in this group are deleted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个人的手机同步后，对方就会失去访问权限。他们在这个小组里的记录会被删除。"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移出"
+          }
+        }
+      }
+    },
+    "Removal pending": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removal pending"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在移出"
+          }
+        }
+      }
+    },
+    "End group": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End group"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束小组"
+          }
+        }
+      }
+    },
+    "End the group for everyone? Everyone keeps their own habits. The group and its flame stop.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End the group for everyone? Everyone keeps their own habits. The group and its flame stop."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要为所有人结束小组吗？大家保留各自的习惯。小组和它的火焰会停止。"
+          }
+        }
+      }
+    },
+    "Delete all my shared data": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all my shared data"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除我所有的共享数据"
+          }
+        }
+      }
+    },
+    "This leaves every group and deletes your shared data from iCloud. Copies other members already have on their phones can stay until their phones sync.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This leaves every group and deletes your shared data from iCloud. Copies other members already have on their phones can stay until their phones sync."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这会离开所有小组，并从 iCloud 删除你的共享数据。其他成员手机上已有的副本，在他们同步前可能仍会保留。"
+          }
+        }
+      }
+    },
+    "You were removed from this group.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You were removed from this group."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已被移出这个小组。"
+          }
+        }
+      }
+    },
+    "This group has ended.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This group has ended."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个小组已结束。"
+          }
+        }
+      }
+    },
+    "Remove from this phone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from this phone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从这部手机移除"
+          }
+        }
+      }
     }
   },
   "version": "1.1"
