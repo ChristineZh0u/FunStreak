@@ -34,7 +34,24 @@ enum UITestSeed {
             var r = results(a.id, days: 10).filter { $0.day < today }   // Exercise: 9-day streak into today
             r += results(b.id, days: 3).filter { $0.day < today }        // Read: shorter
             r += results(c.id, days: 1)                                  // Water: done today
-            return AppData(habits: [a, b, c], groups: [], results: r)
+            var data = AppData(habits: [a, b, c], groups: [], results: r)
+            data.earnedMilestones = [a.id.uuidString: [7]]               // Exercise's 7 already earned this run
+            data.earnedRunStart = [a.id.uuidString: today.adding(-9)]
+            data.saveBalance = 2
+            data.savesInitialized = true
+            return data
+        case "save":
+            // Done on 7 consecutive days ending the day before yesterday (streak 7 -> 1 save), yesterday MISSED.
+            // On open, the missed-day sheet offers "Use a streak save".
+            let h = Habit(name: "Exercise", emoji: "🏃")
+            let r = (2...8).map { DayResult(memberID: AppData.meID, habitID: h.id, day: today.adding(-$0),
+                                            status: .done, updatedAt: Date(), timeZoneID: cal.timeZone.identifier) }
+            var data = AppData(habits: [h], groups: [], results: r)
+            data.earnedMilestones = [h.id.uuidString: [7]]       // the 7 was earned in the run starting 8 days ago
+            data.earnedRunStart = [h.id.uuidString: today.adding(-8)]
+            data.saveBalance = 1
+            data.savesInitialized = true
+            return data
         default:
             return AppData()
         }

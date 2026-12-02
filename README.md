@@ -44,3 +44,7 @@ The evening tap means "going to bed". The night is settled after wake time:
 
 Needs a real iPhone and a paid Apple Developer team (Family Controls does not run in the Simulator).
 Releasing to TestFlight or the App Store needs Apple's Family Controls (Distribution) approval for the app and for the extension.
+
+## Art
+
+The flame sprites (`flame-normal`, `flame-at-risk`, `flame-done`, `flame-ice` in the asset catalog) are user-provided art.

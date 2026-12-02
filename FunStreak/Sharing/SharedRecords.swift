@@ -132,6 +132,9 @@ struct ResultPayload: Codable, Equatable {
     var updatedAt: Date
     var timeZoneID: String
     var settled: Bool
+    /// A day kept by a streak save. Absent in records from before the feature, so an older peer reads `status`
+    /// (a miss) — version-safe. A new peer treats the member as "not counted" for that group day.
+    var saved: Bool?
 }
 
 struct HandoffPayload: Codable, Equatable { var newOwner: String }
@@ -213,5 +216,12 @@ enum JoinDecisionRules {
     /// A join request counts only if the person who wrote it is the person it names.
     static func isGenuine(request: JoinRequest, record: BackendRecord) -> Bool {
         record.creator == request.userID && record.lastModifiedBy == request.userID
+    }
+
+    /// A member's own result (including a "saved" day) is honoured only when the record lives in that member's zone
+    /// and was created and last modified by them. A `saved` claim forged by another member is rejected (the import
+    /// only ever reads records whose creator and last modifier equal the zone owner).
+    static func honorsResult(record: BackendRecord, owner: UserID) -> Bool {
+        record.zone.owner == owner && record.creator == owner && record.lastModifiedBy == owner
     }
 }

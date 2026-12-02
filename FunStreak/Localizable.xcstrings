@@ -233,6 +233,22 @@
         }
       }
     },
+    "%lld of %lld ready": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld ready"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld / %2$lld 个可用"
+          }
+        }
+      }
+    },
     "%lld of %lld this month": {
       "localizations": {
         "en": {
@@ -345,6 +361,56 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld streak saves": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld streak save"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld streak saves"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld 个打卡保护"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld streak saves, of %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld streak saves, of %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 个打卡保护，共 %2$lld 个"
           }
         }
       }
@@ -563,6 +629,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "达到目标的一月会延续连续打卡。"
+          }
+        }
+      }
+    },
+    "A save keeps a streak alive when you miss a day.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A save keeps a streak alive when you miss a day."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打卡保护可以在你错过一天时保住连续记录。"
+          }
+        }
+      }
+    },
+    "A saved day keeps your streak but doesn’t add to it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A saved day keeps your streak but doesn’t add to it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "被保护的一天会保住连续记录，但不增加天数。"
           }
         }
       }
@@ -1417,6 +1515,22 @@
         }
       }
     },
+    "Earn one for every 7 in a row, up to 3.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earn one for every 7 in a row, up to 3."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每连续 7 次得 1 个，最多 3 个。"
+          }
+        }
+      }
+    },
     "Edit": {
       "localizations": {
         "en": {
@@ -1979,6 +2093,22 @@
         }
       }
     },
+    "Keep a 7 day streak to earn one": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep a 7 day streak to earn one"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连续打卡 7 天即可获得一个"
+          }
+        }
+      }
+    },
     "Keep it going.": {
       "localizations": {
         "en": {
@@ -2055,6 +2185,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "最晚就寝时间：%@"
+          }
+        }
+      }
+    },
+    "Learn how streak saves work": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learn how streak saves work"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "了解打卡保护的用法"
           }
         }
       }
@@ -3373,6 +3519,22 @@
         }
       }
     },
+    "Streak saves": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Streak saves"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打卡保护"
+          }
+        }
+      }
+    },
     "Streak with family": {
       "localizations": {
         "en": {
@@ -3725,6 +3887,72 @@
         }
       }
     },
+    "Use a streak save": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a streak save"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用打卡保护"
+          }
+        }
+      }
+    },
+    "Use a streak save (%lld left)": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Use a streak save (%lld left)"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Use a streak save (%lld left)"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "使用打卡保护（还剩 %lld 个）"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Use it from the reminder when you miss a day.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use it from the reminder when you miss a day."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "错过一天时，在提醒里使用。"
+          }
+        }
+      }
+    },
     "Vacation": {
       "localizations": {
         "en": {
@@ -3933,6 +4161,22 @@
         }
       }
     },
+    "You earned a streak save": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You earned a streak save"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你获得了一个打卡保护 🧊"
+          }
+        }
+      }
+    },
     "You lost your %lld day streak. Did you forget to tap in?": {
       "localizations": {
         "en": {
@@ -4065,6 +4309,22 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "You missed %lld days. Use %lld saves to keep your streak?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You missed %lld days. Use %lld saves to keep your streak?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你错过了 %1$lld 天。使用 %2$lld 个打卡保护来保住连续记录吗？"
           }
         }
       }

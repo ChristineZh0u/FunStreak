@@ -81,12 +81,16 @@ final class HabitEditorUITests: XCTestCase {
         let problem = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Screen Time access was not granted'")).firstMatch
         XCTAssertTrue(problem.waitForExistence(timeout: 40))
         XCTAssertTrue(setupBar.exists)
-        let back = setupBar.buttons["BackButton"].exists ? setupBar.buttons["BackButton"] : setupBar.buttons.element(boundBy: 0)
-        back.tap()                                     // back to the editor
-        if !app.navigationBars["New habit"].waitForExistence(timeout: 5) { back.tap() }   // a busy simulator can drop the first tap
+        // Back to the editor. A busy simulator can drop a tap, so retry a few times while the setup page is still up.
+        let editorBar = app.navigationBars["New habit"]
+        for _ in 0..<3 where !editorBar.exists {
+            let back = setupBar.buttons["BackButton"].exists ? setupBar.buttons["BackButton"] : setupBar.buttons.element(boundBy: 0)
+            if back.exists && back.isHittable { back.tap() }
+            if editorBar.waitForExistence(timeout: 8) { break }
+        }
 
         // Back in the editor with what was typed.
-        XCTAssertTrue(app.navigationBars["New habit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(editorBar.waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["Sleep before 11pm"].value as? String, "Early bird")
         XCTAssertTrue(app.switches["Sleep habit"].exists)
     }

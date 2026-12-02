@@ -615,3 +615,47 @@ it is unit-tested with a fake. `AtRiskPolicy` is a separate pure type.
   want the Groups tab softened too — left for a follow-up.
 - The old `HabitsView` list (its own tab before) is no longer a tab; its create/edit/detail/schedule flows live on Today.
   The `HabitsView`/`HabitRow` structs are now unused but left in place (harmless) rather than deleted under this task.
+
+## 17. Streak saves (v2.7)
+
+The user's words: "each user can max save up to 3 and they collect one by keeping the streak for 7 days."
+
+### 17.1 Decisions
+1. **Pool**: one per user, shared by all habits, capped at **3**. Shown on Today under the hero as three ice-flame slots
+   ("2 streak saves"); tapping opens a short explainer (earn, use, cap).
+2. **Earning**: each time any habit's current streak reaches a multiple of 7 in its own unit (7/14/21 days; 7/14 weeks;
+   …) the user earns 1 save, up to the cap. Each milestone is earned once per habit per **run**. Undoing the check-in
+   that reached it takes the save back if unspent (the pool never goes below 0). A lost streak does not take saves back
+   (that is when they are needed). A day kept by a save, an exception or a backfill still counts toward the next 7,
+   and a run kept alive by a save keeps its start, so its milestones are not earned twice. A quiet toast says
+   "You earned a streak save 🧊".
+3. **Using**: never automatic. Offered in the missed-day sheet next to Yes / No: "Use a streak save (N left)". With
+   too few saves the button is disabled with "Keep a 7 day streak to earn one". A save covers one missed due
+   occurrence (one day, or one missed period). Same window as backfill. After several missed days, one save per missed
+   due day, oldest first, only if the saves cover the **whole** gap ("You missed 2 days. Use 2 saves to keep your
+   streak?"); otherwise nothing is spent.
+4. A saved day keeps the streak alive but does not add to it and is not a check-in — exactly like an excused day
+   (it is fed to the streak maths as a skipped day; StreakCalculator is unchanged). For a period habit one save covers
+   the whole missed period (it counts as met), unlike an excused day, which lowers the target by one.
+5. **Not allowed** for: a sleep night that failed the Screen Time check, a day already excused or saved, a non-due day,
+   or a group day already final (36 h).
+6. **Groups**: a saved day makes the member "not counted" for that group day (like an approved exception), so the flame
+   does not break; no approval needed. Published as a settled miss plus an optional `saved` flag on the shared result:
+   an older phone reads a miss (version-safe); a new phone treats it as not counted. A `saved` claim is honoured only in
+   the member's own zone, created and last modified by them (a forged record from another member is rejected; tested).
+   The group never sees how many saves anyone has.
+7. **Storage**: `saveBalance`, the per-habit earn ledger (milestones + run start) and the saved days live in the local
+   model, saved and backed up with the user's own data, never shared. Migration: existing users start at 0, and their
+   current streaks are marked as already earned on the first open (no backfill).
+8. Pure rules in `StreakSaves` (milestones, grant/take-back, the ledger step, the all-or-nothing spend plan).
+
+### 17.2 Flame art
+User-provided sprites in the asset catalog: `flame-normal` (live streak), `flame-at-risk` (after 18:00), `flame-done`
+(completed today), `flame-ice` (saved / excused days and the save slots). The originals already had real alpha (corner
+pixels fully transparent), so no background keying was needed; resized copies at 1x/2x/3x for ~120 pt, 464 KB total.
+The hero cross-fades between states (no animation with Reduce Motion); 🔥 is a fallback if an image fails to load.
+
+### 17.3 Not built / to decide
+- The ice "saved" tag shows where Today shows the day (cards); there is no per-day history list or per-day group chip
+  yet, so the group's per-member ice icon for a past day is not drawn (the not-counted effect is).
+- At the cap, a milestone reached still counts as earned for that run (it does not wait for a free slot).

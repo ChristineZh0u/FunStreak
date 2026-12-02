@@ -9,6 +9,9 @@ struct GroupStreakRules {
     var inactiveAfterDays = 3
     /// First weekday (1=Sun ... 7=Sat) for times-per-week week boundaries. The group judges all members by one calendar.
     var firstWeekday = Calendar.current.firstWeekday
+    /// Returns true when a member's habit day is excused or kept by a streak save, so that day is "not counted" for
+    /// them (like an inactive member) and does not break the group flame. Default: nothing is excused.
+    var notCounted: (_ member: UUID, _ habit: UUID, _ day: LocalDay) -> Bool = { _, _, _ in false }
 
     struct Key: Hashable {
         var memberID: UUID
@@ -52,9 +55,12 @@ struct GroupStreakRules {
         return link.schedule.isDue(day)
     }
 
-    /// Active links that are due on this day.
+    /// Active links that are due on this day and not excused / saved. An excused or saved day drops the link, so a
+    /// member with nothing left due is "not counted" (the flame does not break for them).
     func dueLinks(_ group: FriendGroup, member: UUID, day: LocalDay, results: [Key: DayResult]) -> [GroupLink] {
-        activeLinks(group, member: member, day: day, results: results).filter { isDue($0, day, results: results) }
+        activeLinks(group, member: member, day: day, results: results).filter {
+            isDue($0, day, results: results) && !notCounted(member, $0.habitID, day)
+        }
     }
 
     /// No heartbeat on any of the 3 local days before `day`, counting only days from the join day on.

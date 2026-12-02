@@ -461,7 +461,16 @@ final class GroupSharing {
                 let coarse = res.day.start(in: TimeZone(identifier: res.timeZoneID) ?? timeZone)
                 add(Names.result(res.habitID, res.day), Kind.result, SharedCodec.encode(ResultPayload(
                     habitID: res.habitID, day: res.day, status: res.status, updatedAt: coarse,
-                    timeZoneID: res.timeZoneID, settled: res.settled)))
+                    timeZoneID: res.timeZoneID, settled: res.settled, saved: res.saved ? true : nil)))
+            }
+            // Days kept by a streak save (my own, held in AppData.savedDays). Published as a settled miss + saved flag:
+            // a peer from before the feature reads a miss (version-safe); a new peer treats me as not counted that day.
+            for day in (store.snapshot.savedDays[l.habitID.uuidString] ?? []) {
+                if !l.showHistory && day < joinDay { continue }
+                let coarse = day.start(in: timeZone)
+                add(Names.result(l.habitID, day), Kind.result, SharedCodec.encode(ResultPayload(
+                    habitID: l.habitID, day: day, status: .failed, updatedAt: coarse,
+                    timeZoneID: timeZone.identifier, settled: true, saved: true)))
             }
         }
         let existing = await backend.records(in: r.myZone)
@@ -536,8 +545,11 @@ final class GroupSharing {
                         if let p: ResultPayload = SharedCodec.decode(rec.payload), Limits.plausibleDay(p.day, joinDay: e.joinDay, today: today) {
                             // A member cannot settle a day that has not ended in their own time zone (review point 9).
                             let settled = p.settled && Limits.dayHasEnded(p.day, tzID: p.timeZoneID, now: now())
+                            // `saved` is only honoured in the owner's OWN zone (the loop reads records created and last
+                            // modified by `e.userID`), so a forged "saved" for someone else never reaches here.
                             results.append(DayResult(memberID: mid, habitID: p.habitID, day: p.day, status: p.status,
-                                                     updatedAt: p.updatedAt, timeZoneID: p.timeZoneID, settled: settled))
+                                                     updatedAt: p.updatedAt, timeZoneID: p.timeZoneID, settled: settled,
+                                                     saved: p.saved == true))
                         }
                     default: break
                     }

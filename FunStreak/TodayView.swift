@@ -23,6 +23,8 @@ struct TodayView: View {
                         VStack(spacing: 20) {
                             HeroStreakView(hero: vm.hero, reduceMotion: reduceMotion)
                                 .padding(.top, 8)
+                            let saves = vm.savesRow
+                            SavesRowView(available: saves.available, cap: saves.cap)
 
                             let due = vm.dueCards
                             if !due.isEmpty {
@@ -52,6 +54,20 @@ struct TodayView: View {
                     .contentMargins(.bottom, tabBarInset, for: .scrollContent)
                 }
             }
+            .overlay(alignment: .top) {
+                if model.justEarnedSave {
+                    Label(tr("You earned a streak save"), systemImage: "snowflake")
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(Capsule().fill(.thinMaterial))
+                        .padding(.top, 4)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .task {
+                            try? await Task.sleep(nanoseconds: 2_200_000_000)
+                            withAnimation { model.justEarnedSave = false }
+                        }
+                }
+            }
+            .animation(reduceMotion ? nil : .spring(duration: 0.3), value: model.justEarnedSave)
             .navigationTitle(tr("Today"))
             .navigationDestination(for: Habit.ID.self) { HabitDetailView(habitID: $0) }
             .toolbar {

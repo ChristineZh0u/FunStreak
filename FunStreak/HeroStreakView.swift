@@ -32,17 +32,20 @@ struct HeroStreakView: View {
         switch hero {
         case .none:
             VStack(spacing: 10) {
-                Text(verbatim: "🔥").font(.system(size: 76)).opacity(0.5)
+                FlameImage(state: .normal, size: 92).opacity(0.4)
                 Text(tr("Start your first streak")).font(.title2.bold())
                 Text(tr("Keep it going.")).font(.callout).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-        case .streak(_, let emoji, let name, let value, let unit, let best):
+        case .streak(_, let emoji, let name, let value, let unit, let best, let flame):
             VStack(spacing: 6) {
-                Text(verbatim: "🔥").font(.system(size: 72))
-                    .scaleEffect(flicker ? 1.12 : 1.0)
-                    .shadow(color: .orange.opacity(0.5), radius: flicker ? 18 : 10)
+                FlameImage(state: flame, size: 120)
+                    .id(flame)                              // a state change swaps the sprite
+                    .transition(.opacity)                   // with a short crossfade
+                    .scaleEffect(flicker ? 1.08 : 1.0)
+                    .shadow(color: .orange.opacity(0.4), radius: flicker ? 18 : 10)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: flame)
                 Text(verbatim: "\(shown)")
                     .font(.system(size: 88, weight: .heavy, design: .rounded))
                     .foregroundStyle(.orange)

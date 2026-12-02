@@ -40,8 +40,9 @@ struct TodayHabitCard: View {
 
     @ViewBuilder private var streakLine: some View {
         HStack(spacing: 6) {
+            FlameImage(state: card.flame, size: 18)
             if card.streak > 0 {
-                Text(verbatim: "🔥 \(streakPhrase(card.streak, card.unit))").font(.subheadline).foregroundStyle(.secondary)
+                Text(verbatim: streakPhrase(card.streak, card.unit)).font(.subheadline).foregroundStyle(.secondary)
             } else {
                 Text(tr("No streak yet")).font(.subheadline).foregroundStyle(.secondary)
             }

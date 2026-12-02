@@ -45,6 +45,16 @@ final class AppModel: ObservableObject, LocalStore {
             self.data = AppData()
             self.loadFailed = true
         }
+        // A member's excused or saved day is "not counted" for the group that day (set after `data` exists).
+        self.rules.notCounted = { [weak self] member, habit, day in
+            guard let self else { return false }
+            if member == AppData.meID {
+                if (self.data.savedDays[habit.uuidString] ?? []).contains(day) { return true }
+                return ExceptionRules.excusedDays(self.data.exceptions, habit: habit).contains(day)
+            }
+            // A peer's day kept by a save (imported, validated) makes them not counted that group day.
+            return self.data.results.contains { $0.memberID == member && $0.habitID == habit && $0.day == day && $0.saved }
+        }
         refresh()
         startSharing()
     }
@@ -92,6 +102,9 @@ final class AppModel: ObservableObject, LocalStore {
                                                        now: now(), today: today)
             }
         }
+        // Streak saves: mark pre-feature streaks as earned once (no backfill), then settle each habit's ledger.
+        initializeSavesIfNeeded()
+        for habit in data.habits { recomputeEarnedSaves(habit: habit.id) }
     }
 
     // MARK: Habits
@@ -182,8 +195,12 @@ final class AppModel: ObservableObject, LocalStore {
     private func skippedDays(habit: Habit.ID, member: UUID) -> Set<LocalDay> {
         var skipped = DayStreak.skippedDays(data.results.filter { $0.habitID == habit && $0.memberID == member && $0.status != .none }
             .map { ($0.day, $0.timeZoneID) })
-        // An approved excused day neither breaks the streak nor adds to it, so it is treated like a date-line gap.
-        if member == AppData.meID { skipped.formUnion(ExceptionRules.excusedDays(data.exceptions, habit: habit)) }
+        // An approved excused day — or a day kept by a streak save — neither breaks the streak nor adds to it, so it
+        // is treated like a date-line gap.
+        if member == AppData.meID {
+            skipped.formUnion(ExceptionRules.excusedDays(data.exceptions, habit: habit))
+            skipped.formUnion(savedDaysSet(habit))
+        }
         return skipped
     }
 
@@ -211,7 +228,8 @@ final class AppModel: ObservableObject, LocalStore {
         let today = dayKey(for: habit, sleep: sleep)
         if case .timesPerPeriod(let p, let target) = sch {
             return ScheduleStreak.periods(p, target: target, success: success, today: today, firstWeekday: firstWeekday,
-                                          firstDay: success.min(), excused: excusedDaysFor(habit, member: member))
+                                          firstDay: success.min(), excused: excusedDaysFor(habit, member: member),
+                                          saved: savedDaysFor(habit, member: member))
         }
         return ScheduleStreak.dayBased(sch, success: success, today: today, firstDay: success.min(),
                                        skipped: skippedDays(habit: habit, member: member))
@@ -222,7 +240,8 @@ final class AppModel: ObservableObject, LocalStore {
         let today = dayKey(for: habit, sleep: sleep)
         if case .timesPerPeriod(let p, let target) = sch {
             return ScheduleStreak.periodsBest(p, target: target, success: success, today: today, firstWeekday: firstWeekday,
-                                              firstDay: success.min(), excused: excusedDaysFor(habit, member: member))
+                                              firstDay: success.min(), excused: excusedDaysFor(habit, member: member),
+                                              saved: savedDaysFor(habit, member: member))
         }
         return ScheduleStreak.dayBasedBest(sch, success: success, today: today, firstDay: success.min(),
                                            skipped: skippedDays(habit: habit, member: member))
@@ -230,7 +249,36 @@ final class AppModel: ObservableObject, LocalStore {
 
     /// Excused days for a habit (mine only): they discount a period's target. Others' excuses are not local.
     private func excusedDaysFor(_ habit: Habit.ID, member: UUID) -> Set<LocalDay> {
-        member == AppData.meID ? ExceptionRules.excusedDays(data.exceptions, habit: habit) : []
+        guard member == AppData.meID else { return [] }
+        return ExceptionRules.excusedDays(data.exceptions, habit: habit)
+    }
+
+    /// My saved days for a habit (others' saves are not local). A save covers a whole missed period.
+    private func savedDaysFor(_ habit: Habit.ID, member: UUID) -> Set<LocalDay> {
+        member == AppData.meID ? savedDaysSet(habit) : []
+    }
+
+    /// Days a streak save covered for one of my habits.
+    private func savedDaysSet(_ habit: Habit.ID) -> Set<LocalDay> { Set(data.savedDays[habit.uuidString] ?? []) }
+
+    /// The consecutive missed DUE days ending yesterday for a habit (oldest first), that a streak save could cover.
+    /// Days already done, excused or saved stop the run. Period habits are not covered here (a save there covers the
+    /// previous period's last day, handled via the single missed day the prompt reports).
+    func recentMissedDueDays(habit: Habit.ID) -> [LocalDay] {
+        let sch = schedule(of: habit)
+        let isSleep = self.habit(habit)?.sleep != nil
+        if sch.countsInPeriods { return [] }
+        let success = successDays(habit: habit, sleep: isSleep)
+        let excusedOrSaved = ExceptionRules.excusedDays(data.exceptions, habit: habit).union(savedDaysSet(habit))
+        let first = firstResultDay(habit) ?? todayKey
+        var days: [LocalDay] = []
+        var d = dayKey(for: habit, sleep: isSleep).adding(-1)
+        while d >= first && days.count < 60 {
+            if success.contains(d) || excusedOrSaved.contains(d) { break }   // the run of missed days ends here
+            if sch.isDue(d) { days.append(d) }
+            d = d.adding(-1)
+        }
+        return days.reversed()   // oldest first
     }
 
     /// Whether the habit counts streaks in a period unit (week/month/year), so the label reads "N <period> streak".
@@ -291,6 +339,8 @@ final class AppModel: ObservableObject, LocalStore {
         let day = dayKey(for: habit)
         let stamp = now()
         let tz = timeZone.identifier
+        // An undo turns a done day back to none; it may take back a save the check-in earned.
+        let isUndo = (data.results.first { $0.habitID == habit && $0.memberID == member && $0.day == day }?.status ?? .none) != .none
         commit { d in
             if let i = d.results.firstIndex(where: { $0.habitID == habit && $0.memberID == member && $0.day == day }) {
                 guard !d.results[i].settled else { return }   // a settled night can't be changed by a tap
@@ -309,7 +359,127 @@ final class AppModel: ObservableObject, LocalStore {
                 }
             }
         }
+        if member == AppData.meID { recomputeEarnedSaves(habit: habit, isUndo: isUndo) }
         scheduleSharingSync()
+    }
+
+    // MARK: Streak saves (the ice-flame pool)
+
+    /// Set when a check-in just earned a save, so the view can show a short toast. Cleared when read.
+    @Published var justEarnedSave = false
+
+    /// Saves ready to spend right now (0...3).
+    var savesAvailable: Int { data.saveBalance }
+
+    /// The first day of a habit's current run (nil when there is no live streak). Days kept by a save or an excuse,
+    /// and non-due days, bridge the run; for a period habit, the first period of the run of met periods.
+    func runStart(habit: Habit.ID) -> LocalDay? {
+        let isSleep = self.habit(habit)?.sleep != nil
+        let sch = schedule(of: habit)
+        let success = successDays(habit: habit, sleep: isSleep)
+        guard let first = success.min() else { return nil }
+        let today = dayKey(for: habit, sleep: isSleep)
+        if case .timesPerPeriod(let p, let target) = sch {
+            let excused = excusedDaysFor(habit, member: AppData.meID)
+            let saved = savedDaysSet(habit)
+            func met(_ d: LocalDay) -> Bool {
+                ScheduleStreak.periodMet(p, target: target, success: success, anyDayInPeriod: d,
+                                         firstWeekday: firstWeekday, excused: excused, saved: saved)
+            }
+            var cursor = today
+            if !met(cursor) { cursor = Schedule.periodStart(p, of: cursor, firstWeekday: firstWeekday).adding(-1) }
+            var start: LocalDay?
+            while cursor >= first, met(cursor) {
+                start = Schedule.periodStart(p, of: cursor, firstWeekday: firstWeekday)
+                cursor = start!.adding(-1)
+            }
+            return start
+        }
+        let skipped = skippedDays(habit: habit, member: AppData.meID)
+        var d = success.contains(today) ? today : today.adding(-1)
+        var start: LocalDay?
+        while d >= first {
+            if success.contains(d) && sch.isDue(d) { start = d }
+            else if !(skipped.contains(d) || !sch.isDue(d)) { break }
+            d = d.adding(-1)
+        }
+        return start
+    }
+
+    /// One step of the earn ledger for a habit (see `StreakSaves.step`). Toasts quietly when a save is earned.
+    private func recomputeEarnedSaves(habit: Habit.ID, isUndo: Bool = false) {
+        let key = habit.uuidString
+        let step = StreakSaves.step(milestones: data.earnedMilestones[key] ?? [], runStart: data.earnedRunStart[key],
+                                    balance: data.saveBalance, streak: current(habit: habit),
+                                    currentRunStart: runStart(habit: habit), isUndo: isUndo)
+        guard step.milestones != (data.earnedMilestones[key] ?? []) || step.runStart != data.earnedRunStart[key]
+                || step.balance != data.saveBalance else { return }
+        commit { d in
+            d.earnedMilestones[key] = step.milestones.isEmpty ? nil : step.milestones
+            d.earnedRunStart[key] = step.runStart
+            d.saveBalance = step.balance
+        }
+        if step.earned > 0 { justEarnedSave = true }
+    }
+
+    /// First open after the update: existing streaks count as already earned, so no saves are backfilled.
+    private func initializeSavesIfNeeded() {
+        guard !data.savesInitialized else { return }
+        var milestones: [String: [Int]] = [:], starts: [String: LocalDay] = [:]
+        for h in data.habits {
+            let m = StreakSaves.milestones(upTo: current(habit: h.id)).sorted()
+            if !m.isEmpty { milestones[h.id.uuidString] = m }
+            if let s = runStart(habit: h.id) { starts[h.id.uuidString] = s }
+        }
+        commit { d in
+            d.earnedMilestones = milestones
+            d.earnedRunStart = starts
+            d.saveBalance = 0
+            d.savesInitialized = true
+        }
+    }
+
+    /// Whether a day can be covered by a streak save: the same window as a backfill (the missed due day, until the end
+    /// of today), not a sleep night the phone failed, not an honest miss, not already excused/saved, not a non-due day,
+    /// and not a day already final in a group.
+    func canUseSaveForDay(habit: Habit.ID, day: LocalDay) -> Bool {
+        let isSleep = self.habit(habit)?.sleep != nil
+        guard schedule(of: habit).isDue(day) else { return false }                 // non-due day
+        guard !savedDaysSet(habit).contains(day) else { return false }             // already saved
+        guard !ExceptionRules.excusedDays(data.exceptions, habit: habit).contains(day) else { return false }  // already excused
+        guard !dayLockedInGroup(habit: habit, day: day) else { return false }      // final in a group (36h)
+        // A sleep night the phone settled as a miss stays a miss (accountability).
+        if isSleep {
+            let failed = effectiveResults.contains {
+                $0.habitID == habit && $0.memberID == AppData.meID && $0.day == day && $0.settled && $0.status == .failed
+            }
+            if failed { return false }
+        }
+        return true
+    }
+
+    /// Spend saves to cover a missed gap for one habit, oldest day first. All-or-nothing: if there are not enough
+    /// saves for the whole gap, nothing is spent and false is returned. Each covered day must pass `canUseSaveForDay`.
+    @discardableResult
+    func useStreakSaves(habit: Habit.ID, missedDays: [LocalDay]) -> Bool {
+        let usable = missedDays.filter { canUseSaveForDay(habit: habit, day: $0) }
+        guard let plan = StreakSaves.plan(missedDueDays: usable, available: savesAvailable),
+              plan.days.count == missedDays.count else { return false }            // partial gap: refuse
+        commit { d in
+            var saved = d.savedDays[habit.uuidString] ?? []
+            saved.append(contentsOf: plan.days)
+            d.savedDays[habit.uuidString] = Array(Set(saved)).sorted()
+            d.saveBalance = max(0, d.saveBalance - plan.cost)
+            for day in plan.days {
+                var asked = d.askedMissedDays[habit.uuidString] ?? []
+                if !asked.contains(day) { asked.append(day) }
+                d.askedMissedDays[habit.uuidString] = Array(asked.sorted().suffix(60))
+            }
+        }
+        // Covering a day may complete a new 7-multiple (a saved day counts toward the next milestone).
+        recomputeEarnedSaves(habit: habit)
+        scheduleSharingSync()
+        return true
     }
 
     // MARK: Missed-day prompt ("did you forget to tap in?")
@@ -415,6 +585,7 @@ final class AppModel: ObservableObject, LocalStore {
                                            updatedAt: stamp, timeZoneID: tz, late: true))
             }
         }
+        recomputeEarnedSaves(habit: habit)
         scheduleSharingSync()
         return true
     }

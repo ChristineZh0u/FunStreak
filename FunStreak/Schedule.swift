@@ -204,9 +204,11 @@ enum ScheduleStreak {
     /// Whether a period's target is met, allowing an excused-day discount (target lowered by the excused days in the
     /// period, never below 1).
     static func periodMet(_ p: Period, target: Int, success: Set<LocalDay>, anyDayInPeriod day: LocalDay,
-                          firstWeekday: Int, excused: Set<LocalDay> = []) -> Bool {
+                          firstWeekday: Int, excused: Set<LocalDay> = [], saved: Set<LocalDay> = []) -> Bool {
         let start = Schedule.periodStart(p, of: day, firstWeekday: firstWeekday)
         let end = Schedule.periodEnd(p, of: day, firstWeekday: firstWeekday)
+        // A streak save covers one whole missed period: any saved day in it counts the period as met.
+        if saved.contains(where: { $0 >= start && $0 <= end }) { return true }
         let excusedInPeriod = excused.filter { $0 >= start && $0 <= end }.count
         let effective = max(1, target - excusedInPeriod)
         return countInPeriod(p, success: success, anyDayInPeriod: day, firstWeekday: firstWeekday) >= effective
@@ -215,16 +217,16 @@ enum ScheduleStreak {
     /// Current period streak ending at today's period. The current period counts only once its target is met
     /// (an unfinished current period does not break the run).
     static func periods(_ p: Period, target: Int, success: Set<LocalDay>, today: LocalDay, firstWeekday: Int,
-                        firstDay: LocalDay?, excused: Set<LocalDay> = []) -> Int {
+                        firstDay: LocalDay?, excused: Set<LocalDay> = [], saved: Set<LocalDay> = []) -> Int {
         guard let firstDay, target >= 1 else { return 0 }
         let firstStart = Schedule.periodStart(p, of: firstDay, firstWeekday: firstWeekday)
         var cursor = today
-        if !periodMet(p, target: target, success: success, anyDayInPeriod: cursor, firstWeekday: firstWeekday, excused: excused) {
+        if !periodMet(p, target: target, success: success, anyDayInPeriod: cursor, firstWeekday: firstWeekday, excused: excused, saved: saved) {
             cursor = Schedule.periodStart(p, of: cursor, firstWeekday: firstWeekday).adding(-1)   // step to the previous period
         }
         var count = 0
         while Schedule.periodStart(p, of: cursor, firstWeekday: firstWeekday) >= firstStart {
-            if periodMet(p, target: target, success: success, anyDayInPeriod: cursor, firstWeekday: firstWeekday, excused: excused) {
+            if periodMet(p, target: target, success: success, anyDayInPeriod: cursor, firstWeekday: firstWeekday, excused: excused, saved: saved) {
                 count += 1
             } else { break }
             cursor = Schedule.periodStart(p, of: cursor, firstWeekday: firstWeekday).adding(-1)
@@ -233,13 +235,13 @@ enum ScheduleStreak {
     }
 
     static func periodsBest(_ p: Period, target: Int, success: Set<LocalDay>, today: LocalDay, firstWeekday: Int,
-                            firstDay: LocalDay?, excused: Set<LocalDay> = []) -> Int {
+                            firstDay: LocalDay?, excused: Set<LocalDay> = [], saved: Set<LocalDay> = []) -> Int {
         guard let firstDay, target >= 1 else { return 0 }
         var cursor = Schedule.periodStart(p, of: firstDay, firstWeekday: firstWeekday)
         let lastStart = Schedule.periodStart(p, of: today, firstWeekday: firstWeekday)
         var best = 0, run = 0
         while cursor <= lastStart {
-            let met = periodMet(p, target: target, success: success, anyDayInPeriod: cursor, firstWeekday: firstWeekday, excused: excused)
+            let met = periodMet(p, target: target, success: success, anyDayInPeriod: cursor, firstWeekday: firstWeekday, excused: excused, saved: saved)
             if met {
                 run += 1; best = max(best, run)
             } else if cursor == lastStart {
@@ -255,13 +257,13 @@ enum ScheduleStreak {
     /// Completed periods in a row ending at and including the period containing `endDay`. Used by the missed-period
     /// prompt to report the streak lost.
     static func periodsEndingAt(_ p: Period, target: Int, success: Set<LocalDay>, endDay: LocalDay,
-                                firstWeekday: Int, firstDay: LocalDay?, excused: Set<LocalDay> = []) -> Int {
+                                firstWeekday: Int, firstDay: LocalDay?, excused: Set<LocalDay> = [], saved: Set<LocalDay> = []) -> Int {
         guard let firstDay, target >= 1 else { return 0 }
         let firstStart = Schedule.periodStart(p, of: firstDay, firstWeekday: firstWeekday)
         var cursor = endDay
         var count = 0
         while Schedule.periodStart(p, of: cursor, firstWeekday: firstWeekday) >= firstStart {
-            if periodMet(p, target: target, success: success, anyDayInPeriod: cursor, firstWeekday: firstWeekday, excused: excused) {
+            if periodMet(p, target: target, success: success, anyDayInPeriod: cursor, firstWeekday: firstWeekday, excused: excused, saved: saved) {
                 count += 1
             } else { break }
             cursor = Schedule.periodStart(p, of: cursor, firstWeekday: firstWeekday).adding(-1)

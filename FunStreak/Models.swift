@@ -73,8 +73,30 @@ struct DayResult: Codable, Hashable {
     var settled = false
     /// A check-in written after its day, through the "did you forget?" prompt. Shown with a small "late" tag.
     var late = false
+    /// A day a streak save covered (for an imported peer's day; my own saved days live in AppData.savedDays).
+    /// Absent in older data. A peer phone that predates saves reads such a day as its underlying `status` (a miss).
+    var saved = false
 
     var isSuccess: Bool { status == .done || status == .passed }
+
+    enum CodingKeys: String, CodingKey { case memberID, habitID, day, status, updatedAt, timeZoneID, settled, late, saved }
+    init(memberID: UUID, habitID: Habit.ID, day: LocalDay, status: ResultStatus, updatedAt: Date, timeZoneID: String,
+         settled: Bool = false, late: Bool = false, saved: Bool = false) {
+        self.memberID = memberID; self.habitID = habitID; self.day = day; self.status = status
+        self.updatedAt = updatedAt; self.timeZoneID = timeZoneID; self.settled = settled; self.late = late; self.saved = saved
+    }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        memberID = try c.decode(UUID.self, forKey: .memberID)
+        habitID = try c.decode(Habit.ID.self, forKey: .habitID)
+        day = try c.decode(LocalDay.self, forKey: .day)
+        status = try c.decode(ResultStatus.self, forKey: .status)
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+        timeZoneID = try c.decode(String.self, forKey: .timeZoneID)
+        settled = try c.decodeIfPresent(Bool.self, forKey: .settled) ?? false
+        late = try c.decodeIfPresent(Bool.self, forKey: .late) ?? false
+        saved = try c.decodeIfPresent(Bool.self, forKey: .saved) ?? false
+    }
 }
 
 struct SuggestedGoal: Codable, Hashable {
@@ -178,12 +200,26 @@ struct AppData: Codable, Equatable {
     var askedMissedDays: [String: [LocalDay]] = [:]
     /// Excused days and planned breaks (vacation, emergency, sick).
     var exceptions: [StreakException] = []
+    /// Streak-save milestones already earned in the current run, per habit (the multiples of 7 reached).
+    var earnedMilestones: [String: [Int]] = [:]
+    /// The first day of the run those milestones belong to, per habit. A new run (after a lost streak) can earn again;
+    /// a run kept alive by a save keeps its start, so its milestones are not earned twice.
+    var earnedRunStart: [String: LocalDay] = [:]
+    /// Days a streak save covered, per habit. Fed to the streak maths like an excused day (keeps the run, no count).
+    var savedDays: [String: [LocalDay]] = [:]
+    /// Saves ready to spend (0...3). One pool per user, shared by all habits, never shared with groups.
+    var saveBalance = 0
+    /// False for data from before streak saves: the first open marks existing streaks as already earned (no backfill).
+    var savesInitialized = false
 
     /// The device owner. A fixed id so the owner is the same person in every group.
     static let meID = UUID(uuidString: "00000000-0000-0000-0000-00000000000E")!
     static let me = Member(id: meID, name: "Me")
 
-    enum CodingKeys: String, CodingKey { case version, habits, groups, results, askedMissedDays, exceptions }
+    enum CodingKeys: String, CodingKey {
+        case version, habits, groups, results, askedMissedDays, exceptions
+        case earnedMilestones, earnedRunStart, savedDays, saveBalance, savesInitialized
+    }
     init() {}
     init(habits: [Habit] = [], groups: [FriendGroup] = [], results: [DayResult] = []) {
         self.habits = habits; self.groups = groups; self.results = results
@@ -196,6 +232,12 @@ struct AppData: Codable, Equatable {
         results = try c.decodeIfPresent([DayResult].self, forKey: .results) ?? []
         askedMissedDays = try c.decodeIfPresent([String: [LocalDay]].self, forKey: .askedMissedDays) ?? [:]
         exceptions = try c.decodeIfPresent([StreakException].self, forKey: .exceptions) ?? []
+        // Streak saves are absent for users from before the feature: they start at 0 (no backfill).
+        earnedMilestones = try c.decodeIfPresent([String: [Int]].self, forKey: .earnedMilestones) ?? [:]
+        earnedRunStart = try c.decodeIfPresent([String: LocalDay].self, forKey: .earnedRunStart) ?? [:]
+        savedDays = try c.decodeIfPresent([String: [LocalDay]].self, forKey: .savedDays) ?? [:]
+        saveBalance = min(StreakSaves.cap, max(0, try c.decodeIfPresent(Int.self, forKey: .saveBalance) ?? 0))
+        savesInitialized = try c.decodeIfPresent(Bool.self, forKey: .savesInitialized) ?? false
     }
 }
 

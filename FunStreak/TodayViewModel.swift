@@ -24,6 +24,8 @@ protocol TodayModeling {
     func family(group: FriendGroup) -> TodayViewModel.FamilyNumbers
     /// Whether the signed-in user already did everything due today (for member dots / "you" state).
     func myMemberID() -> UUID
+    /// Streak saves available to spend right now (earned, capped, minus spent).
+    var savesAvailable: Int { get }
 
     /// The local clock the presenter reads (named to avoid clashing with AppModel's private `now` closure).
     var todayNow: Date { get }
@@ -69,6 +71,14 @@ struct TodayViewModel {
         /// For a times-per-period habit: "done of target" this period, else nil.
         var periodProgress: (done: Int, target: Int)?
 
+        /// The flame look for this card's small icon.
+        var flame: FlameState {
+            if exceptionTag == .excused { return .ice }
+            if completion == .complete || completion == .sleepPending { return .done }
+            if atRisk { return .atRisk }
+            return .normal
+        }
+
         static func == (a: HabitCard, b: HabitCard) -> Bool {
             a.id == b.id && a.emoji == b.emoji && a.name == b.name && a.streak == b.streak && a.unit == b.unit
             && a.completion == b.completion && a.dueToday == b.dueToday && a.atRisk == b.atRisk && a.isSleep == b.isSleep
@@ -79,8 +89,11 @@ struct TodayViewModel {
 
     enum Hero: Equatable {
         case none                                   // no streak yet: gentle start state
-        case streak(habitID: Habit.ID, emoji: String, name: String, value: Int, unit: Unit, best: Int)
+        case streak(habitID: Habit.ID, emoji: String, name: String, value: Int, unit: Unit, best: Int, flame: FlameState)
     }
+
+    /// Saves available to spend, and the cap, for the slots row next to the hero.
+    var savesRow: (available: Int, cap: Int) { (model.savesAvailable, StreakSaves.cap) }
 
     struct FamilyNumbers: Equatable {
         var flame: Int
@@ -110,7 +123,14 @@ struct TodayViewModel {
         guard let pick = best else { return .none }
         return .streak(habitID: pick.habit.id, emoji: pick.habit.emoji, name: pick.habit.name,
                        value: pick.value, unit: Unit(model.streakPeriod(habit: pick.habit.id)),
-                       best: model.best(habit: pick.habit.id))
+                       best: model.best(habit: pick.habit.id), flame: heroFlame(card(pick.habit)))
+    }
+
+    /// The flame look for the hero: done when the hero habit is complete today, at-risk after the risk hour, else normal.
+    private func heroFlame(_ c: HabitCard) -> FlameState {
+        if c.completion == .complete { return .done }
+        if c.atRisk { return .atRisk }
+        return .normal
     }
 
     // MARK: Habit cards

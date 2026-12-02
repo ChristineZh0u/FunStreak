@@ -33,6 +33,8 @@ private final class FakeToday: TodayModeling {
     func exceptionTag(habit: Habit.ID) -> TodayViewModel.ExceptionTag? { tags[habit] }
     func family(group: FriendGroup) -> TodayViewModel.FamilyNumbers { families[group.id] ?? .init(flame: 0, completed: 0, total: 0) }
     func myMemberID() -> UUID { AppData.meID }
+    var savesAvailableValue = 0
+    var savesAvailable: Int { savesAvailableValue }
     var todayNow: Date { nowValue }
     var todayCalendar: Calendar { cal }
 }
@@ -54,7 +56,7 @@ final class TodayViewModelTests: XCTestCase {
         let a = makeHabit("Run"); let b = makeHabit("Read")
         f.habits = [a, b]; f.active = [a.id, b.id]
         f.currents = [a.id: 5, b.id: 12]
-        if case .streak(let id, _, _, let v, _, _) = vm.hero { XCTAssertEqual(id, b.id); XCTAssertEqual(v, 12) }
+        if case .streak(let id, _, _, let v, _, _, _) = vm.hero { XCTAssertEqual(id, b.id); XCTAssertEqual(v, 12) }
         else { XCTFail("expected a streak hero") }
     }
 
@@ -62,7 +64,7 @@ final class TodayViewModelTests: XCTestCase {
         let a = makeHabit("Run"); let b = makeHabit("Read")
         f.habits = [a, b]; f.active = [a.id, b.id]
         f.currents = [a.id: 7, b.id: 7]
-        if case .streak(let id, _, _, _, _, _) = vm.hero { XCTAssertEqual(id, a.id) } else { XCTFail() }
+        if case .streak(let id, _, _, _, _, _, _) = vm.hero { XCTAssertEqual(id, a.id) } else { XCTFail() }
     }
 
     func testHeroNoneWhenNoStreak() {
@@ -74,12 +76,12 @@ final class TodayViewModelTests: XCTestCase {
         let a = makeHabit("Run"); let b = makeHabit("Read")
         f.habits = [a, b]; f.active = [b.id]      // a never checked in
         f.currents = [a.id: 99, b.id: 3]
-        if case .streak(let id, _, _, let v, _, _) = vm.hero { XCTAssertEqual(id, b.id); XCTAssertEqual(v, 3) } else { XCTFail() }
+        if case .streak(let id, _, _, let v, _, _, _) = vm.hero { XCTAssertEqual(id, b.id); XCTAssertEqual(v, 3) } else { XCTFail() }
     }
 
     func testHeroUnitFollowsPeriod() {
         let a = makeHabit("Gym"); f.habits = [a]; f.active = [a.id]; f.currents = [a.id: 4]; f.periods = [a.id: .month]
-        if case .streak(_, _, _, _, let unit, _) = vm.hero { XCTAssertEqual(unit, .month) } else { XCTFail() }
+        if case .streak(_, _, _, _, let unit, _, _) = vm.hero { XCTAssertEqual(unit, .month) } else { XCTFail() }
     }
 
     // MARK: Cards and sections

@@ -47,6 +47,31 @@ final class TodayUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Water"].firstMatch.waitForExistence(timeout: 5))
     }
 
+    func testSavesRowShowsOnToday() {
+        let app = launch(seed: "save")
+        // The missed-day sheet may appear first (yesterday missed); close it to reach Today.
+        let notNow = app.buttons["Not now"]
+        if notNow.waitForExistence(timeout: 8) { notNow.tap() }
+        // The streak-saves row shows the earned count.
+        let saves = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'streak save'")).firstMatch
+        XCTAssertTrue(saves.waitForExistence(timeout: 8))
+    }
+
+    func testUseASaveFromTheMissedDaySheet() {
+        let app = launch(seed: "save")
+        // The missed-day sheet appears on open with an ENABLED "Use a streak save (1 left)" button.
+        let useSave = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Use a streak save ('")).firstMatch
+        XCTAssertTrue(useSave.waitForExistence(timeout: 10))
+        XCTAssertTrue(useSave.isEnabled)
+        useSave.tap()
+        // The sheet closes (the only row was answered) and Today shows 0 saves left.
+        let zeroSaves = app.staticTexts.containing(NSPredicate(format: "label CONTAINS '0 streak save'")).firstMatch
+        XCTAssertTrue(zeroSaves.waitForExistence(timeout: 8))
+        // The missed day is covered, so the 7 day streak is kept.
+        let kept = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "7 day streak")).firstMatch
+        XCTAssertTrue(kept.waitForExistence(timeout: 5))
+    }
+
     func testLastCardScrollsFullyAboveTheFloatingTabBar() {
         let app = launch(seed: "many")
         XCTAssertTrue(app.staticTexts["DAY STREAK"].waitForExistence(timeout: 10))
