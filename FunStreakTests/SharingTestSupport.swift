@@ -23,6 +23,8 @@ final class Phone: LocalStore {
                                displayName: { name ?? user })
     }
 
+    var snapshot: AppData { data }
+
     func update(_ change: (inout AppData) -> Void) { change(&data) }
 
     var today: LocalDay { sharing.today }

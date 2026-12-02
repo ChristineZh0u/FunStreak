@@ -1,7 +1,10 @@
 import SwiftUI
 
 struct SettingsView: View {
+    @EnvironmentObject private var model: AppModel
     @AppStorage(L10n.storageKey) private var languageRaw = AppLanguage.system.rawValue
+    @AppStorage("displayName") private var displayName = ""
+    @State private var confirmDeleteAll = false
 
     var body: some View {
         NavigationStack {
@@ -10,6 +13,23 @@ struct SettingsView: View {
                     ForEach(AppLanguage.allCases) { Text(verbatim: $0.nativeName).tag($0.rawValue) }
                 }
                 .pickerStyle(.inline)
+
+                if model.cloudEnabled {
+                    Section {
+                        TextField(model.displayName, text: $displayName)
+                    } header: {
+                        Text(tr("Your name in groups"))
+                    } footer: {
+                        Text(tr("Shown to the people in your groups."))
+                    }
+                    Section {
+                        Button(SharingTexts.deleteAllTitle, role: .destructive) { confirmDeleteAll = true }
+                            .disabled(model.sharingBusy)
+                    } header: {
+                        Text(tr("Shared groups"))
+                    }
+                }
+
                 #if DEBUG || M0_SPIKE
                 Section {
                     NavigationLink { CloudKitSpikeView() } label: { Text(verbatim: "CloudKit spike (M0)") }
@@ -17,6 +37,9 @@ struct SettingsView: View {
                 #endif
             }
             .navigationTitle(tr("Settings"))
+            .confirmationDialog(SharingTexts.deleteAllTitle, isPresented: $confirmDeleteAll, titleVisibility: .visible) {
+                Button(SharingTexts.deleteAllTitle, role: .destructive) { Task { await model.deleteAllSharedData() } }
+            } message: { Text(SharingTexts.deleteAllMessage) }
         }
     }
 }

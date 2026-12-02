@@ -2,10 +2,8 @@ import SwiftUI
 
 @main
 struct FunStreakApp: App {
-    #if DEBUG || M0_SPIKE
-    @UIApplicationDelegateAdaptor(SpikeAppDelegate.self) private var spikeDelegate
-    #endif
-    @StateObject private var model = AppModel()
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var model = AppModel(backend: AppBackend.make())
 
     var body: some Scene {
         WindowGroup {
@@ -35,7 +33,14 @@ struct RootView: View {
         }
         // A new id rebuilds the screens so every string is read again in the new language.
         .id(languageRaw)
-        .onChange(of: scenePhase) { _, phase in if phase == .active { model.refresh() } }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await model.onBecameActive() } } }
+        .task { await model.onBecameActive() }
+        .onReceive(ShareLinkInbox.shared.$url.compactMap { $0 }) { url in
+            // A tapped invite link: ask to join, then show the Groups tab.
+            ShareLinkInbox.shared.url = nil
+            tab = 1
+            Task { await model.joinGroup(url: url) }
+        }
         .environment(\.locale, (AppLanguage(rawValue: languageRaw) ?? .system).locale)
     }
 }

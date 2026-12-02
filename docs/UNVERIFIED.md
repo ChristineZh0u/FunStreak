@@ -26,6 +26,9 @@ The real layer is the single file `FunStreak/Sharing/CloudKitBackend.swift`; a w
 | U19 | When the owner deletes the hub, every member sees the hub vanish and nothing else changes; the oldest member can then create a new hub zone with the same name under their own account and share it | `handleHubGone`, `rebuildHub` | M0 steps 2, 13, 14 | same as above |
 | U20 | A person who is removed from a share (hub or someone's zone) sees it vanish, and cannot tell it apart from a deleted zone. A removed person is told apart from "the owner left" by the owner's own zone: if it is still there, wait; if no other member's zone is reachable, treat it as removed | `handleHubGone` steps 2 and 3 | M0 steps 11 and 12 | same as above |
 | U21 | A joiner can leave the door share right after the hub is accepted without losing the hub | `reconcileJoiner` | M0 step 15 | `leave` |
+| U22 | `registerForRemoteNotifications` at launch plus the CloudKit entitlement is enough for CKSyncEngine's silent pushes (no notification permission prompt needed) | `AppDelegate` | M0 steps 9 and 10 | n/a |
+| U23 | Signing out of iCloud or switching Apple ID reaches the app as a CKSyncEngine `accountChange` event; the app then drops every shared group | `CloudKitBackend.handleEvent`, `AppModel.purgeSharedGroups` | sign out in Settings on a TestFlight build | `switchAccount` |
+| U24 | The simulator now shows Apple's real Screen Time prompt (it used to fail at once). The UI test turns it down; on a device the person allows it with their passcode | `HabitEditorUITests` | real iPhone | n/a |
 | U14 | Zone names such as `m-<group>-<user hash>` are accepted by CloudKit | `GroupZones` | any spike step that creates a zone | any name |
 | U15 | Looking up a person by user record ID for `addParticipant` works for people who are not in the owner's contacts | `CloudKitBackend.addParticipant` | M0 step 2 uses two Apple IDs that may not know each other | n/a |
 

@@ -16,17 +16,22 @@ struct CloudKitAccountStatus: ICloudStatusProviding {
 struct GroupsView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showingNew = false
-    @State private var signedIn = true
-    var iCloud: ICloudStatusProviding = CloudKitAccountStatus()
+    @State private var showingJoin = false
+
+    /// Shown first-run, before anyone tries to share: iCloud is needed for real groups, not for my own habits.
+    private var needsICloud: Bool { model.cloudEnabled && (model.cloudStatus == .noAccount || model.cloudStatus == .restricted) }
 
     var body: some View {
         NavigationStack {
             List {
-                if !signedIn {
+                if needsICloud {
                     Section {
                         Label(tr("Sign in to iCloud in Settings to use groups. Your own habits still work."), systemImage: "icloud.slash")
                             .font(.callout)
                     }
+                }
+                if let error = model.sharingError {
+                    Section { Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange) }
                 }
                 if model.data.groups.isEmpty {
                     ContentUnavailableView(tr("No groups yet"), systemImage: "person.3",
@@ -48,10 +53,47 @@ struct GroupsView: View {
             .navigationDestination(for: FriendGroup.ID.self) { GroupDetailView(groupID: $0) }
             .navigationDestination(isPresented: $showingNew) { GroupEditor() }
             .toolbar {
-                Button { showingNew = true } label: { Image(systemName: "plus") }
-                    .accessibilityLabel(tr("New group"))
+                if model.cloudEnabled {
+                    Menu {
+                        Button(tr("New group"), systemImage: "plus") { showingNew = true }
+                        Button(tr("Join a group"), systemImage: "link") { showingJoin = true }
+                            .disabled(!model.canShare)
+                    } label: { Image(systemName: "plus") }
+                        .accessibilityLabel(tr("New group"))
+                } else {
+                    Button { showingNew = true } label: { Image(systemName: "plus") }
+                        .accessibilityLabel(tr("New group"))
+                }
             }
-            .task { signedIn = await iCloud.isSignedIn() }
+            .sheet(isPresented: $showingJoin) { JoinGroupSheet() }
+        }
+    }
+}
+
+/// Paste the link someone sent. (Tapping the link in Messages does the same through iOS.)
+struct JoinGroupSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var link = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section(tr("Paste the link you were sent")) {
+                    TextField(tr("Link"), text: $link).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Button(tr("Paste from clipboard")) { link = UIPasteboard.general.string ?? "" }
+                }
+                Section {
+                    Button(tr("Join")) {
+                        Task { if await model.joinGroup(link: link) != nil { dismiss() } }
+                    }
+                    .disabled(link.trimmingCharacters(in: .whitespaces).isEmpty || model.sharingBusy)
+                }
+                if let error = model.sharingError { Section { Text(error).foregroundStyle(.orange) } }
+            }
+            .navigationTitle(tr("Join a group"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } } }
         }
     }
 }
@@ -65,23 +107,37 @@ struct GroupRow: View {
             Text(verbatim: group.emoji).font(.largeTitle)
             VStack(alignment: .leading) {
                 Text(verbatim: group.name).font(.headline)
-                Text(tr("\(group.members.filter { $0.state == .approved }.count) people"))
-                    .font(.caption).foregroundStyle(.secondary)
+                if group.remote?.role == .joiner {
+                    Text(group.remote?.joinState == .declined ? tr("Not accepted") : tr("Waiting to be let in"))
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if group.remote?.endedReason != nil {
+                    Text(group.remote?.endedReason == .removed ? SharingTexts.removedNotice : SharingTexts.endedNotice)
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text(tr("\(group.members.filter { $0.state == .approved && $0.leftDay == nil }.count) people"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Spacer()
-            Text(verbatim: "🔥 \(model.flameStatus(group).flame)").font(.title3.bold())
+            if group.remote?.role != .joiner { Text(verbatim: "🔥 \(model.flameStatus(group).flame)").font(.title3.bold()) }
         }
     }
 }
 
 struct GroupDetailView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
     let groupID: FriendGroup.ID
     @State private var pretendName = ""
+    @State private var inviteURL: URL?
+    @State private var confirmLeave = false
+    @State private var confirmEnd = false
+    @State private var removing: Membership?
+    @State private var pendingRemovals: Set<UUID> = []
 
     var body: some View {
         if let group = model.group(groupID) {
-            if model.myMembership(group)?.state == .pending {
+            if group.remote?.role == .joiner {
                 PendingGroupView(group: group)
             } else {
                 content(group)
@@ -93,7 +149,18 @@ struct GroupDetailView: View {
 
     @ViewBuilder private func content(_ group: FriendGroup) -> some View {
         let status = model.flameStatus(group)
+        let remote = group.remote
+        let isOwner = remote?.role == .owner
+        let ended = remote?.endedReason
         List {
+            if let ended {
+                Section {
+                    Label(ended == .removed ? SharingTexts.removedNotice : SharingTexts.endedNotice, systemImage: "info.circle")
+                    Button(SharingTexts.forgetButton, role: .destructive) {
+                        Task { await model.forgetGroup(groupID); dismiss() }
+                    }
+                }
+            }
             Section {
                 VStack(spacing: 4) {
                     Text(verbatim: "🔥 \(status.flame)").font(.system(size: 48, weight: .heavy, design: .rounded))
@@ -109,7 +176,7 @@ struct GroupDetailView: View {
             }
 
             let pending = group.members.filter { $0.state == .pending }
-            if !pending.isEmpty {
+            if !pending.isEmpty && ended == nil {
                 Section(tr("Requests to join")) {
                     ForEach(pending) { m in
                         HStack {
@@ -127,22 +194,71 @@ struct GroupDetailView: View {
             Section {
                 ForEach(Array(model.leaderboard(group).enumerated()), id: \.element.id) { rank, row in
                     MemberRow(group: group, rank: rank, row: row)
+                        .swipeActions {
+                            if isOwner && !row.member.isMe && ended == nil {
+                                Button(SharingTexts.removeButton, role: .destructive) { removing = row.member }
+                            }
+                        }
+                }
+                ForEach(group.members.filter { pendingRemovals.contains($0.memberID) }) { m in
+                    Label(tr("\(m.displayName): removal pending"), systemImage: "hourglass").font(.caption).foregroundStyle(.secondary)
                 }
             } header: {
                 Text(tr("Members"))
             } footer: {
                 if group.isDemo { Text(tr("Demo group: these people are pretend and stay on this phone.")) }
-                Text(tr("Tap an emoji to check in for that person today."))
+                if group.isDemo || group.remote == nil { Text(tr("Tap an emoji to check in for that person today.")) }
             }
 
-            MyLinksSection(group: group)
+            if ended == nil {
+                MyLinksSection(group: group)
+                sharingSection(group, isOwner: isOwner)
+            }
 
-            if let goal = group.suggestedGoal, !model.data.habits.contains(where: { $0.name == goal.name && model.isLinked(group: group, habit: $0.id) }) {
+            if let goal = group.suggestedGoal, ended == nil,
+               !model.data.habits.contains(where: { $0.name == goal.name && model.isLinked(group: group, habit: $0.id) }) {
                 Section(tr("Suggested goal")) {
                     Button(tr("Add “\(goal.name)” to my habits")) { model.addSuggestedHabit(group: group.id) }
                 }
             }
 
+            if remote != nil && ended == nil {
+                Section {
+                    Button(SharingTexts.leaveTitle.replacingOccurrences(of: "?", with: ""), role: .destructive) { confirmLeave = true }
+                    if isOwner { Button(SharingTexts.endTitle, role: .destructive) { confirmEnd = true } }
+                }
+            }
+        }
+        .navigationTitle(Text(verbatim: "\(group.emoji) \(group.name)"))
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(SharingTexts.leaveTitle, isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button(SharingTexts.leaveButton, role: .destructive) { Task { await model.leaveGroup(groupID); dismiss() } }
+        } message: {
+            Text(SharingTexts.leaveMessage + (isOwner ? "\n" + SharingTexts.leaveOwnerNote : ""))
+        }
+        .confirmationDialog(SharingTexts.endTitle, isPresented: $confirmEnd, titleVisibility: .visible) {
+            Button(SharingTexts.endTitle, role: .destructive) { Task { await model.endGroup(groupID) } }
+        } message: { Text(SharingTexts.endMessage) }
+        .confirmationDialog(removing.map { SharingTexts.removeTitle($0.displayName) } ?? "", isPresented: Binding(
+            get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+            Button(SharingTexts.removeButton, role: .destructive) {
+                if let user = removing?.userID { Task { await model.removeMember(group: groupID, user: user) } }
+                removing = nil
+            }
+        } message: { Text(SharingTexts.removeMessage) }
+        .task(id: group.remote?.roster) { await loadPendingRemovals(group) }
+    }
+
+    @ViewBuilder private func sharingSection(_ group: FriendGroup, isOwner: Bool) -> some View {
+        if group.remote == nil {
+            if model.cloudEnabled {
+                Section {
+                    Button(tr("Make this a real group")) { Task { await model.shareGroup(groupID) } }
+                        .disabled(!model.canShare || model.sharingBusy)
+                } footer: {
+                    Text(tr("Real groups use iCloud. Pretend people are removed."))
+                }
+            }
             Section(tr("Pretend people (for trying it out)")) {
                 TextField(tr("Name"), text: $pretendName)
                 Button(tr("Add a pretend join request")) {
@@ -152,9 +268,28 @@ struct GroupDetailView: View {
                     pretendName = ""
                 }
             }
+        } else if isOwner {
+            Section {
+                Button(tr("Invite someone")) { Task { inviteURL = await model.inviteLink(groupID) } }
+                    .disabled(model.sharingBusy)
+                if let inviteURL {
+                    ShareLink(item: inviteURL, message: Text(tr("Join my group in Fun Streak"))) {
+                        Label(tr("Send the link"), systemImage: "square.and.arrow.up")
+                    }
+                }
+            } footer: {
+                Text(tr("Send this link to one person. It stops working after they ask to join."))
+            }
         }
-        .navigationTitle(Text(verbatim: "\(group.emoji) \(group.name)"))
-        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func loadPendingRemovals(_ group: FriendGroup) async {
+        guard let remote = group.remote, remote.role == .owner else { pendingRemovals = []; return }
+        var result = Set<UUID>()
+        for e in remote.roster where e.state == .removed {
+            if await model.isRemovalPending(group: groupID, user: e.userID) { result.insert(UserKey.uuid(e.userID)) }
+        }
+        pendingRemovals = result
     }
 
     private func names(_ ids: [UUID], in group: FriendGroup) -> String {
@@ -164,15 +299,23 @@ struct GroupDetailView: View {
 
 /// What a joiner sees before someone lets them in (D2): only the name and how many people are in it.
 struct PendingGroupView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
     let group: FriendGroup
 
     var body: some View {
         VStack(spacing: 16) {
             Text(verbatim: group.emoji).font(.system(size: 72))
             Text(verbatim: group.name).font(.title.bold())
-            Text(tr("\(group.members.filter { $0.state == .approved }.count) people")).foregroundStyle(.secondary)
-            Label(tr("Waiting for someone in the group to let you in."), systemImage: "hourglass")
-                .multilineTextAlignment(.center)
+            if group.remote?.joinState == .declined {
+                Label(tr("The group did not let you in."), systemImage: "xmark.circle").multilineTextAlignment(.center)
+            } else {
+                Label(tr("Waiting for someone in the group to let you in."), systemImage: "hourglass").multilineTextAlignment(.center)
+            }
+            Button(group.remote?.joinState == .declined ? SharingTexts.forgetButton : tr("Cancel request"), role: .destructive) {
+                Task { await model.leaveGroup(group.id); dismiss() }
+            }
+            .buttonStyle(.bordered)
         }
         .padding()
     }
@@ -205,13 +348,16 @@ struct MemberRow: View {
         .opacity(inactive ? 0.45 : 1)
     }
 
+    /// Only my own check-ins, and pretend people's, can be tapped. Real people check in on their own phone.
     private func chip(_ link: GroupLink) -> some View {
-        let state = model.chipState(habit: link.habitID, member: row.member.memberID)
-        let emoji = model.habit(link.habitID)?.emoji ?? "⭐️"
+        let state = model.chipState(habit: link.habitID, member: row.member.memberID, sleep: link.isSleep)
+        let emoji = link.emoji ?? model.habit(link.habitID)?.emoji ?? "⭐️"
+        let habitName = link.name ?? model.habit(link.habitID)?.name ?? ""
         let mark: String = switch state { case .done: "✓"; case .waiting: "🌙"; case .failed: "✗"; case .notYet: "" }
         let label: String = switch state {
         case .done: tr("Done"); case .waiting: tr("Waiting"); case .failed: tr("Missed"); case .notYet: tr("Not yet")
         }
+        let tappable = row.member.isMe || row.member.isDemo
         return Button {
             withAnimation { model.toggleToday(habit: link.habitID, member: row.member.memberID) }
         } label: {
@@ -220,7 +366,8 @@ struct MemberRow: View {
                 .background(Capsule().fill(state == .done ? Color.green.opacity(0.25) : state == .failed ? Color.red.opacity(0.2) : Color.gray.opacity(0.15)))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: "\(row.member.displayName), \(model.habit(link.habitID)?.name ?? "")"))
+        .disabled(!tappable)
+        .accessibilityLabel(Text(verbatim: "\(row.member.displayName), \(habitName)"))
         .accessibilityValue(Text(verbatim: label))
     }
 

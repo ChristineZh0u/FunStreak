@@ -2,7 +2,8 @@ import Foundation
 
 /// Where this phone keeps its own data. `AppModel` is the real store; tests use a plain box.
 protocol LocalStore: AnyObject {
-    var data: AppData { get }
+    /// A copy of the data, safe to read from any thread.
+    var snapshot: AppData { get }
     func update(_ change: (inout AppData) -> Void)
 }
 
@@ -41,7 +42,7 @@ final class GroupSharing {
 
     // MARK: Local helpers
 
-    func group(_ id: UUID) -> FriendGroup? { store.data.groups.first { $0.id == id } }
+    func group(_ id: UUID) -> FriendGroup? { store.snapshot.groups.first { $0.id == id } }
 
     func remote(of id: UUID) -> RemoteGroup? { group(id)?.remote }
 
@@ -158,7 +159,7 @@ final class GroupSharing {
     func reconcile() async throws -> [UUID: Error] {
         try await backend.sync()
         var failures: [UUID: Error] = [:]
-        for g in store.data.groups where g.remote != nil {
+        for g in store.snapshot.groups where g.remote != nil {
             do { try await reconcileGroup(g.id) } catch { failures[g.id] = error }
         }
         try? await backend.sync()
@@ -360,11 +361,11 @@ final class GroupSharing {
         let days = (mem?.heartbeatDays ?? []).union([today]).sorted().suffix(30)
         add(Names.heartbeat, Kind.heartbeat, SharedCodec.encode(HeartbeatPayload(days: Array(days))))
         for l in g.links(of: AppData.meID) {
-            let habit = store.data.habits.first { $0.id == l.habitID }
+            let habit = store.snapshot.habits.first { $0.id == l.habitID }
             add(Names.link(l.habitID), Kind.link, SharedCodec.encode(LinkPayload(
                 habitID: l.habitID, name: habit?.name ?? l.name ?? "", emoji: habit?.emoji ?? l.emoji ?? "⭐️",
                 isSleep: l.isSleep, linkedDay: l.linkedDay, unlinkedDay: l.unlinkedDay, showHistory: l.showHistory)))
-            for res in store.data.results where res.memberID == AppData.meID && res.habitID == l.habitID {
+            for res in store.snapshot.results where res.memberID == AppData.meID && res.habitID == l.habitID {
                 if !l.showHistory && res.day < joinDay { continue }       // "Show my streak from before I joined" is off
                 add(Names.result(res.habitID, res.day), Kind.result, SharedCodec.encode(ResultPayload(
                     habitID: res.habitID, day: res.day, status: res.status, updatedAt: res.updatedAt,

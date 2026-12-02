@@ -3,7 +3,7 @@ import FamilyControls
 #endif
 import Foundation
 
-final class AppModel: ObservableObject {
+final class AppModel: ObservableObject, LocalStore {
     @Published private(set) var data: AppData
     private let repository: FunStreakRepository
     private let calculator: StreakCalculator
@@ -12,11 +12,25 @@ final class AppModel: ObservableObject {
     let rules = GroupStreakRules()
     private let now: () -> Date
 
+    // Sharing (M6). `backend` is nil in tests that do not need iCloud and in a build without it.
+    let backend: SharingBackend?
+    var sharing: GroupSharing?
+    @Published var cloudStatus: CloudStatus = .unknown
+    @Published var sharingBusy = false
+    @Published var sharingError: String?
+    var syncTask: Task<Void, Never>?
+    var updatesTask: Task<Void, Never>?
+    var lastSyncAt: Date?
+
+    enum CloudStatus: Equatable { case unknown, available, noAccount, restricted, unavailable }
+
     init(repository: FunStreakRepository = JSONFileRepository.default,
          calculator: StreakCalculator = StreakCalculator(),
          nightStore: SleepNightStore = AppGroupNightStore(),
          screenTime: ScreenTimeMonitoring = DeviceActivityScreenTime(),
-         now: @escaping () -> Date = Date.init) {
+         now: @escaping () -> Date = Date.init,
+         backend: SharingBackend? = nil) {
+        self.backend = backend
         self.repository = repository
         self.calculator = calculator
         self.nightStore = nightStore
@@ -24,9 +38,10 @@ final class AppModel: ObservableObject {
         self.now = now
         self.data = (try? repository.load()) ?? AppData()
         refresh()
+        startSharing()
     }
 
-    private func commit(_ change: (inout AppData) -> Void) {
+    func commit(_ change: (inout AppData) -> Void) {
         change(&data)
         try? repository.save(data)
     }
@@ -34,10 +49,12 @@ final class AppModel: ObservableObject {
     private var timeZone: TimeZone { calculator.calendar.timeZone }
     var today: Date { calculator.calendar.startOfDay(for: now()) }
     var todayKey: LocalDay { LocalDay(now(), in: timeZone) }
+    var currentTime: Date { now() }
 
     /// Daily habits use today's date; sleep habits use tonight's night key (a tap at 00:20 is still last night).
-    func dayKey(for habit: Habit.ID) -> LocalDay {
-        self.habit(habit)?.sleep != nil ? NightKey.night(for: now(), in: timeZone) : todayKey
+    /// `sleep` is given for another person's habit, which is not in my own habit list.
+    func dayKey(for habit: Habit.ID, sleep: Bool? = nil) -> LocalDay {
+        (sleep ?? (self.habit(habit)?.sleep != nil)) ? NightKey.night(for: now(), in: timeZone) : todayKey
     }
 
     /// Settles sleep nights from the Screen Time store, records today's heartbeat and extends every group's ledger.
@@ -129,8 +146,8 @@ final class AppModel: ObservableObject {
     }
 
     /// Days that count toward the streak. Sleep counts only nights settled as passed.
-    func successDays(habit: Habit.ID, member: UUID = AppData.meID) -> Set<LocalDay> {
-        let isSleep = self.habit(habit)?.sleep != nil
+    func successDays(habit: Habit.ID, member: UUID = AppData.meID, sleep: Bool? = nil) -> Set<LocalDay> {
+        let isSleep = sleep ?? (self.habit(habit)?.sleep != nil)
         return Set(effectiveResults.filter { r in
             r.habitID == habit && r.memberID == member && (isSleep ? r.status == .passed : r.isSuccess)
         }.map(\.day))
@@ -141,17 +158,17 @@ final class AppModel: ObservableObject {
             .map { ($0.day, $0.timeZoneID) })
     }
 
-    func isCheckedInToday(habit: Habit.ID, member: UUID = AppData.meID) -> Bool {
-        (result(habit: habit, member: member, day: dayKey(for: habit))?.status ?? .none) != .none
+    func isCheckedInToday(habit: Habit.ID, member: UUID = AppData.meID, sleep: Bool? = nil) -> Bool {
+        (result(habit: habit, member: member, day: dayKey(for: habit, sleep: sleep))?.status ?? .none) != .none
     }
 
-    func current(habit: Habit.ID, member: UUID = AppData.meID) -> Int {
-        DayStreak.current(successDays(habit: habit, member: member), today: dayKey(for: habit),
+    func current(habit: Habit.ID, member: UUID = AppData.meID, sleep: Bool? = nil) -> Int {
+        DayStreak.current(successDays(habit: habit, member: member, sleep: sleep), today: dayKey(for: habit, sleep: sleep),
                           skipped: skippedDays(habit: habit, member: member))
     }
 
-    func best(habit: Habit.ID, member: UUID = AppData.meID) -> Int {
-        DayStreak.best(successDays(habit: habit, member: member), skipped: skippedDays(habit: habit, member: member))
+    func best(habit: Habit.ID, member: UUID = AppData.meID, sleep: Bool? = nil) -> Int {
+        DayStreak.best(successDays(habit: habit, member: member, sleep: sleep), skipped: skippedDays(habit: habit, member: member))
     }
 
     /// The latest night (tonight, else last night) the owner went to bed, and how it settled.
@@ -184,6 +201,11 @@ final class AppModel: ObservableObject {
 
     /// Check in for today (tonight for sleep), or undo it. An undo is stored as `none` so it wins a later merge.
     func toggleToday(habit: Habit.ID, member: UUID = AppData.meID) {
+        // A real person checks in on their own phone. Only mine and pretend people's can be changed here.
+        let isRealOther = member != AppData.meID && data.groups.contains { g in
+            g.members.contains { $0.memberID == member && !$0.isDemo }
+        }
+        if isRealOther { return }
         let day = dayKey(for: habit)
         let stamp = now()
         let tz = timeZone.identifier
@@ -205,6 +227,7 @@ final class AppModel: ObservableObject {
                 }
             }
         }
+        scheduleSharingSync()
     }
 
     // MARK: Groups
@@ -232,6 +255,10 @@ final class AppModel: ObservableObject {
     }
 
     func deleteGroup(_ id: FriendGroup.ID) {
+        if group(id)?.remote != nil {          // a shared group is left properly, not just hidden
+            Task { @MainActor in await leaveGroup(id) }
+            return
+        }
         commit { $0.groups.removeAll { $0.id == id } }
     }
 
@@ -251,6 +278,7 @@ final class AppModel: ObservableObject {
     /// Allow: the person is in from now and counts from their next full day (D2). Their habits are the group's
     /// suggested goal if there is one, otherwise the same habits I linked (pretend people only).
     func approve(group id: FriendGroup.ID, member: UUID) {
+        if vote(group: id, member: member, allow: true) { return }
         let day = todayKey
         editGroup(id) { g in
             guard let i = g.members.firstIndex(where: { $0.memberID == member && $0.state == .pending }) else { return }
@@ -263,6 +291,7 @@ final class AppModel: ObservableObject {
     }
 
     func decline(group id: FriendGroup.ID, member: UUID) {
+        if vote(group: id, member: member, allow: false) { return }
         editGroup(id) { $0.members.removeAll { $0.memberID == member && $0.state == .pending } }
     }
 
@@ -283,6 +312,7 @@ final class AppModel: ObservableObject {
                 if g.links[open].linkedDay == day { g.links.remove(at: open) } else { g.links[open].unlinkedDay = day }
             }
         }
+        scheduleSharingSync()
     }
 
     func setPrivacy(group id: FriendGroup.ID, habit: Habit.ID, showHistory: Bool, showBedtime: Bool) {
@@ -292,6 +322,7 @@ final class AppModel: ObservableObject {
                 g.links[i].showBedtime = showBedtime
             }
         }
+        scheduleSharingSync()
     }
 
     /// One tap: makes the group's suggested goal one of my habits and links it.
@@ -327,14 +358,15 @@ final class AppModel: ObservableObject {
     /// Today's state of one member's habit, for the small chips on the group screen.
     enum ChipState { case done, waiting, failed, notYet }
 
-    func chipState(habit: Habit.ID, member: UUID) -> ChipState {
-        let day = dayKey(for: habit)
+    func chipState(habit: Habit.ID, member: UUID, sleep: Bool? = nil) -> ChipState {
+        let isSleep = sleep ?? (self.habit(habit)?.sleep != nil)
+        let day = dayKey(for: habit, sleep: isSleep)
         guard let r = effectiveResults.first(where: { $0.habitID == habit && $0.memberID == member && $0.day == day }) else { return .notYet }
         switch r.status {
         case .none: return .notYet
         case .failed: return .failed
         case .passed: return .done
-        case .done: return self.habit(habit)?.sleep != nil ? .waiting : .done
+        case .done: return isSleep ? .waiting : .done
         }
     }
 
@@ -357,14 +389,14 @@ final class AppModel: ObservableObject {
         group.members.filter { $0.state == .approved && $0.leftDay == nil }.map { m in
             let links = group.links(of: m.memberID).filter { $0.unlinkedDay == nil }
             let shown = links.map { link in
-                GroupStreakRules.shownStreak(successDays: successDays(habit: link.habitID, member: m.memberID),
-                                             today: dayKey(for: link.habitID), joinDay: m.joinDay,
+                GroupStreakRules.shownStreak(successDays: successDays(habit: link.habitID, member: m.memberID, sleep: link.isSleep),
+                                             today: dayKey(for: link.habitID, sleep: link.isSleep), joinDay: m.joinDay,
                                              showHistory: link.showHistory,
                                              skipped: skippedDays(habit: link.habitID, member: m.memberID))
             }
             return Standing(member: m, current: shown.max() ?? 0,
-                            best: links.map { best(habit: $0.habitID, member: m.memberID) }.max() ?? 0,
-                            doneToday: !links.isEmpty && links.allSatisfy { isCheckedInToday(habit: $0.habitID, member: m.memberID) })
+                            best: links.map { best(habit: $0.habitID, member: m.memberID, sleep: $0.isSleep) }.max() ?? 0,
+                            doneToday: !links.isEmpty && links.allSatisfy { isCheckedInToday(habit: $0.habitID, member: m.memberID, sleep: $0.isSleep) })
         }
         .sorted { ($0.current, $0.best, $1.member.name) > ($1.current, $1.best, $0.member.name) }
     }

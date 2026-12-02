@@ -429,3 +429,7 @@ Written during M4. The design still follows D1-D7; these are the smallest change
 12. **A joiner leaves the door** once the hub is accepted, and the owner also removes a removed person from every door.
 13. **End group** writes an `end` marker into the hub. Members see it, leave the cloud and keep the group read-only on their phone.
     Known limit: a phone that stays offline until the owner has deleted everything sees only a missing hub and may rebuild it.
+14. **M6 wiring.** The app uses `CloudKitBackend` unless it runs under unit tests or with `-noCloud`. A local group gets a
+    "Make this a real group" button; pressing it drops the pretend people and shares the group (plan §6 migration).
+    Joining: tap an invite link (iOS hands the share to the app), or paste it under Groups > + > Join a group.
+    Real people check in on their own phone, so their chips are read-only. Signing out of iCloud drops shared groups only.

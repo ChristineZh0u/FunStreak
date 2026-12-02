@@ -95,7 +95,7 @@ extension GroupSharing {
     /// for this app. Copies other members already cached on their phones can stay until their phones sync (review point 28).
     func deleteAllSharedData() async throws {
         let me = try await backend.currentUser()
-        for g in store.data.groups where g.remote != nil {
+        for g in store.snapshot.groups where g.remote != nil {
             if g.remote?.endedReason != nil { await forgetGroup(g.id) } else { try await leaveGroup(g.id) }
         }
         for z in await backend.visibleZones() {

@@ -7,7 +7,7 @@ final class HabitEditorUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0"]
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud"]
         app.launch()
     }
 
@@ -38,10 +38,18 @@ final class HabitEditorUITests: XCTestCase {
         let allow = app.buttons["Allow Screen Time access"]
         XCTAssertTrue(allow.waitForExistence(timeout: 5))
         allow.tap()
+        // Newer simulators show Apple's real Screen Time prompt. Turn it down (never enter a passcode): that is the failure path.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<3 {
+            let dontAllow = springboard.buttons["Don’t Allow"].exists ? springboard.buttons["Don’t Allow"] : springboard.buttons["Don't Allow"]
+            if dontAllow.waitForExistence(timeout: 5) { dontAllow.tap() } else { break }
+        }
         let problem = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Screen Time access was not granted'")).firstMatch
         XCTAssertTrue(problem.waitForExistence(timeout: 40))
         XCTAssertTrue(setupBar.exists)
-        setupBar.buttons.element(boundBy: 0).tap()   // back to the editor
+        let back = setupBar.buttons["BackButton"].exists ? setupBar.buttons["BackButton"] : setupBar.buttons.element(boundBy: 0)
+        back.tap()                                     // back to the editor
+        if !app.navigationBars["New habit"].waitForExistence(timeout: 5) { back.tap() }   // a busy simulator can drop the first tap
 
         // Back in the editor with what was typed.
         XCTAssertTrue(app.navigationBars["New habit"].waitForExistence(timeout: 5))
@@ -55,7 +63,7 @@ final class GroupScreenUITests: XCTestCase {
     func testCreateGroupAndAllowAJoinRequest() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "1"]
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "1", "-noCloud"]
         app.launch()
 
         app.buttons["New group"].tap()

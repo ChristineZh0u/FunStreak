@@ -26,7 +26,7 @@ xcodebuild test -project FunStreak.xcodeproj -scheme FunStreak \
 
 ## Next
 
-- Real sharing with CloudKit (`docs/SHARING_PLAN.md`, M3 onward). Waits for the M0 spike log from two iPhones.
+- Real sharing with CloudKit is built (M3-M6) but has never run on a device. Every guess is in `docs/UNVERIFIED.md`. Next: run `docs/TESTFLIGHT.md` and the M0 spike on two iPhones.
 - Daily reminder notifications.
 - Home screen and lock screen widgets.
 - Per-habit schedules (not only daily), app icon, history calendar.

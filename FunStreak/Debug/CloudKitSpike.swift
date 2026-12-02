@@ -314,24 +314,6 @@ final class CloudKitSpike: ObservableObject {
     }
 }
 
-/// Logs silent pushes for check 9-10. DEBUG builds only.
-final class SpikeAppDelegate: NSObject, UIApplicationDelegate {
-    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        SpikeLog.shared.add(.info, "push", "registered for remote notifications")
-    }
-
-    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
-        SpikeLog.shared.add(.fail, "push", "registration failed: \(error.localizedDescription)")
-    }
-
-    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
-                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
-        let note = CKNotification(fromRemoteNotificationDictionary: userInfo)
-        SpikeLog.shared.add(.pass, "10b push received", "type \(note?.notificationType.rawValue ?? -1), subscription \(note?.subscriptionID ?? "nil")")
-        completionHandler(.newData)
-    }
-}
-
 struct CloudKitSpikeView: View {
     @StateObject private var spike = CloudKitSpike()
     @ObservedObject private var log = SpikeLog.shared
