@@ -66,6 +66,9 @@ final class InMemoryCloud {
 
     fileprivate func removeZone(_ zone: ZoneRef) { locked { zones[zone] = nil } }
 
+    /// For tests: delete a zone on the server out of band (simulates the user clearing app data in iCloud).
+    func forceRemoveZone(_ zone: ZoneRef) { removeZone(zone) }
+
     fileprivate func write(_ d: RecordDraft, by user: UserID) throws {
         try locked {
             if let injected = failNextWrite { failNextWrite = nil; throw injected }

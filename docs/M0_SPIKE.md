@@ -71,3 +71,18 @@ If a step stays on a spinner for more than a minute, close and reopen the app; t
 
 Step 13 deletes the test zones. To clear everything in Development: CloudKit Console > CloudKit Database > the container >
 Reset Environment (Development). Never deploy to Production for this spike.
+
+## Added steps after the code review (one phone each unless noted)
+
+Do these after the numbered table above. They check the behaviours the sharing code now depends on.
+
+| Step | Phone | Tap / do | Expected |
+|---|---|---|---|
+| 16 | B | **Peek before accept** (U25). This is exercised by the normal join flow in step 3: the app reads a share's owner before accepting. Confirm step 3 still works, and note any error mentioning "metadata" | step 3 PASS is the evidence |
+| 17 | B | **Cold launch link.** Fully quit Fun Streak (swipe it away). On phone A tap **5 Create door**, send the link to B by Messages. On B, tap the link in Messages while the app is closed | Fun Streak opens straight onto the Groups tab with a join request started (not a blank home screen) |
+| 18 | A | **13 Delete both zones**, then on B wait a minute and **14 Check spike zones are gone** | PASS on both: the deletion reached B |
+| 19 | A | **5 Create door**, B joins, then A taps **8 Close the door** (which now DELETES the door) | PASS: B keeps the records it already read; a new tap of the link by C fails |
+| 20 | A | After step 13, open the CloudKit Console (Development) and confirm no `hub-`, `door-` or `m-` zones remain for the container | none left |
+
+If step 17 opens a blank screen instead of the join request, note it: the cold-launch delivery (U26) is wrong and
+`ShareSceneDelegate.scene(_:willConnectTo:)` needs the fix.

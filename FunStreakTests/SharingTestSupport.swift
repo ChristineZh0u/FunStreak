@@ -55,6 +55,12 @@ final class Phone: LocalStore {
 
     func group(_ id: UUID) -> FriendGroup? { data.groups.first { $0.id == id } }
 
+    /// Records a plain "done" check-in for my own habit today, like a tap on my phone.
+    func checkIn(_ habit: UUID) {
+        data.results.append(DayResult(memberID: AppData.meID, habitID: habit, day: today, status: .done,
+                                      updatedAt: sharing.now(), timeZoneID: Phone.tz.identifier, settled: true))
+    }
+
     func member(_ id: UUID, _ user: UserID) -> Membership? {
         group(id)?.members.first { $0.memberID == UserKey.uuid(user) }
     }

@@ -337,6 +337,18 @@ final class GroupSharing {
                 RecordDraft(zone: hub, name: Names.roster($0.userID), kind: Kind.roster, payload: SharedCodec.encode($0))
             }
             if !drafts.isEmpty { try await backend.save(drafts) }
+
+            // Rewrite a decided person's Decision if it is missing from a door that still exists: a door vandal can delete
+            // it, which would leave the joiner stuck (review points 6, 23). The joiner reads it, then the door is retired.
+            for e in roster.values where (e.state == .approved || e.state == .declined) {
+                guard let doorName = e.doorZone, let door = r.doorZones.first(where: { $0.name == doorName }) else { continue }
+                let records = await backend.records(in: door)
+                let present = records.contains { $0.name == Names.decision(e.userID) && $0.lastModifiedBy == me }
+                if !present {
+                    let d = Decision(userID: e.userID, approved: e.state == .approved, hubURL: e.state == .approved ? r.hubShareURL : nil)
+                    try await backend.save([RecordDraft(zone: door, name: Names.decision(e.userID), kind: Kind.decision, payload: SharedCodec.encode(d))])
+                }
+            }
         }
 
         // 6. Every member adds the people who were let in to its own zone (idempotent, safe when several phones do it).

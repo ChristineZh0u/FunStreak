@@ -117,6 +117,13 @@ extension GroupSharing {
         let visible = Set(await backend.visibleZones())
         let approved = r.roster.filter { $0.state == .approved }
 
+        // 0. The hub is my OWN zone and it vanished (the user cleared app data in iCloud, `.purged`/`.encryptedDataReset`,
+        // review point 15). My local file is the source of truth, so re-create the hub and re-publish from it.
+        if r.role == .owner && oldHub.owner == me {
+            try await rebuildHub(id)
+            return
+        }
+
         // The one member everyone agrees should take over: the oldest remaining, excluding the old owner and any member
         // whose zone this phone cannot reach. Only an announce from that member is accepted (review point 8).
         let unreachable = Set(approved.filter { $0.userID != me && !visible.contains(memberZone(id, $0.userID)) }.map(\.userID))
@@ -185,8 +192,8 @@ extension GroupSharing {
         for var e in r.roster {
             switch e.state {
             case .pending, .declined: continue                 // the old doors are gone, they have to ask again
-            case .approved where e.userID == oldHub.owner:
-                e.state = .left
+            case .approved where e.userID == oldHub.owner && oldHub.owner != me:
+                e.state = .left                                 // the previous owner left; but not when I am re-creating my own hub
                 e.leftDay = today
             default: break
             }

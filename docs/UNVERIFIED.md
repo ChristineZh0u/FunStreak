@@ -34,3 +34,14 @@ The real layer is the single file `FunStreak/Sharing/CloudKitBackend.swift`; a w
 
 How to read the log: if a spike line fails, find its row here, and fix `CloudKitBackend.swift`. The group rules and tests
 do not change, because they only see `SharingBackend`.
+
+## Added after the code review (v2.2)
+
+| # | What we assume | Where | Check on a device |
+|---|---|---|---|
+| U25 | A share's metadata (zone id and owner) can be read with `shareMetadata(for:)` BEFORE accepting, so a forged pointer is refused with nothing imported | `CloudKitBackend.peekShare` | M0 step 16 (peek a share you were sent, before accepting) |
+| U26 | A tapped invite link while the app is NOT running arrives in `scene(_:willConnectTo:)` as `connectionOptions.cloudKitShareMetadata` | `ShareSceneDelegate.scene(_:willConnectTo:)` | M0 step 17 (cold launch) |
+| U27 | A zone deleted by its owner, and a zone the user purged in iCloud settings (`.purged`/`.encryptedDataReset`), both arrive as database deletions; our own purged zones are rebuilt from the local file | `CloudKitBackend.handleEvent`, `handleHubGone` | M0 step 18 |
+| U28 | Setting `publicPermission = .none` removes every public (link-joined) participant but keeps the ones the owner added by user ID | `InMemoryCloud` models this; the real path never calls `.none` | M0 step 19 |
+| U29 | `allRecordZones()` on the private database lists every zone I own, for a full delete-all even after a cache loss | `CloudKitBackend.ownedZones` | M0 step 20 |
+| U30 | CKSyncEngine `accountChange` names the new user (signIn / switchAccounts / signOut), so groups of the signed-in account are kept and others dropped | `CloudKitBackend.handleEvent(.accountChange)` | sign out / switch on a TestFlight build |

@@ -433,3 +433,21 @@ Written during M4. The design still follows D1-D7; these are the smallest change
     "Make this a real group" button; pressing it drops the pretend people and shares the group (plan §6 migration).
     Joining: tap an invite link (iOS hands the share to the app), or paste it under Groups > + > Join a group.
     Real people check in on their own phone, so their chips are read-only. Signing out of iCloud drops shared groups only.
+
+---
+
+## 13. Code-review decisions (final, v2.2)
+
+After the code review (`docs/SHARING_CODE_REVIEW.md`), the user decided:
+
+- **D8 Door.** Keep the public-link door, but never close it with `publicPermission = .none` (that drops the joiner before
+  they read the answer). The owner writes the Decision, the joiner reads it and leaves the door, then the owner deletes
+  the door zone. The joiner tolerates the door vanishing: once it has the hub URL it needs the door no more.
+- **D9 What a check-in shares.** The day only, never the minute: a result's `updatedAt` is coarsened to the start of its
+  own local day before it leaves the phone. The time zone is still shared, because the final-day and night rules need it
+  (see the privacy text and `docs/PRIVACY_LABEL.md`). The name is typed by the person; it is never taken from the device name.
+- **D10 Flame conflict.** When two phones disagree on a day, the group owner's entry wins; otherwise the lowest user ID.
+  The 36-hour final-day rule from D1 is kept unchanged (no "reachable once" condition).
+- **D11 Safety.** A destructive inference ("a member left", "I was removed", "the owner left") fires only when a zone is
+  gone on two syncs in a row, never on a single missing fetch, and a phone never deletes its own member zone on such an
+  inference. The owner's own hub vanishing is treated as "re-create it", not "the group ended".
