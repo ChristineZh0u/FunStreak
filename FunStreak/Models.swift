@@ -18,6 +18,34 @@ struct Member: Identifiable, Codable, Hashable {
 /// `none` is stored on purpose: an un-check is a real change that must win a merge (plan §3.7).
 enum ResultStatus: String, Codable { case none, done, passed, failed }
 
+/// Why a day was excused from the streak. Shown as an icon and one word; the note is private by default.
+enum ExceptionReason: String, Codable, CaseIterable {
+    case vacation, emergency, sick, other
+    var icon: String {
+        switch self { case .vacation: "🏖️"; case .emergency: "🚑"; case .sick: "🤒"; case .other: "⭐️" }
+    }
+}
+
+enum ExceptionState: String, Codable { case pending, approved, declined }
+
+/// A day (or range) excused from a habit's streak: a vacation, emergency, sick day, or a planned break.
+/// For a personal habit it is approved at once; for a group habit it is a request the group answers.
+struct StreakException: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var habitID: Habit.ID
+    var startDay: LocalDay
+    var endDay: LocalDay          // inclusive; equals startDay for a single day
+    var reason: ExceptionReason
+    var note: String = ""         // max 80 chars, private unless shared
+    var shareNote = false
+    var state: ExceptionState = .approved
+    var requestedAt: Date
+    var timeZoneID: String
+
+    /// Whether this exception covers a given day.
+    func covers(_ day: LocalDay) -> Bool { day >= startDay && day <= endDay }
+}
+
 /// One result per member, habit and local day. Sleep habits use the night key (the evening the night starts).
 struct DayResult: Codable, Hashable {
     var memberID: UUID
@@ -28,6 +56,8 @@ struct DayResult: Codable, Hashable {
     var timeZoneID: String
     /// Sleep: set when the night is settled in the morning. Daily habits settle at the end of the local day.
     var settled = false
+    /// A check-in written after its day, through the "did you forget?" prompt. Shown with a small "late" tag.
+    var late = false
 
     var isSuccess: Bool { status == .done || status == .passed }
 }
@@ -103,6 +133,10 @@ struct AppData: Codable, Equatable {
     var habits: [Habit] = []
     var groups: [FriendGroup] = []
     var results: [DayResult] = []
+    /// Missed days already shown in the "did you forget?" prompt, per habit, so the sheet never repeats one (rule 4).
+    var askedMissedDays: [String: [LocalDay]] = [:]
+    /// Excused days and planned breaks (vacation, emergency, sick).
+    var exceptions: [StreakException] = []
 
     /// The device owner. A fixed id so the owner is the same person in every group.
     static let meID = UUID(uuidString: "00000000-0000-0000-0000-00000000000E")!

@@ -451,3 +451,55 @@ After the code review (`docs/SHARING_CODE_REVIEW.md`), the user decided:
 - **D11 Safety.** A destructive inference ("a member left", "I was removed", "the owner left") fires only when a zone is
   gone on two syncs in a row, never on a single missing fetch, and a phone never deletes its own member zone on such an
   inference. The owner's own hub vanishing is treated as "re-create it", not "the group ended".
+
+## 14. Missed-day prompt and exceptions (final, v2.3)
+
+### 14.1 Missed-day prompt ("did you forget to tap in?")
+- On every app open/foreground the app looks for habits that missed the **previous local day**: a day that was due,
+  had no check-in, and had a streak of 1 or more going in. For a sleep habit the day is the night key (a tap at 00:20
+  still counts as last night), and the check uses local time, so it is DST-safe.
+- One sheet per open, one row per missed habit. The wording is plural-aware:
+  "You lost your N day streak. Did you forget to tap in?".
+- Each row offers: **Yes, I did it** (backfill a late check-in), **No, I missed it** (accept the loss), and
+  **Request an exception**. "Not now" closes the sheet.
+- **Backfill** is only for the immediately previous day, only until the end of today, and marks the day with a `late`
+  flag in history. A day a shared group has already made final (36 h, D1) cannot be changed: the row shows
+  "This day is already locked in the group." with only an OK.
+- A day is asked about **at most once** (an "asked" set per habit, kept to the last 60). The best streak is never
+  lowered by a miss.
+- Several missed days: only the previous day can be backfilled. Older gaps show
+  "You were away N days. Your streak started over.".
+- The phone never asks about a sleep night it already settled through Screen Time (pass or fail), and never about an
+  excused day.
+
+### 14.2 Exceptions (vacation / emergency / sick / other, and planned breaks)
+- An excused day **neither breaks nor adds to** the streak: it is passed to the streak maths as a "skipped" day,
+  exactly like a date-line gap, so no new streak logic was needed.
+- **Personal habits:** an exception is granted instantly, subject to a cap of **14 excused days per rolling 90 days**
+  (the habit screen shows "N of 14 used"). The window counts recent past days and any days already set aside ahead, so
+  a planned break counts against the cap.
+- **Group habits:** an exception is a **request** the owner or any real member can Approve or Decline, using the same
+  pending pattern as join requests. Until approved the day is a "pending exception" and the flame waits; if nobody
+  answers by the day's final time (36 h) it becomes **Declined** and the miss stands. A solo real member auto-approves.
+  The group sees only the reason icon and word, never the note, unless the member chose to share it (default: not
+  shared). An approved excuse makes the member "not counted" for that group day, like an inactive member.
+- **Planned break** (habit detail → Plan a break): a date range, at most **14 days**, that can't start more than
+  **60 days** ahead, and can't start in the past. Every day in it is excused.
+- A single-day request can cover **yesterday** or any future day within the 60-day lead; older days can't be excused,
+  and a day already final in a group can't be excused.
+- **Sleep habits:** an exception also covers the Screen Time check for that night, so an excused night is never failed.
+- **Ask-once:** an excused day is never asked about by the missed-day prompt again.
+
+### 14.3 Untrusted input
+- A request's note is cleaned and clipped to 80 characters (the same `Limits.clean` as other shared payloads).
+- Exception records reuse the sharing payload scheme; the group screen only ever renders reason + note (when shared),
+  never free author-chosen fields. Wiring exceptions into the shared CloudKit records (so other phones judge the
+  excused day themselves) is **still TODO** — today exceptions are local-only, so a group peer's approval is applied on
+  this phone and the "not counted" effect is computed locally. See docs/UNVERIFIED.md if this depends on new CloudKit
+  behaviour when it is wired.
+
+### 14.4 Choices the user might want to change
+- The rolling-cap window counts planned (future) excused days against the 14, not only past ones. An alternative is to
+  count only days that have already happened.
+- Exception records are not yet synced as CloudKit records, so an approval given on another member's phone does not yet
+  reach this phone; the group-side approve/decline UI and the "not counted" flame effect work on local data today.

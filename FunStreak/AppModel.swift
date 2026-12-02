@@ -65,7 +65,7 @@ final class AppModel: ObservableObject, LocalStore {
         refresh()
     }
 
-    private var timeZone: TimeZone { calculator.calendar.timeZone }
+    var timeZone: TimeZone { calculator.calendar.timeZone }
     var today: Date { calculator.calendar.startOfDay(for: now()) }
     var todayKey: LocalDay { LocalDay(now(), in: timeZone) }
     var currentTime: Date { now() }
@@ -146,7 +146,8 @@ final class AppModel: ObservableObject, LocalStore {
                                       ended: nightStore.endedNights(habit: r.habitID), now: now())
         var settled = r
         switch outcome {
-        case .failed: settled.status = .failed
+        // An excused night is never a miss: the exception covers the Screen Time check too.
+        case .failed: settled.status = nightIsExcused(habit: r.habitID, night: r.day) ? .passed : .failed
         case .passed: settled.status = .passed
         case .pending, .notCheckedIn: return nil
         }
@@ -173,8 +174,11 @@ final class AppModel: ObservableObject, LocalStore {
     }
 
     private func skippedDays(habit: Habit.ID, member: UUID) -> Set<LocalDay> {
-        DayStreak.skippedDays(data.results.filter { $0.habitID == habit && $0.memberID == member && $0.status != .none }
+        var skipped = DayStreak.skippedDays(data.results.filter { $0.habitID == habit && $0.memberID == member && $0.status != .none }
             .map { ($0.day, $0.timeZoneID) })
+        // An approved excused day neither breaks the streak nor adds to it, so it is treated like a date-line gap.
+        if member == AppData.meID { skipped.formUnion(ExceptionRules.excusedDays(data.exceptions, habit: habit)) }
+        return skipped
     }
 
     func isCheckedInToday(habit: Habit.ID, member: UUID = AppData.meID, sleep: Bool? = nil) -> Bool {
@@ -247,6 +251,214 @@ final class AppModel: ObservableObject, LocalStore {
             }
         }
         scheduleSharingSync()
+    }
+
+    // MARK: Missed-day prompt ("did you forget to tap in?")
+
+    /// One row in the missed-day sheet.
+    struct MissedPrompt: Identifiable, Equatable {
+        var habitID: Habit.ID
+        var emoji: String
+        var name: String
+        var day: LocalDay          // the day (or night) that was missed
+        var lostStreak: Int        // the streak the person would lose if they say "no"
+        var lockedInGroup: Bool    // a shared group already made this day final (36h rule): no backfill
+        var awayDays: Int          // >1 when the app was closed for several days; only `day` can be backfilled
+        var id: Habit.ID { habitID }
+    }
+
+    /// The earliest local day this habit has any result for (nil when it has none).
+    private func firstResultDay(_ habit: Habit.ID) -> LocalDay? {
+        data.results.filter { $0.habitID == habit && $0.memberID == AppData.meID && $0.status != .none }.map(\.day).min()
+    }
+
+    /// Whether a shared group has already locked a given day for this habit (its member-day is final, D1).
+    private func dayLockedInGroup(habit: Habit.ID, day: LocalDay) -> Bool {
+        let index = GroupStreakRules.index(effectiveResults)
+        for g in data.groups where g.remote != nil {
+            guard let me = g.members.first(where: \.isMe),
+                  g.links(of: AppData.meID).contains(where: { $0.habitID == habit && $0.unlinkedDay == nil }) else { continue }
+            if rules.memberDay(me, in: g, day: day, results: index, now: now()).final { return true }
+        }
+        return false
+    }
+
+    /// The rows to show in the "did you forget?" sheet on this open. One entry per missed habit, at most one sheet.
+    func missedPrompts() -> [MissedPrompt] {
+        var rows: [MissedPrompt] = []
+        for habit in data.habits {
+            let isSleep = habit.sleep != nil
+            let todayK = dayKey(for: habit.id, sleep: isSleep)
+            let prev = todayK.adding(-1)
+            // The phone already knows a sleep night was a miss (Screen Time fail / honest miss): never ask.
+            let phoneKnowsMiss = isSleep && effectiveResults.contains {
+                $0.habitID == habit.id && $0.memberID == AppData.meID && $0.day == prev && $0.settled && $0.status == .failed
+            }
+            // An excused day is never asked about (rule: ask-once).
+            let excused = ExceptionRules.excusedDays(data.exceptions, habit: habit.id).contains(prev)
+            let out = MissedDayRules.outcome(
+                successDays: successDays(habit: habit.id, sleep: isSleep),
+                previousDay: prev, today: todayK,
+                firstDay: firstResultDay(habit.id), createdDay: createdDay(of: habit.id),
+                alreadyAsked: excused || (data.askedMissedDays[habit.id.uuidString] ?? []).contains(prev),
+                phoneKnowsMiss: phoneKnowsMiss, skipped: skippedDays(habit: habit.id, member: AppData.meID))
+            guard out.ask else { continue }
+            let away = awayDays(habit: habit.id, isSleep: isSleep, today: todayK)
+            rows.append(MissedPrompt(habitID: habit.id, emoji: habit.emoji, name: habit.name, day: prev,
+                                     lostStreak: out.lostStreak,
+                                     lockedInGroup: dayLockedInGroup(habit: habit.id, day: prev),
+                                     awayDays: away))
+        }
+        return rows
+    }
+
+    /// The day the habit was created: the first result day, else today (a habit made today).
+    private func createdDay(of habit: Habit.ID) -> LocalDay { firstResultDay(habit) ?? todayKey }
+
+    /// How many days in a row ending yesterday had no success (how long the app was effectively away).
+    private func awayDays(habit: Habit.ID, isSleep: Bool, today: LocalDay) -> Int {
+        let days = successDays(habit: habit, sleep: isSleep)
+        var d = today.adding(-1)
+        var count = 0
+        while count < 400 && !days.contains(d) && d >= createdDay(of: habit) { count += 1; d = d.adding(-1) }
+        return max(1, count)
+    }
+
+    /// "Yes, I did it": write a late check-in for the missed day. Allowed only for the immediately previous day, only
+    /// until the end of today, and never for a day a group has already locked (rule 3). Marks the day asked either way.
+    @discardableResult
+    func backfillMissedDay(habit: Habit.ID) -> Bool {
+        let isSleep = self.habit(habit)?.sleep != nil
+        let prev = dayKey(for: habit, sleep: isSleep).adding(-1)
+        markMissedDayAsked(habit: habit, day: prev)
+        guard !dayLockedInGroup(habit: habit, day: prev) else { return false }   // locked in a group: cannot change
+        let stamp = now()
+        let tz = timeZone.identifier
+        commit { d in
+            if let i = d.results.firstIndex(where: { $0.habitID == habit && $0.memberID == AppData.meID && $0.day == prev }) {
+                guard !d.results[i].settled else { return }
+                d.results[i].status = .done
+                d.results[i].late = true
+                d.results[i].updatedAt = stamp
+                d.results[i].timeZoneID = tz
+            } else {
+                d.results.append(DayResult(memberID: AppData.meID, habitID: habit, day: prev, status: .done,
+                                           updatedAt: stamp, timeZoneID: tz, late: true))
+            }
+        }
+        scheduleSharingSync()
+        return true
+    }
+
+    /// "No, I missed it", or "Not now" when the day has passed: record that we asked, so the sheet never repeats.
+    func recordMissedDayLoss(habit: Habit.ID) {
+        markMissedDayAsked(habit: habit, day: dayKey(for: habit, sleep: self.habit(habit)?.sleep != nil).adding(-1))
+    }
+
+    private func markMissedDayAsked(habit: Habit.ID, day: LocalDay) {
+        commit { d in
+            var days = d.askedMissedDays[habit.uuidString] ?? []
+            if !days.contains(day) { days.append(day) }
+            d.askedMissedDays[habit.uuidString] = Array(days.sorted().suffix(60))   // keep the last 60
+        }
+    }
+
+    // MARK: Exceptions (vacation / emergency / sick / planned break)
+
+    /// Whether a habit is linked to at least one shared (real) group. Then an exception is a request, not an instant grant.
+    func isHabitShared(_ habit: Habit.ID) -> Bool {
+        data.groups.contains { g in g.remote != nil && g.links(of: AppData.meID).contains { $0.habitID == habit && $0.unlinkedDay == nil } }
+    }
+
+    /// How many excused days this habit has used in the rolling 90-day window, and the cap.
+    func excusedUsage(_ habit: Habit.ID) -> (used: Int, cap: Int) {
+        (ExceptionRules.usedInWindow(data.exceptions, habit: habit, today: todayKey), ExceptionRules.maxExcusedPer90Days)
+    }
+
+    enum ExceptionResult: Equatable { case granted, requested, autoApproved, denied(String) }
+
+    /// Request an exception for the missed previous day (or a single day). Personal habit: granted now (subject to the
+    /// cap). Group habit: a pending request the group answers; a solo real member is auto-approved. A day already final
+    /// in a group cannot be excused.
+    @discardableResult
+    func requestException(habit: Habit.ID, day: LocalDay, reason: ExceptionReason, note: String, shareNote: Bool) -> ExceptionResult {
+        let note = Limits.clean(note, max: 80)
+        guard ExceptionRules.canRequestDay(day, today: dayKey(for: habit, sleep: self.habit(habit)?.sleep != nil)) else {
+            return .denied(tr("That day can’t be excused."))
+        }
+        if dayLockedInGroup(habit: habit, day: day) { return .denied(tr("This day is already locked in the group.")) }
+        return addException(habit: habit, start: day, end: day, reason: reason, note: note, shareNote: shareNote)
+    }
+
+    /// Plan a break (a date range) ahead of time. Personal: granted now within the limits. Group: a request per the rules.
+    @discardableResult
+    func planBreak(habit: Habit.ID, start: LocalDay, end: LocalDay, reason: ExceptionReason = .vacation,
+                   note: String = "", shareNote: Bool = false) -> ExceptionResult {
+        if let err = ExceptionRules.validateBreak(start: start, end: end, today: todayKey, exceptions: data.exceptions, habit: habit) {
+            let text: String = switch err {
+            case .tooLong: tr("A break can be at most 14 days.")
+            case .tooFarAhead: tr("A break can’t start more than 60 days ahead.")
+            case .backwards, .inThePast: tr("Pick a start day today or later.")
+            case .overCap: tr("You’ve used all your excused days.")
+            }
+            return .denied(text)
+        }
+        return addException(habit: habit, start: start, end: end, reason: reason, note: Limits.clean(note, max: 80), shareNote: shareNote)
+    }
+
+    private func addException(habit: Habit.ID, start: LocalDay, end: LocalDay, reason: ExceptionReason,
+                              note: String, shareNote: Bool) -> ExceptionResult {
+        let shared = isHabitShared(habit)
+        // Personal habit: enforce the cap here (a group request's cap is the group's call).
+        if !shared {
+            let length = start.days(to: end) + 1
+            guard ExceptionRules.withinCap(data.exceptions, habit: habit, today: todayKey, adding: length) else {
+                return .denied(tr("You’ve used all your excused days."))
+            }
+        }
+        // A solo real member of every linked group is auto-approved; otherwise a group habit is pending.
+        let solo = shared && data.groups.allSatisfy { g in
+            g.remote == nil || !g.links(of: AppData.meID).contains { $0.habitID == habit && $0.unlinkedDay == nil }
+                || g.members.filter { $0.state == .approved && !$0.isDemo }.count <= 1
+        }
+        let state: ExceptionState = (!shared || solo) ? .approved : .pending
+        let e = StreakException(habitID: habit, startDay: start, endDay: end, reason: reason, note: note,
+                                shareNote: shareNote, state: state, requestedAt: now(), timeZoneID: timeZone.identifier)
+        commit { $0.exceptions.append(e) }
+        // Mark the asked-about day so the prompt never repeats.
+        if start == end { markMissedDayAsked(habit: habit, day: start) }
+        if shared { scheduleSharingSync() }
+        return shared ? (solo ? .autoApproved : .requested) : .granted
+    }
+
+    /// Exceptions awaiting a group's answer, for the group screen (own requests show as pending; others' as to-answer).
+    func pendingExceptions(for group: FriendGroup) -> [StreakException] {
+        let habitIDs = Set(group.links.filter { $0.unlinkedDay == nil }.map(\.habitID))
+        return data.exceptions.filter { $0.state == .pending && habitIDs.contains($0.habitID) }
+    }
+
+    func answerException(_ id: UUID, approve: Bool) {
+        commit { d in
+            if let i = d.exceptions.firstIndex(where: { $0.id == id }) { d.exceptions[i].state = approve ? .approved : .declined }
+        }
+        scheduleSharingSync()
+    }
+
+    /// Whether a night is excused, so the Screen Time check must not fail it (rule: an exception covers the night).
+    func nightIsExcused(habit: Habit.ID, night: LocalDay) -> Bool {
+        ExceptionRules.excusedDays(data.exceptions, habit: habit).contains(night)
+    }
+
+    /// Turns pending group exceptions into declined once their day's final time has passed (36 h), like the flame rule.
+    func settleExpiredExceptions() {
+        let grace = rules.finalGrace
+        commit { d in
+            for i in d.exceptions.indices where d.exceptions[i].state == .pending {
+                let e = d.exceptions[i]
+                let tz = TimeZone(identifier: e.timeZoneID) ?? timeZone
+                if now() >= e.endDay.end(in: tz).addingTimeInterval(grace) { d.exceptions[i].state = .declined }
+            }
+        }
     }
 
     // MARK: Groups

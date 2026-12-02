@@ -191,6 +191,28 @@ struct GroupDetailView: View {
                 }
             }
 
+            let exceptions = model.pendingExceptions(for: group)
+            if !exceptions.isEmpty && ended == nil {
+                Section(tr("Exception requests")) {
+                    ForEach(exceptions) { e in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(verbatim: "\(e.reason.icon)  \(reasonWord(e.reason))").font(.headline)
+                            // The group sees only the reason and word, never the note, unless the member chose to share it.
+                            if e.shareNote && !e.note.isEmpty {
+                                Text(verbatim: e.note).font(.caption).foregroundStyle(.secondary)
+                            }
+                            HStack {
+                                Spacer()
+                                Button(tr("Decline")) { model.answerException(e.id, approve: false) }
+                                    .buttonStyle(.bordered)
+                                Button(tr("Approve")) { model.answerException(e.id, approve: true) }
+                                    .buttonStyle(.borderedProminent)
+                            }
+                        }
+                    }
+                }
+            }
+
             Section {
                 ForEach(Array(model.leaderboard(group).enumerated()), id: \.element.id) { rank, row in
                     MemberRow(group: group, rank: rank, row: row)
@@ -294,6 +316,15 @@ struct GroupDetailView: View {
 
     private func names(_ ids: [UUID], in group: FriendGroup) -> String {
         ids.compactMap { id in group.members.first { $0.memberID == id }?.displayName }.joined(separator: ", ")
+    }
+
+    private func reasonWord(_ r: ExceptionReason) -> String {
+        switch r {
+        case .vacation: tr("Vacation")
+        case .emergency: tr("Emergency")
+        case .sick: tr("Sick")
+        case .other: tr("Other")
+        }
     }
 }
 

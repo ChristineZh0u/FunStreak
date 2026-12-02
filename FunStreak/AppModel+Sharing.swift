@@ -40,6 +40,7 @@ extension AppModel {
     func onBecameActive() async {
         retryLoadIfNeeded()
         refresh()
+        settleExpiredExceptions()
         await refreshCloudStatus()
         await syncGroups(force: true)
     }

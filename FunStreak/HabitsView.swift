@@ -60,6 +60,7 @@ struct HabitDetailView: View {
     let habitID: Habit.ID
     @State private var editing = false
     @State private var confirmDelete = false
+    @State private var planningBreak = false
     @State private var bounce = 0
 
     private func buttonText(_ habit: Habit, done: Bool) -> String {
@@ -109,6 +110,8 @@ struct HabitDetailView: View {
                     Text(statusText(status)).font(.callout).multilineTextAlignment(.center).padding(.horizontal)
                 }
                 Text(tr("Best streak: \(model.best(habit: habitID)) days")).font(.headline)
+                let usage = model.excusedUsage(habitID)
+                Text(tr("\(usage.used) of 14 used")).font(.caption).foregroundStyle(.secondary)
                 Spacer()
             }
             .frame(maxWidth: .infinity)
@@ -117,9 +120,11 @@ struct HabitDetailView: View {
             .toolbar {
                 Menu {
                     Button(tr("Edit"), systemImage: "pencil") { editing = true }
+                    Button(tr("Plan a break"), systemImage: "calendar.badge.clock") { planningBreak = true }
                     Button(tr("Delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }
                 } label: { Image(systemName: "ellipsis.circle") }
             }
+            .sheet(isPresented: $planningBreak) { PlanBreakSheet(habitID: habitID).environmentObject(model) }
             .navigationDestination(isPresented: $editing) { HabitEditor(habit: habit) }
             .confirmationDialog(tr("Delete this habit and its history?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button(tr("Delete"), role: .destructive) { model.deleteHabit(habitID); dismiss() }
@@ -180,5 +185,74 @@ struct HabitEditor: View {
         // The habit is saved either way. If the phone check cannot start, the message stays and the page stays open.
         // A second Save updates the same habit (the draft keeps one id), so nothing is added twice.
         if draft.save(into: model) { dismiss() }
+    }
+}
+
+/// Plans a break (a date range) ahead of time. Every day in it is excused: it neither breaks nor adds to the streak.
+/// A break is at most 14 days and can't start more than 60 days ahead. A group habit's break is a request the group answers.
+struct PlanBreakSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let habitID: Habit.ID
+
+    @State private var start = Date()
+    @State private var end = Date()
+    @State private var reason: ExceptionReason = .vacation
+    @State private var note = ""
+    @State private var shareNote = false
+    @State private var message: String?
+
+    private var isShared: Bool { model.isHabitShared(habitID) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    DatePicker(tr("From"), selection: $start, displayedComponents: .date)
+                    DatePicker(tr("To"), selection: $end, in: start..., displayedComponents: .date)
+                }
+                Section {
+                    Picker(tr("Reason"), selection: $reason) {
+                        ForEach(ExceptionReason.allCases, id: \.self) { r in
+                            Text(verbatim: "\(r.icon)  \(reasonText(r))").tag(r)
+                        }
+                    }
+                }
+                Section {
+                    TextField(tr("Note (optional)"), text: $note, axis: .vertical)
+                        .onChange(of: note) { _, v in if v.count > 80 { note = String(v.prefix(80)) } }
+                    if isShared { Toggle(tr("Share this note with the group"), isOn: $shareNote) }
+                } footer: {
+                    let usage = model.excusedUsage(habitID)
+                    Text(tr("\(usage.used) of 14 used"))
+                }
+                if let message { Section { Text(verbatim: message).foregroundStyle(.secondary) } }
+            }
+            .navigationTitle(Text(tr("Plan a break")))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Save")) { submit() } }
+            }
+        }
+    }
+
+    private func submit() {
+        let tz = model.timeZone
+        let result = model.planBreak(habit: habitID, start: LocalDay(start, in: tz), end: LocalDay(end, in: tz),
+                                     reason: reason, note: note, shareNote: shareNote)
+        switch result {
+        case .granted, .autoApproved, .requested: dismiss()
+        case .denied(let why): message = why
+        }
+    }
+
+    private func reasonText(_ r: ExceptionReason) -> String {
+        switch r {
+        case .vacation: tr("Vacation")
+        case .emergency: tr("Emergency")
+        case .sick: tr("Sick")
+        case .other: tr("Other")
+        }
     }
 }
