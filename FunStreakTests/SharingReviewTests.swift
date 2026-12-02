@@ -257,8 +257,8 @@ final class SharingReviewTests: XCTestCase {
         let model = AppModel(repository: InMemoryRepository(), nightStore: InMemoryNightStore(), screenTime: NoScreenTime())
         XCTAssertFalse(model.hasChosenName)
         XCTAssertEqual(model.displayName, tr("Me"), "no device name is used as a default")
-        UserDefaults.standard.set("Christine", forKey: key)
+        UserDefaults.standard.set("Robin", forKey: key)
         XCTAssertTrue(model.hasChosenName)
-        XCTAssertEqual(model.displayName, "Christine")
+        XCTAssertEqual(model.displayName, "Robin")
     }
 }

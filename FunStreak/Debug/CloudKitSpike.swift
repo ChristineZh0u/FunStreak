@@ -65,7 +65,7 @@ final class CloudKitSpike: ObservableObject {
             let result = CKRecord(recordType: "SpikeResult", recordID: CKRecord.ID(recordName: "seed-result", zoneID: zone))
             result["status"] = "done"
             result["changedAt"] = Date()
-            result.encryptedValues["secretName"] = "Mom"
+            result.encryptedValues["secretName"] = "Friend"
             let request = CKRecord(recordType: "SpikeJoinRequest", recordID: CKRecord.ID(recordName: "seed-request", zoneID: zone))
             request["displayName"] = "Phone B"
             // The sharing code stores everything in one record type (CloudKitBackend.recordType).
@@ -102,7 +102,7 @@ final class CloudKitSpike: ObservableObject {
             let record = CKRecord(recordType: "SpikeResult", recordID: CKRecord.ID(recordName: resultName, zoneID: memberZone))
             record["status"] = "done"
             record["changedAt"] = Date()
-            record.encryptedValues["secretName"] = "Mom 🌙"
+            record.encryptedValues["secretName"] = "Friend 🌙"
 
             let share = CKShare(recordZoneID: memberZone)
             share[CKShare.SystemFieldKey.title] = "Fun Streak spike member zone"
@@ -233,7 +233,7 @@ final class CloudKitSpike: ObservableObject {
             let status = record["status"] as? String ?? "nil"
             let secret = record.encryptedValues["secretName"] as? String
             log.add(.pass, check, "status \(status)")
-            log.add(secret == "Mom 🌙" ? .pass : .fail, "4b encrypted field", "value \(secret ?? "nil")")
+            log.add(secret == "Friend 🌙" ? .pass : .fail, "4b encrypted field", "value \(secret ?? "nil")")
         }
     }
 
