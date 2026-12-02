@@ -42,6 +42,8 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
 
     private var privateEngine: CKSyncEngine?
     private var sharedEngine: CKSyncEngine?
+    private var cacheDirty = false
+    private var cacheWriteItem: DispatchWorkItem?
 
     init(containerID: String = CloudKitBackend.containerID, defaults: UserDefaults = .standard) {
         self.container = CKContainer(identifier: containerID)
@@ -490,13 +492,37 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
         return dir.appendingPathComponent("funstreak.cloudcache.json")
     }
 
+    /// Debounced, off-main cache write (review point 25). `saveCache()` is called under the lock on whatever thread an
+    /// engine event arrives on; it only marks the cache dirty and schedules one write 0.5 s later.
     private func saveCache() {
-        let recs = cache.values.flatMap { $0.values }.map {
-            CacheFile.Rec(zone: $0.zone, name: $0.name, kind: $0.kind, payload: $0.payload, creator: $0.creator,
-                          lastModifiedBy: $0.lastModifiedBy, modifiedAt: $0.modifiedAt)
+        cacheDirty = true
+        cacheWriteItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in self?.flushCache() }
+        cacheWriteItem = item
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.5, execute: item)
+    }
+
+    /// Deletes the cache file (review point 33): other people's data must not linger after the last shared group is gone.
+    func clearCacheFile() {
+        locked { cacheDirty = false; cacheWriteItem?.cancel() }
+        try? FileManager.default.removeItem(at: cacheURL)
+    }
+
+    private func flushCache() {
+        let file: CacheFile = locked {
+            cacheDirty = false
+            let recs = cache.values.flatMap { $0.values }.map {
+                CacheFile.Rec(zone: $0.zone, name: $0.name, kind: $0.kind, payload: $0.payload, creator: $0.creator,
+                              lastModifiedBy: $0.lastModifiedBy, modifiedAt: $0.modifiedAt)
+            }
+            return CacheFile(me: me, zones: Array(zones), records: recs)
         }
-        let file = CacheFile(me: me, zones: Array(zones), records: recs)
-        try? JSONEncoder().encode(file).write(to: cacheURL, options: .atomic)
+        guard let data = try? JSONEncoder().encode(file) else { return }
+        // Protect other people's data: readable only after first unlock, and never in an iCloud/iTunes backup (point 33).
+        try? data.write(to: cacheURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        var url = cacheURL
+        var values = URLResourceValues(); values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
     }
 
     private func loadCache() {

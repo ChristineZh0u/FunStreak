@@ -341,18 +341,29 @@ final class GroupSharing {
 
         // 6. Every member adds the people who were let in to its own zone (idempotent, safe when several phones do it).
         // Legit = the person who started the group, or someone an approved member voted for.
-        let have = Set(try await backend.participants(of: r.myZone).map(\.userID))
-        for e in roster.values where e.state == .approved && e.userID != me && !have.contains(e.userID) {
-            if e.userID == hub.owner || JoinDecisionRules.decide(ballots[e.userID] ?? []) == true {
-                try await backend.addParticipant(e.userID, to: r.myZone, permission: .readOnly)
+        // Who should be a participant of my zone: the owner and everyone an approved member voted for. We keep a local
+        // set of who we have added, so we only hit the network when it must change (review point 19).
+        let wantParticipants = Set(roster.values
+            .filter { $0.state == .approved && $0.userID != me && ($0.userID == hub.owner || JoinDecisionRules.decide(ballots[$0.userID] ?? []) == true) }
+            .map(\.userID))
+        let knownParticipants = Set(r.myParticipants)
+        if wantParticipants != knownParticipants {
+            // The set changed: reconcile it against the server once.
+            let have = Set((try? await backend.participants(of: r.myZone).map(\.userID)) ?? Array(knownParticipants))
+            for userID in wantParticipants.subtracting(have) {
+                try await backend.addParticipant(userID, to: r.myZone, permission: .readOnly)
             }
+            r.myParticipants = Array(wantParticipants.union(have))
         }
 
         // 6b. People who left or were removed lose access to my zone. For a removal I also write a receipt, so the owner can
         // show "removal pending" until every phone has acted (review point 17).
         let mine = Set(await backend.records(in: r.myZone).map(\.name))
         for e in roster.values where (e.state == .removed || e.state == .left) && e.userID != me {
-            if have.contains(e.userID) { try await backend.removeParticipant(e.userID, from: r.myZone) }
+            if r.myParticipants.contains(e.userID) {
+                try await backend.removeParticipant(e.userID, from: r.myZone)
+                r.myParticipants.removeAll { $0 == e.userID }
+            }
             if e.state == .removed && !mine.contains(Names.removalAck(e.userID)) {
                 try await backend.save([RecordDraft(zone: r.myZone, name: Names.removalAck(e.userID), kind: Kind.removalAck,
                                                     payload: SharedCodec.encode(RemovalAck(userID: e.userID)))])
@@ -365,6 +376,7 @@ final class GroupSharing {
             guard let i = d.groups.firstIndex(where: { $0.id == id }) else { return }
             d.groups[i].remote?.acceptedZones = r.acceptedZones
             d.groups[i].remote?.zonesMissingOnce = r.zonesMissingOnce
+            d.groups[i].remote?.myParticipants = r.myParticipants
             d.groups[i].remote?.roster = roster.values.sorted { ($0.joinedAt, $0.userID) < ($1.joinedAt, $1.userID) }
         }
         try await publishMine(id)
@@ -528,7 +540,11 @@ final class GroupSharing {
             let me = d.groups[i].members.filter(\.isMe)
             d.groups[i].members = me + members
             d.groups[i].links = d.groups[i].links.filter { $0.memberID == AppData.meID } + links
-            d.groups[i].ledger = flame.values.sorted { $0.day < $1.day }
+            // Merge the ledger inside the closure, so a day that `refresh()` appended while this import awaited is not
+            // lost (review point 20). Existing days win (write-once); import only fills gaps.
+            var merged = flame
+            for f in d.groups[i].ledger where merged[f.day] == nil { merged[f.day] = f }
+            d.groups[i].ledger = merged.values.sorted { $0.day < $1.day }
             // People who left take their results and habits with them (plan D4). The anonymous ledger stays.
             d.groups[i].links.removeAll { leftIDs.contains($0.memberID) }
             let usedElsewhere = Set(d.groups.enumerated().filter { $0.offset != i }.flatMap { $0.element.links.map(\.memberID) })

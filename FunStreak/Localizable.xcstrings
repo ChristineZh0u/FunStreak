@@ -2310,6 +2310,22 @@
           }
         }
       }
+    },
+    "Your iCloud storage is full. Free up space to keep sharing.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your iCloud storage is full. Free up space to keep sharing."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的 iCloud 存储已满。请清理空间以继续共享。"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

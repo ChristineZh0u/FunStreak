@@ -147,6 +147,9 @@ struct RemoteGroup: Codable, Hashable {
     /// Member zones that were missing on the previous sync; a zone is only treated as "left" when it is missing twice
     /// in a row (review point 4).
     var zonesMissingOnce: [ZoneRef] = []
+    /// Who this phone has added as a participant of its own member zone, cached so a reconcile need not fetch the share
+    /// every time (review point 19).
+    var myParticipants: [String] = []
     /// Set when this phone is no longer part of the group. The group stays on the phone, read-only, until it is forgotten.
     var endedReason: EndReason?
 }

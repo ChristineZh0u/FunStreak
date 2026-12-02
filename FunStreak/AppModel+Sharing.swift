@@ -16,13 +16,15 @@ extension AppModel {
 
     var cloudEnabled: Bool { backend != nil }
 
-    /// The name other people see. Set in Settings; until then the device name without "'s iPhone".
+    /// The name other people see. The person types it in Settings or when they share or join; it is never taken from the
+    /// device name, which on iOS 16+ is a generic model name and otherwise leaks a real first name (review point 36).
     var displayName: String {
         let saved = UserDefaults.standard.string(forKey: "displayName")?.trimmingCharacters(in: .whitespaces) ?? ""
-        if !saved.isEmpty { return saved }
-        let device = UIDevice.current.name
-        let cut = device.components(separatedBy: CharacterSet(charactersIn: "'’")).first ?? device
-        return cut.isEmpty ? "Friend" : cut
+        return saved.isEmpty ? tr("Me") : saved
+    }
+
+    var hasChosenName: Bool {
+        !(UserDefaults.standard.string(forKey: "displayName")?.trimmingCharacters(in: .whitespaces) ?? "").isEmpty
     }
 
     func startSharing() {
@@ -36,6 +38,7 @@ extension AppModel {
 
     @MainActor
     func onBecameActive() async {
+        retryLoadIfNeeded()
         refresh()
         await refreshCloudStatus()
         await syncGroups(force: true)
@@ -77,10 +80,10 @@ extension AppModel {
         defer { sharingBusy = false; lastSyncAt = currentTime }
         do {
             let failures = try await sharing.reconcile()
-            sharingError = failures.isEmpty ? nil : tr("Something went wrong with iCloud. Try again later.")
-        } catch BackendError.offline {
-            sharingError = nil
-        } catch BackendError.notSignedIn {
+            // A transient failure (network, rate limit) is not shown: it clears on its own (review point 24).
+            let real = failures.values.first { ($0 as? BackendError)?.isTransient != true }
+            sharingError = real.map(Self.message(for:))
+        } catch let e as BackendError where e.isTransient || e == .notSignedIn {
             sharingError = nil
         } catch {
             sharingError = Self.message(for: error)
@@ -116,7 +119,8 @@ extension AppModel {
 
     static func message(for error: Error) -> String {
         switch error {
-        case BackendError.offline: return tr("You are offline. Try again when you are back online.")
+        case BackendError.offline, BackendError.rateLimited: return tr("You are offline. Try again when you are back online.")
+        case BackendError.quota: return tr("Your iCloud storage is full. Free up space to keep sharing.")
         case BackendError.notInvited, BackendError.invalidShareURL, SharingError.noDoorInfo:
             return tr("This link does not work any more. Ask for a new one.")
         case SharingError.alreadyInGroup: return tr("You are already in this group.")

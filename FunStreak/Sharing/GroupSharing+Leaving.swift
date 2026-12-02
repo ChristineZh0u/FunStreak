@@ -98,6 +98,10 @@ extension GroupSharing {
         for g in store.snapshot.groups where g.remote != nil {
             if g.remote?.endedReason != nil { await forgetGroup(g.id) } else { try await leaveGroup(g.id) }
         }
+        // Delete every zone I own, not only the ones this phone happens to have cached. On a new phone or after a cache
+        // loss the private database can still hold zones (review point 34). Then leave the shares I still see.
+        let owned = (try? await backend.ownedZones()) ?? []
+        for z in owned { try? await backend.deleteZone(z) }
         for z in await backend.visibleZones() {
             if z.owner == me { try? await backend.deleteZone(z) } else { try? await backend.leave(zone: z) }
         }

@@ -36,14 +36,33 @@ final class AppModel: ObservableObject, LocalStore {
         self.nightStore = nightStore
         self.screenTime = screenTime
         self.now = now
-        self.data = (try? repository.load()) ?? AppData()
+        // If the file cannot be read (I/O error, or file protection while the phone is locked), do NOT start from an
+        // empty AppData and overwrite the real file. Stay read-only until a later load works (review point 31).
+        do {
+            self.data = try repository.load()
+        } catch {
+            self.data = AppData()
+            self.loadFailed = true
+        }
         refresh()
         startSharing()
     }
 
+    /// True when the on-disk data could not be read. While set, nothing is saved, so the real file is never clobbered.
+    private(set) var loadFailed = false
+
     func commit(_ change: (inout AppData) -> Void) {
         change(&data)
+        guard !loadFailed else { return }
         try? repository.save(data)
+    }
+
+    /// Retries reading the file (call when the app becomes active). Clears `loadFailed` on success.
+    func retryLoadIfNeeded() {
+        guard loadFailed, let reloaded = try? repository.load() else { return }
+        data = reloaded
+        loadFailed = false
+        refresh()
     }
 
     private var timeZone: TimeZone { calculator.calendar.timeZone }

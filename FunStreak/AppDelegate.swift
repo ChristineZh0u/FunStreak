@@ -9,9 +9,19 @@ final class ShareLinkInbox: ObservableObject {
 }
 
 final class ShareSceneDelegate: NSObject, UIWindowSceneDelegate {
-    /// iOS calls this when someone taps an iCloud share link while the app is installed.
+    /// Tapped while the app is already running.
     func windowScene(_ windowScene: UIWindowScene, userDidAcceptCloudKitShareWith cloudKitShareMetadata: CKShare.Metadata) {
-        if let url = cloudKitShareMetadata.share.url { DispatchQueue.main.async { ShareLinkInbox.shared.url = url } }
+        deliver(cloudKitShareMetadata)
+    }
+
+    /// Tapped while the app was NOT running: iOS passes the metadata here, and does not call the method above
+    /// (review point 26, UNVERIFIED(U26)).
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        if let metadata = connectionOptions.cloudKitShareMetadata { deliver(metadata) }
+    }
+
+    private func deliver(_ metadata: CKShare.Metadata) {
+        if let url = metadata.share.url { DispatchQueue.main.async { ShareLinkInbox.shared.url = url } }
     }
 }
 
