@@ -577,3 +577,41 @@ on local DATES, so DST never shifts a period.
 
 ### 15.6 Choices the user might want to change (added)
 - Month target caps at 28 and year at 365 (a value per every possible day). An alternative would cap month at 31.
+
+## 16. Today screen redesign (current streak as the hero, v2.6)
+
+The default screen is now **Today** (the first tab), built so the current streak reads in about a second:
+hero streak → today's habit cards → family card(s). No leaderboard, no XP/coins/levels/pets/gardens.
+
+### 16.1 Architecture
+Streak and group maths stay the source of truth (`StreakCalculator`, `GroupStreakRules`, the repository and model are
+not rewritten). A pure presenter `TodayViewModel` reads a narrow `TodayModeling` protocol (which `AppModel` implements in
+`AppModel+Today.swift`) and produces plain value types; the SwiftUI views (`TodayView`, `HeroStreakView`,
+`TodayHabitCard`, `FamilyStreakCard`) never compute streaks. The view model takes `now` and `calendar` from the model, so
+it is unit-tested with a fake. `AtRiskPolicy` is a separate pure type.
+
+### 16.2 Behaviour (DECISIONS marked)
+- **Hero**: the longest CURRENT streak among active habits (>= 1 check-in); ties go to the user's order. Unit follows the
+  habit (day/week/month/year). With no streak yet, a gentle "Start your first streak" state, never "0".
+- **Cards**: emoji, name (tap → details/edit), streak, today's state, and the action. Incomplete due: "Complete today to
+  keep it alive." + Complete; complete: "You're good for today." + a Completed toggle (tap to undo). Completed cards stay.
+  Not-due days (weekday / every-N off days) collapse into a "Not due today" section. Times-per-period habits show
+  "N of M this week/month/year" and stay in the main list until met, then read as complete. Sleep keeps its going-to-bed /
+  Screen Time states; excused / pending exception days show a small tag. The missed-day sheet and exception UI are unchanged.
+- **Completion feedback**: the streak updates at once; the hero number rolls (e.g. 27→28) with a short flame flicker when
+  the completed habit is the hero, a card check transition otherwise, the existing haptic, ~0.5–0.8 s, no long celebration.
+  Reduce Motion jumps to the final state. VoiceOver labels name the habit, streak, state and action.
+- **Family (no leaderboard)**: one card per group (the existing group flame), capped at 3 with a "See all groups" link;
+  shows "N DAY FAMILY STREAK", "C / T completed today", a protective line, and small done/not-yet dots with no names or
+  order. "Completed today" counts members counted today per the group rules (not-counted / pending / nothing-due members
+  are in neither number). No group → an "Invite family" card (no fake family).
+- **At risk** (`AtRiskPolicy`): a due, incomplete habit with streak >= 1 is at risk from 18:00 local (`riskFromHour`,
+  a constant), shown warm-warning. No Streak Freeze.
+- **Empty state**: "Start your first streak 🔥 / Pick one thing you want to do consistently." + Add a Habit (opens the
+  existing editor). Create/edit/delete/schedule stay reachable via the Today "+" and the card's name tap.
+
+### 16.3 Not changed / to decide
+- The **Groups tab leaderboard still ranks members** (ordered list with medals). Today deliberately does not; the user may
+  want the Groups tab softened too — left for a follow-up.
+- The old `HabitsView` list (its own tab before) is no longer a tab; its create/edit/detail/schedule flows live on Today.
+  The `HabitsView`/`HabitRow` structs are now unused but left in place (harmless) rather than deleted under this task.

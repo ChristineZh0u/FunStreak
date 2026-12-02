@@ -67,6 +67,7 @@ final class AppModel: ObservableObject, LocalStore {
     }
 
     var timeZone: TimeZone { calculator.calendar.timeZone }
+    var calendar: Calendar { calculator.calendar }
     var today: Date { calculator.calendar.startOfDay(for: now()) }
     var todayKey: LocalDay { LocalDay(now(), in: timeZone) }
     var currentTime: Date { now() }

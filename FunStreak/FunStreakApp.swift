@@ -3,7 +3,13 @@ import SwiftUI
 @main
 struct FunStreakApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var model = AppModel(backend: AppBackend.make())
+    @StateObject private var model = FunStreakApp.makeModel()
+
+    /// A UI-test seed uses an in-memory repository; otherwise the normal on-disk one.
+    private static func makeModel() -> AppModel {
+        if let repo = UITestSeed.repositoryIfRequested() { return AppModel(repository: repo, backend: nil) }
+        return AppModel(backend: AppBackend.make())
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -23,8 +29,8 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            HabitsView()
-                .tabItem { Label(tr("Habits"), systemImage: "flame.fill") }
+            TodayView(selectedTab: $tab)
+                .tabItem { Label(tr("Today"), systemImage: "flame.fill") }
                 .tag(0)
             GroupsView()
                 .tabItem { Label(tr("Groups"), systemImage: "person.3.fill") }

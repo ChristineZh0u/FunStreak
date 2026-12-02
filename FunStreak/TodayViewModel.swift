@@ -1,0 +1,171 @@
+import Foundation
+
+/// The read surface the Today screen needs. `AppModel` conforms; tests inject a fake. The view model never computes
+/// streaks itself — it asks the model, which owns StreakCalculator / GroupStreakRules.
+protocol TodayModeling {
+    var todayHabits: [Habit] { get }
+    var todayGroups: [FriendGroup] { get }
+
+    func current(habit: Habit.ID) -> Int
+    func best(habit: Habit.ID) -> Int
+    func isCompletedToday(habit: Habit.ID) -> Bool
+    func isDueToday(habit: Habit.ID) -> Bool
+    /// True once the habit has any check-in (used for "active" in the hero choice).
+    func isActive(habit: Habit.ID) -> Bool
+    func streakPeriod(habit: Habit.ID) -> Period?
+    /// For a times-per-period habit: how many of the target are done this period, and the target + period.
+    func periodProgress(habit: Habit.ID) -> (done: Int, target: Int, period: Period)?
+    /// The sleep outcome for a sleep habit tonight/last night, else nil for a non-sleep habit.
+    func sleepOutcome(habit: Habit.ID) -> SleepOutcome?
+    /// A one-word exception tag for today ("excused" / "pending"), else nil.
+    func exceptionTag(habit: Habit.ID) -> TodayViewModel.ExceptionTag?
+
+    /// The group's current flame, how many members counted today, and the total counted-eligible members today.
+    func family(group: FriendGroup) -> TodayViewModel.FamilyNumbers
+    /// Whether the signed-in user already did everything due today (for member dots / "you" state).
+    func myMemberID() -> UUID
+
+    /// The local clock the presenter reads (named to avoid clashing with AppModel's private `now` closure).
+    var todayNow: Date { get }
+    var todayCalendar: Calendar { get }
+}
+
+/// Pure presenter for the Today screen. Produces plain value types the views render without any streak maths.
+struct TodayViewModel {
+    let model: TodayModeling
+
+    init(_ model: TodayModeling) { self.model = model }
+
+    // MARK: Output value types
+
+    enum ExceptionTag: Equatable { case excused, pending }
+
+    /// The streak unit for labels. Mirrors the habit's schedule period (nil = days).
+    enum Unit: Equatable { case day, week, month, year
+        init(_ period: Period?) {
+            switch period { case .week: self = .week; case .month: self = .month; case .year: self = .year; case nil: self = .day }
+        }
+    }
+
+    /// Today's state of one habit card.
+    enum Completion: Equatable {
+        case incomplete          // due, not done
+        case complete            // done today (or period target met)
+        case sleepPending        // sleep: went to bed, settles in the morning
+        case sleepFailed         // sleep: Screen Time said the night failed
+    }
+
+    struct HabitCard: Identifiable, Equatable {
+        var id: Habit.ID
+        var emoji: String
+        var name: String
+        var streak: Int
+        var unit: Unit
+        var completion: Completion
+        var dueToday: Bool
+        var atRisk: Bool
+        var isSleep: Bool
+        var exceptionTag: ExceptionTag?
+        /// For a times-per-period habit: "done of target" this period, else nil.
+        var periodProgress: (done: Int, target: Int)?
+
+        static func == (a: HabitCard, b: HabitCard) -> Bool {
+            a.id == b.id && a.emoji == b.emoji && a.name == b.name && a.streak == b.streak && a.unit == b.unit
+            && a.completion == b.completion && a.dueToday == b.dueToday && a.atRisk == b.atRisk && a.isSleep == b.isSleep
+            && a.exceptionTag == b.exceptionTag && a.periodProgress?.done == b.periodProgress?.done
+            && a.periodProgress?.target == b.periodProgress?.target
+        }
+    }
+
+    enum Hero: Equatable {
+        case none                                   // no streak yet: gentle start state
+        case streak(habitID: Habit.ID, emoji: String, name: String, value: Int, unit: Unit, best: Int)
+    }
+
+    struct FamilyNumbers: Equatable {
+        var flame: Int
+        var completed: Int
+        var total: Int
+        var allDone: Bool { total > 0 && completed >= total }
+    }
+
+    struct FamilyCard: Identifiable, Equatable {
+        var id: FriendGroup.ID
+        var name: String
+        var numbers: FamilyNumbers
+    }
+
+    // MARK: Hero
+
+    /// The hero is the longest CURRENT streak among active habits (>=1 check-in), ties broken by the user's order.
+    /// A unit difference does not rank: a 3-week streak outranks a 5-day one only by its number, as the brief shows a
+    /// single number; we compare raw streak values, and on a tie keep list order.
+    var hero: Hero {
+        var best: (habit: Habit, value: Int)?
+        for habit in model.todayHabits where model.isActive(habit: habit.id) {
+            let v = model.current(habit: habit.id)
+            guard v >= 1 else { continue }
+            if best == nil || v > best!.value { best = (habit, v) }     // strict >: first in order wins ties
+        }
+        guard let pick = best else { return .none }
+        return .streak(habitID: pick.habit.id, emoji: pick.habit.emoji, name: pick.habit.name,
+                       value: pick.value, unit: Unit(model.streakPeriod(habit: pick.habit.id)),
+                       best: model.best(habit: pick.habit.id))
+    }
+
+    // MARK: Habit cards
+
+    private func card(_ habit: Habit) -> HabitCard {
+        let due = model.isDueToday(habit: habit.id)
+        let streak = model.current(habit: habit.id)
+        let isSleep = habit.sleep != nil
+        let progress = model.periodProgress(habit: habit.id)
+        let completion = completion(habit, due: due, isSleep: isSleep, progress: progress)
+        let completed = completion == .complete
+        let atRisk = AtRiskPolicy.isAtRisk(due: due, completedToday: completed, currentStreak: streak,
+                                           now: model.todayNow, calendar: model.todayCalendar)
+        return HabitCard(id: habit.id, emoji: habit.emoji, name: habit.name, streak: streak,
+                         unit: Unit(model.streakPeriod(habit: habit.id)), completion: completion,
+                         dueToday: due, atRisk: atRisk, isSleep: isSleep,
+                         exceptionTag: model.exceptionTag(habit: habit.id),
+                         periodProgress: progress.map { ($0.done, $0.target) })
+    }
+
+    private func completion(_ habit: Habit, due: Bool, isSleep: Bool,
+                            progress: (done: Int, target: Int, period: Period)?) -> Completion {
+        if isSleep {
+            switch model.sleepOutcome(habit: habit.id) {
+            case .failed: return .sleepFailed
+            case .pending, .notCheckedIn: return model.isCompletedToday(habit: habit.id) ? .sleepPending : .incomplete
+            case .passed: return .complete
+            case nil: return model.isCompletedToday(habit: habit.id) ? .sleepPending : .incomplete
+            }
+        }
+        if let p = progress { return p.done >= p.target ? .complete : .incomplete }   // period target met = complete
+        return model.isCompletedToday(habit: habit.id) ? .complete : .incomplete
+    }
+
+    /// Cards due today (or a period habit not yet met), shown in the main TODAY list.
+    var dueCards: [HabitCard] {
+        model.todayHabits.map(card).filter { c in
+            if c.periodProgress != nil { return true }   // period habits stay in the main list until met (and then as complete)
+            return c.dueToday
+        }
+    }
+
+    /// Cards not due today (weekday / every-N off days), shown in a collapsed "Not due today" section.
+    var notDueCards: [HabitCard] {
+        model.todayHabits.map(card).filter { c in c.periodProgress == nil && !c.dueToday }
+    }
+
+    var hasNoHabits: Bool { model.todayHabits.isEmpty }
+
+    // MARK: Family
+
+    /// One card per group (the caller caps at 3 and adds a "See all" link). Empty when the user is in no group.
+    var familyCards: [FamilyCard] {
+        model.todayGroups.map { g in FamilyCard(id: g.id, name: g.name, numbers: model.family(group: g)) }
+    }
+
+    var hasGroups: Bool { !model.todayGroups.isEmpty }
+}
