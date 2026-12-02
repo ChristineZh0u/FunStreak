@@ -48,6 +48,8 @@ struct Membership: Codable, Hashable, Identifiable {
     var leftDay: LocalDay?
     var state: MembershipState = .approved
     var isDemo = false
+    /// The member's iCloud user ID for a real group member. Nil for me before sharing and for pretend people.
+    var userID: String?
     var timeZoneID: String
     /// Local days the member's app was seen. Used for "inactive" (plan D1).
     var heartbeatDays: Set<LocalDay> = []
@@ -66,6 +68,9 @@ struct GroupLink: Codable, Hashable {
     var unlinkedDay: LocalDay?
     var showHistory = true
     var showBedtime = false
+    /// For a habit that belongs to another person: the name and emoji they chose to share.
+    var name: String?
+    var emoji: String?
 }
 
 /// Anonymous, write-once record of a final group day (plan D4). No names, no habits.
@@ -87,6 +92,8 @@ struct FriendGroup: Identifiable, Codable, Hashable {
     var links: [GroupLink] = []
     var ledger: [FlameDay] = []
     var isDemo = false
+    /// Set once the group is shared through iCloud (docs/SHARING_PLAN.md). Nil for a local-only group.
+    var remote: RemoteGroup?
 
     func links(of member: UUID) -> [GroupLink] { links.filter { $0.memberID == member } }
 }
@@ -100,4 +107,39 @@ struct AppData: Codable, Equatable {
     /// The device owner. A fixed id so the owner is the same person in every group.
     static let meID = UUID(uuidString: "00000000-0000-0000-0000-00000000000E")!
     static let me = Member(id: meID, name: "Me")
+}
+
+enum RosterState: String, Codable { case pending, approved, removed, left }
+
+/// One person in a shared group, as the group owner wrote it into the hub.
+struct RosterEntry: Codable, Hashable {
+    var userID: String
+    var name: String
+    var shareURL: String          // the URL of that person's own member zone
+    var state: RosterState
+    var joinedAt: Date
+    var joinDay: LocalDay
+    var timeZoneID: String
+    var doorZone: String?         // the door the request came through, so the answer goes back there
+    var leftDay: LocalDay?
+}
+
+/// What this phone needs to remember about a group that is shared through iCloud.
+struct RemoteGroup: Codable, Hashable {
+    enum Role: String, Codable { case owner, member, joiner }
+    enum JoinState: String, Codable { case requested, approved, declined }
+
+    var myUserID: String
+    var ownerUserID: String
+    var role: Role
+    var joinState: JoinState = .approved
+    var hubZone: ZoneRef?
+    var hubShareURL: String?
+    var myZone: ZoneRef
+    var myShareURL: String
+    var doorZone: ZoneRef?        // a joiner: the door I came in through
+    var doorZones: [ZoneRef] = [] // the owner: the doors I opened
+    var acceptedZones: [ZoneRef] = []
+    var roster: [RosterEntry] = []
+    var ended = false
 }

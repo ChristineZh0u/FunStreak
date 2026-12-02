@@ -20,6 +20,8 @@ The real layer is the single file `FunStreak/Sharing/CloudKitBackend.swift`; a w
 | U11 | The record type `FSRecord` (`kind` String, `payload` Bytes) is created by the first save in Development and must be deployed to Production before a TestFlight build can write | `CloudKitBackend.recordType` | `docs/TESTFLIGHT.md` steps 8 and 9, spike button "0 Seed schema" | n/a |
 | U12 | CKSyncEngine on the shared database starts delivering a zone right after `accept`, we resolve `serverRecordChanged` by overwriting (we are the only writer of our records), and the cache we keep matches the engine state | `CloudKitBackend.handleEvent`, `acceptShare` | M0 steps 3 and 4 | n/a |
 | U13 | Tapping a share link opens the app and delivers the share metadata through the scene delegate (`userDidAcceptCloudKitShareWith`). The spike used paste only | M6 `ShareLinkOpener` | not covered by the spike: tap a link in Messages on a TestFlight build | paste a link |
+| U16 | The owner's phone can read the join request a joiner wrote into the door, and the joiner can read the owner's `Decision` there (the door stays shared after it is closed) | `GroupSharing.collectRequests`, `reconcileJoiner` | M0 steps 5, 6b, 7, 8 | the door keeps its participants |
+| U17 | A zone I accept but that is not the zone the roster names is left again with `leave(zone:)` | `GroupSharing.reconcileMember` step 3 | M0 step 15 | `leave` |
 | U14 | Zone names such as `m-<group>-<user hash>` are accepted by CloudKit | `GroupZones` | any spike step that creates a zone | any name |
 | U15 | Looking up a person by user record ID for `addParticipant` works for people who are not in the owner's contacts | `CloudKitBackend.addParticipant` | M0 step 2 uses two Apple IDs that may not know each other | n/a |
 

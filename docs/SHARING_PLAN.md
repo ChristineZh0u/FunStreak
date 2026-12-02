@@ -394,3 +394,27 @@ Q5 → hand-off (D3).
 3. Sleep results can arrive hours late (§3.6).
 4. Time-zone changes can gain a day (accepted for v1).
 5. Owner-only door control: if the owner's phone is offline, a request waits until it closes the door.
+
+---
+
+## 12. Changes found while building (v2.1)
+
+Written during M4. The design still follows D1-D7; these are the smallest changes needed to make section 3.4 work.
+
+1. **The roster lives in the hub, written by the owner.** Section 3.3 had a `RosterPointer` that members would write. A new member
+   cannot read other members' zones before they are let in, so the share links of earlier members must sit somewhere the
+   new member can read: in the hub. The owner's phone copies each request, once it has checked it, into the hub as a
+   `RosterEntry` (state `pending`, then `approved`). Members read the roster from the hub and never write it.
+2. **Everyone sees pending people through the roster.** Before, "every member sees the joiner as pending" had no source.
+   Now a `pending` roster entry is that source. Only the group name and member count are readable through the door.
+3. **The owner answers in the door.** The owner writes a `Decision` record into the door zone (the joiner can read it, and
+   may write there too, so the joiner only trusts a decision whose last writer is the owner). An approved decision carries the hub link.
+4. **Whom a phone adds to its own zone.** A member adds a person to their own member zone when that person is the group's
+   founder (hub owner) or when an approved member's valid vote for them exists. The owner's roster alone is not enough.
+5. **A vote is valid** only if it sits in the zone of an approved member, that member created and last changed it (set by the
+   server), and it names that member as its author. The first vote decides; at the same time, "no" wins.
+6. **A join request is genuine** only if the person it names created and last changed it. A pointer (share link) that leads
+   to a zone someone else owns is refused and the share left again.
+7. **One door per invite.** Each invite opens a new door zone; the door closes when the first valid request is read.
+8. **Not built in M4:** syncing "my own data" (habits, results) to my private iCloud zone for restoring a phone (section 3.3 `MyData`).
+   The local file stays the source of truth. Only group data is sent. The privacy text therefore stays true ("nothing leaves except what you share").

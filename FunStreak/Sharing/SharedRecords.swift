@@ -1,0 +1,181 @@
+import CryptoKit
+import Foundation
+
+/// Record kinds, names and payloads for group sharing (docs/SHARING_PLAN.md §3.3-3.4).
+/// Everything is stored as one JSON payload in the single CloudKit record type `FSRecord`.
+
+enum Kind {
+    static let group = "group"
+    static let roster = "roster"
+    static let doorInfo = "doorInfo"
+    static let joinRequest = "joinRequest"
+    static let decision = "decision"
+    static let approval = "approval"
+    static let decline = "decline"
+    static let memberCard = "memberCard"
+    static let heartbeat = "heartbeat"
+    static let link = "link"
+    static let result = "result"
+    static let flameDay = "flameDay"
+    static let handoff = "handoff"
+    static let hubAnnounce = "hubAnnounce"
+    static let end = "end"
+    static let removalAck = "removalAck"
+}
+
+/// A stable short key for a person, safe inside zone and record names.
+enum UserKey {
+    static func hex(_ user: UserID) -> String {
+        SHA256.hash(data: Data(user.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The same person gets the same local member ID on every phone.
+    static func uuid(_ user: UserID) -> UUID {
+        let bytes = Array(SHA256.hash(data: Data(("funstreak:" + user).utf8)).prefix(16))
+        return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+                           bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
+    }
+}
+
+/// UNVERIFIED(U14): CloudKit accepts these zone names.
+enum GroupZones {
+    static func hub(_ gid: UUID) -> String { "hub-\(gid.uuidString.lowercased())" }
+    static func door(_ gid: UUID, token: String) -> String { "door-\(gid.uuidString.lowercased())-\(token)" }
+    static func member(_ gid: UUID, user: UserID) -> String { "m-\(gid.uuidString.lowercased())-\(UserKey.hex(user))" }
+}
+
+enum Names {
+    static let group = "group"
+    static let doorInfo = "door"
+    static let card = "card"
+    static let heartbeat = "heartbeat"
+    static func roster(_ u: UserID) -> String { "roster-\(UserKey.hex(u))" }
+    static func request(_ u: UserID) -> String { "req-\(UserKey.hex(u))" }
+    static func decision(_ u: UserID) -> String { "dec-\(UserKey.hex(u))" }
+    static func approval(_ u: UserID) -> String { "appr-\(UserKey.hex(u))" }
+    static func decline(_ u: UserID) -> String { "decl-\(UserKey.hex(u))" }
+    static func link(_ habit: UUID) -> String { "link-\(habit.uuidString.lowercased())" }
+    static func result(_ habit: UUID, _ day: LocalDay) -> String { "res-\(habit.uuidString.lowercased())-\(day)" }
+    static func flame(_ day: LocalDay) -> String { "flame-\(day)" }
+    static let handoff = "handoff"
+    static let hubAnnounce = "hub"
+    static let end = "end"
+    static func removalAck(_ u: UserID) -> String { "ack-\(UserKey.hex(u))" }
+}
+
+struct GroupInfo: Codable, Equatable {
+    var groupID: String
+    var name: String
+    var emoji: String
+    var createdAt: Date
+    var createdDay: LocalDay
+    var goal: SuggestedGoal?
+    var ownerUserID: String
+}
+
+/// All a person sees through a door link before they are let in.
+struct DoorInfo: Codable, Equatable {
+    var groupID: String
+    var name: String
+    var emoji: String
+    var memberCount: Int
+}
+
+struct JoinRequest: Codable, Equatable {
+    var userID: String
+    var name: String
+    var shareURL: String
+    var timeZoneID: String
+}
+
+/// The owner's answer, written into the door zone where the joiner can read it.
+struct Decision: Codable, Equatable {
+    var userID: String
+    var approved: Bool
+    var hubURL: String?
+}
+
+/// A vote written by an approved member into their own zone. `userID` is the person being let in.
+struct Vote: Codable, Equatable {
+    var userID: String
+    var by: String
+    var at: Date
+}
+
+struct MemberCard: Codable, Equatable {
+    var userID: String
+    var name: String
+    var joinDay: LocalDay
+    var timeZoneID: String
+}
+
+struct HeartbeatPayload: Codable, Equatable {
+    var days: [LocalDay]
+}
+
+struct LinkPayload: Codable, Equatable {
+    var habitID: UUID
+    var name: String
+    var emoji: String
+    var isSleep: Bool
+    var linkedDay: LocalDay
+    var unlinkedDay: LocalDay?
+    var showHistory: Bool
+}
+
+struct ResultPayload: Codable, Equatable {
+    var habitID: UUID
+    var day: LocalDay
+    var status: ResultStatus
+    var updatedAt: Date
+    var timeZoneID: String
+    var settled: Bool
+}
+
+struct HandoffPayload: Codable, Equatable { var newOwner: String }
+struct HubAnnounce: Codable, Equatable { var groupID: String; var hubURL: String }
+struct EndPayload: Codable, Equatable { var at: Date }
+struct RemovalAck: Codable, Equatable { var userID: String }
+
+enum SharedCodec {
+    private static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.outputFormatting = [.sortedKeys]
+        e.dateEncodingStrategy = .iso8601
+        return e
+    }()
+    private static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .iso8601
+        return d
+    }()
+
+    static func encode<T: Encodable>(_ value: T) -> Data { (try? encoder.encode(value)) ?? Data() }
+    static func decode<T: Decodable>(_ data: Data, as type: T.Type = T.self) -> T? { try? decoder.decode(T.self, from: data) }
+}
+
+/// Pure rules for letting someone in (plan D2, review points 18-19).
+enum JoinDecisionRules {
+    struct Ballot: Equatable {
+        var by: UserID
+        var at: Date
+        var allow: Bool
+    }
+
+    /// The earliest ballot decides. If two are at the same time, a "no" wins (safer).
+    static func decide(_ ballots: [Ballot]) -> Bool? {
+        ballots.min { a, b in a.at != b.at ? a.at < b.at : (!a.allow && b.allow) }?.allow
+    }
+
+    /// A vote counts only if it sits in the zone of an approved member, was created and last changed by that same
+    /// member (the server says so), and names that member as its author. Nobody can vote with someone else's name.
+    static func isValidVote(record: BackendRecord, vote: Vote, approved: Set<UserID>) -> Bool {
+        let owner = record.zone.owner
+        return approved.contains(owner) && record.creator == owner && record.lastModifiedBy == owner && vote.by == owner
+    }
+
+    /// A join request counts only if the person who wrote it is the person it names.
+    static func isGenuine(request: JoinRequest, record: BackendRecord) -> Bool {
+        record.creator == request.userID && record.lastModifiedBy == request.userID
+    }
+}
