@@ -121,6 +121,8 @@ struct LinkPayload: Codable, Equatable {
     var linkedDay: LocalDay
     var unlinkedDay: LocalDay?
     var showHistory: Bool
+    /// The habit's schedule, so a peer judges due days. Absent in records written before schedules -> every day.
+    var schedule: Schedule?
 }
 
 struct ResultPayload: Codable, Equatable {

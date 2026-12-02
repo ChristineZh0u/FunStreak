@@ -53,6 +53,9 @@ struct LocalDay: Hashable, Comparable, Codable, CustomStringConvertible {
     /// Local midnight that ends this date in `timeZone`.
     func end(in timeZone: TimeZone) -> Date { adding(1).start(in: timeZone) }
 
+    /// Gregorian weekday of this date, 1=Sunday ... 7=Saturday. Time-zone independent for a civil date.
+    var weekday: Int { Self.utc.component(.weekday, from: utcMidnight) }
+
     static func < (a: LocalDay, b: LocalDay) -> Bool { (a.year, a.month, a.day) < (b.year, b.month, b.day) }
 
     init(from decoder: Decoder) throws {

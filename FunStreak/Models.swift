@@ -4,7 +4,22 @@ struct Habit: Identifiable, Codable, Hashable {
     var id = UUID()
     var name: String
     var emoji: String
-    var sleep: SleepSettings?   // set for a Sleep habit. Daily only in v1.
+    var sleep: SleepSettings?   // set for a Sleep habit.
+    /// How often the habit is due. Absent in data written before schedules; decodes as `.daily` (migration).
+    var schedule: Schedule = .daily
+
+    enum CodingKeys: String, CodingKey { case id, name, emoji, sleep, schedule }
+    init(id: UUID = UUID(), name: String, emoji: String, sleep: SleepSettings? = nil, schedule: Schedule = .daily) {
+        self.id = id; self.name = name; self.emoji = emoji; self.sleep = sleep; self.schedule = schedule
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        emoji = try c.decode(String.self, forKey: .emoji)
+        sleep = try c.decodeIfPresent(SleepSettings.self, forKey: .sleep)
+        schedule = (try? c.decodeIfPresent(Schedule.self, forKey: .schedule)) ?? .daily
+    }
 }
 
 struct Member: Identifiable, Codable, Hashable {
@@ -101,6 +116,32 @@ struct GroupLink: Codable, Hashable {
     /// For a habit that belongs to another person: the name and emoji they chose to share.
     var name: String?
     var emoji: String?
+    /// The habit's schedule, so another phone can judge which days the member is due. Absent in older data: every day.
+    var schedule: Schedule = .daily
+
+    enum CodingKeys: String, CodingKey {
+        case memberID, habitID, isSleep, linkedDay, unlinkedDay, showHistory, showBedtime, name, emoji, schedule
+    }
+    init(memberID: UUID, habitID: Habit.ID, isSleep: Bool, linkedDay: LocalDay, unlinkedDay: LocalDay? = nil,
+         showHistory: Bool = true, showBedtime: Bool = false, name: String? = nil, emoji: String? = nil,
+         schedule: Schedule = .daily) {
+        self.memberID = memberID; self.habitID = habitID; self.isSleep = isSleep; self.linkedDay = linkedDay
+        self.unlinkedDay = unlinkedDay; self.showHistory = showHistory; self.showBedtime = showBedtime
+        self.name = name; self.emoji = emoji; self.schedule = schedule
+    }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        memberID = try c.decode(UUID.self, forKey: .memberID)
+        habitID = try c.decode(Habit.ID.self, forKey: .habitID)
+        isSleep = try c.decode(Bool.self, forKey: .isSleep)
+        linkedDay = try c.decode(LocalDay.self, forKey: .linkedDay)
+        unlinkedDay = try c.decodeIfPresent(LocalDay.self, forKey: .unlinkedDay)
+        showHistory = try c.decodeIfPresent(Bool.self, forKey: .showHistory) ?? true
+        showBedtime = try c.decodeIfPresent(Bool.self, forKey: .showBedtime) ?? false
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        emoji = try c.decodeIfPresent(String.self, forKey: .emoji)
+        schedule = (try? c.decodeIfPresent(Schedule.self, forKey: .schedule)) ?? .daily
+    }
 }
 
 /// Anonymous, write-once record of a final group day (plan D4). No names, no habits.
@@ -141,6 +182,21 @@ struct AppData: Codable, Equatable {
     /// The device owner. A fixed id so the owner is the same person in every group.
     static let meID = UUID(uuidString: "00000000-0000-0000-0000-00000000000E")!
     static let me = Member(id: meID, name: "Me")
+
+    enum CodingKeys: String, CodingKey { case version, habits, groups, results, askedMissedDays, exceptions }
+    init() {}
+    init(habits: [Habit] = [], groups: [FriendGroup] = [], results: [DayResult] = []) {
+        self.habits = habits; self.groups = groups; self.results = results
+    }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 2
+        habits = try c.decodeIfPresent([Habit].self, forKey: .habits) ?? []
+        groups = try c.decodeIfPresent([FriendGroup].self, forKey: .groups) ?? []
+        results = try c.decodeIfPresent([DayResult].self, forKey: .results) ?? []
+        askedMissedDays = try c.decodeIfPresent([String: [LocalDay]].self, forKey: .askedMissedDays) ?? [:]
+        exceptions = try c.decodeIfPresent([StreakException].self, forKey: .exceptions) ?? []
+    }
 }
 
 enum RosterState: String, Codable { case pending, approved, declined, removed, left }

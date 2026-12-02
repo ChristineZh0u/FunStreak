@@ -1,35 +1,58 @@
 import Foundation
 
-/// Pure rules for the "did you forget to tap in?" prompt. A habit is "missed yesterday" when the previous local day was
-/// due, had no check-in, and the streak going into that day was 1 or more. The phone only asks when it is not already sure
-/// (so sleep nights it decided through Screen Time, and the honest "I stayed up" miss, are never asked about).
+/// Pure rules for the "did you forget to tap in?" prompt. Only DUE days matter: a habit is "missed" when the most
+/// recent due day (or, for times-per-week, the just-ended week) was not met and the streak going in was 1 or more.
+/// The phone never asks when it is already sure (a sleep night settled by Screen Time, or an excused day).
 enum MissedDayRules {
-    /// Whether to ask about a habit's previous day, and the streak the person would lose if they say "no".
+    /// Whether to ask, which day/week was missed, and the streak the person would lose if they say "no".
     struct Outcome: Equatable {
         var ask: Bool
+        var missedDay: LocalDay   // the due day missed; for times-per-week, the last day of the missed week
         var lostStreak: Int
     }
 
-    /// `successDays`  the days that count toward the streak (passed sleep nights, or done daily days).
-    /// `previousDay`  the day before today's day-key for this habit (yesterday, or last night for a sleep habit).
-    /// `firstDay`     the earliest day this habit has any result for; nil means the habit never recorded anything.
-    /// `createdDay`   the day the habit was linked/created; a habit born today is skipped.
-    /// `alreadyAsked` true when the prompt already asked about `previousDay`.
-    /// `phoneKnowsMiss` true for a sleep night the phone already settled as a miss (Screen Time fail, or honest "stayed up").
-    /// `skipped`      time-zone days that never happened locally (date-line jump), passed through to the streak maths.
-    static func outcome(successDays: Set<LocalDay>, previousDay: LocalDay, today: LocalDay,
-                        firstDay: LocalDay?, createdDay: LocalDay,
-                        alreadyAsked: Bool, phoneKnowsMiss: Bool, skipped: Set<LocalDay> = []) -> Outcome {
-        let no = Outcome(ask: false, lostStreak: 0)
-        // A brand-new habit (made today, or with no history before today) is never nagged.
-        guard createdDay < today, let firstDay, firstDay < today else { return no }
-        // The previous day must be a real local day on or after the habit began.
-        guard previousDay < today, previousDay >= createdDay else { return no }
-        // Already done that day, or already asked, or the phone already knows it was a miss: do not ask.
-        guard !successDays.contains(previousDay), !alreadyAsked, !phoneKnowsMiss else { return no }
-        // The streak going INTO the previous day (the run that ended the day before it). 0 means nothing to lose.
-        let streakBefore = DayStreak.current(successDays, today: previousDay.adding(-1), skipped: skipped)
-        guard streakBefore >= 1 else { return no }
-        return Outcome(ask: true, lostStreak: streakBefore)
+    private static let none = Outcome(ask: false, missedDay: LocalDay(year: 0, month: 1, day: 1), lostStreak: 0)
+
+    /// Day-based schedules (daily / weekdays / every-N). `successDays` are days done; `skipped` are date-line/excused
+    /// days. The missed day is the most recent DUE day strictly before today.
+    static func dayBased(schedule: Schedule, successDays: Set<LocalDay>, today: LocalDay,
+                         firstDay: LocalDay?, createdDay: LocalDay,
+                         asked: Set<LocalDay>, phoneKnowsMiss: Bool, excusedDays: Set<LocalDay>,
+                         skipped: Set<LocalDay> = []) -> Outcome {
+        guard createdDay < today, let firstDay, firstDay < today else { return none }
+        // The most recent due day before today, within the habit's life.
+        var prev = today.adding(-1)
+        while prev >= createdDay && !schedule.isDue(prev) { prev = prev.adding(-1) }
+        guard prev >= createdDay, prev >= firstDay, schedule.isDue(prev) else { return none }
+        guard !successDays.contains(prev), !asked.contains(prev), !excusedDays.contains(prev), !phoneKnowsMiss else { return none }
+        // The streak going INTO the missed day, counting DUE occurrences only (a bonus off-day tap neither adds nor
+        // breaks). Reuses the same day-based streak maths as the live streak so the shown number matches.
+        let streakBefore = ScheduleStreak.dayBased(schedule, success: successDays, today: prev.adding(-1),
+                                                   firstDay: firstDay, skipped: skipped)
+        guard streakBefore >= 1 else { return none }
+        return Outcome(ask: true, missedDay: prev, lostStreak: streakBefore)
+    }
+
+    /// Times-per-period: a period is final at its end. If the just-ended period missed its target, the streak breaks.
+    /// `successDays` are days done. The missed "day" reported is the last day of that period (for the backfill rule).
+    /// An excused day inside a period lowers that period's target by one (never below 1).
+    static func timesPerPeriod(period p: Period, target: Int, successDays: Set<LocalDay>, today: LocalDay,
+                               firstWeekday: Int, firstDay: LocalDay?, createdDay: LocalDay, asked: Set<LocalDay>,
+                               excusedDays: Set<LocalDay> = []) -> Outcome {
+        guard target >= 1, let firstDay, createdDay < today else { return none }
+        let firstStart = Schedule.periodStart(p, of: firstDay, firstWeekday: firstWeekday)
+        // The last day of the previous period: the day before this period starts.
+        let lastDayOfPrev = Schedule.periodStart(p, of: today, firstWeekday: firstWeekday).adding(-1)
+        guard Schedule.periodStart(p, of: lastDayOfPrev, firstWeekday: firstWeekday) >= firstStart else { return none }
+        guard !asked.contains(lastDayOfPrev) else { return none }
+        // The previous period missed its (excuse-discounted) target?
+        guard !ScheduleStreak.periodMet(p, target: target, success: successDays, anyDayInPeriod: lastDayOfPrev,
+                                        firstWeekday: firstWeekday, excused: excusedDays) else { return none }
+        // Periods in a row met, up to and including the period before the missed one.
+        let beforeMissed = Schedule.periodStart(p, of: lastDayOfPrev, firstWeekday: firstWeekday).adding(-1)
+        let streakBefore = ScheduleStreak.periodsEndingAt(p, target: target, success: successDays, endDay: beforeMissed,
+                                                          firstWeekday: firstWeekday, firstDay: firstDay, excused: excusedDays)
+        guard streakBefore >= 1 else { return none }
+        return Outcome(ask: true, missedDay: lastDayOfPrev, lostStreak: streakBefore)
     }
 }

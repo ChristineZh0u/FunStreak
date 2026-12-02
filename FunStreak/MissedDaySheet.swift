@@ -3,6 +3,16 @@ import SwiftUI
 /// The "did you forget to tap in?" sheet, shown once per open when some habit missed yesterday (rule 2).
 /// One row per missed habit. Each row: yes (backfill), no (accept the loss), or — if a group locked the day — only OK.
 /// A third choice, "Request an exception", opens a chooser (vacation / emergency / sick / other) for that day.
+/// "You lost your N day/week/month/year streak. Did you forget to tap in?", unit by the habit's period.
+func lostStreakLine(_ p: AppModel.MissedPrompt) -> String {
+    switch p.period {
+    case .week: return tr("You lost your \(p.lostStreak) week streak. Did you forget to tap in?")
+    case .month: return tr("You lost your \(p.lostStreak) month streak. Did you forget to tap in?")
+    case .year: return tr("You lost your \(p.lostStreak) year streak. Did you forget to tap in?")
+    case nil: return tr("You lost your \(p.lostStreak) day streak. Did you forget to tap in?")
+    }
+}
+
 struct MissedDaySheet: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
@@ -43,9 +53,8 @@ struct MissedDaySheet: View {
                 Text(verbatim: p.emoji).font(.largeTitle)
                 VStack(alignment: .leading) {
                     Text(verbatim: p.name).font(.headline)
-                    // Plural-aware: "You lost your 12 day streak. Did you forget to tap in?"
-                    Text(tr("You lost your \(p.lostStreak) day streak. Did you forget to tap in?"))
-                        .font(.caption).foregroundStyle(.secondary)
+                    // Plural-aware, unit follows the schedule's period.
+                    Text(verbatim: lostStreakLine(p)).font(.caption).foregroundStyle(.secondary)
                 }
             }
             if p.awayDays > 1 {
@@ -54,13 +63,13 @@ struct MissedDaySheet: View {
             }
             if p.lockedInGroup {
                 Text(tr("This day is already locked in the group.")).font(.caption).foregroundStyle(.secondary)
-                Button(tr("OK")) { model.recordMissedDayLoss(habit: p.habitID); answered.insert(p.id) }
+                Button(tr("OK")) { model.recordMissedDayLoss(habit: p.habitID, day: p.day); answered.insert(p.id) }
                     .buttonStyle(.bordered)
             } else {
                 HStack {
-                    Button(tr("No, I missed it")) { model.recordMissedDayLoss(habit: p.habitID); answered.insert(p.id) }
+                    Button(tr("No, I missed it")) { model.recordMissedDayLoss(habit: p.habitID, day: p.day); answered.insert(p.id) }
                         .buttonStyle(.bordered)
-                    Button(tr("Yes, I did it")) { model.backfillMissedDay(habit: p.habitID); answered.insert(p.id) }
+                    Button(tr("Yes, I did it")) { model.backfillMissedDay(habit: p.habitID, day: p.day); answered.insert(p.id) }
                         .buttonStyle(.borderedProminent)
                 }
                 Button(tr("Request an exception")) { requesting = p }

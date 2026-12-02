@@ -5,54 +5,99 @@ import XCTest
 final class MissedDayTests: XCTestCase {
     private func d(_ day: Int, _ month: Int = 3, _ year: Int = 2026) -> LocalDay { LocalDay(year: year, month: month, day: day) }
     private func days(_ ds: [Int]) -> Set<LocalDay> { Set(ds.map { d($0) }) }
+    private func days(_ ds: [(Int, Int)]) -> Set<LocalDay> { Set(ds.map { d($0.0, $0.1) }) }
 
     // MARK: MissedDayRules
 
+    private func dayBased(_ success: [Int], today: Int, first: Int?, created: Int,
+                          asked: [Int] = [], phoneKnowsMiss: Bool = false, schedule: Schedule = .daily) -> MissedDayRules.Outcome {
+        MissedDayRules.dayBased(schedule: schedule, successDays: days(success), today: d(today),
+                                firstDay: first.map { d($0) }, createdDay: d(created),
+                                asked: days(asked), phoneKnowsMiss: phoneKnowsMiss, excusedDays: [])
+    }
+
     func testAsksWhenYesterdayMissedAfterAStreak() {
         // Checked in 7,8,9; today is 11, so the 10th was missed. Streak going into the 10th was 3.
-        let out = MissedDayRules.outcome(successDays: days([7, 8, 9]), previousDay: d(10), today: d(11),
-                                         firstDay: d(7), createdDay: d(7), alreadyAsked: false, phoneKnowsMiss: false)
-        XCTAssertEqual(out, .init(ask: true, lostStreak: 3))
+        let out = dayBased([7, 8, 9], today: 11, first: 7, created: 7)
+        XCTAssertTrue(out.ask)
+        XCTAssertEqual(out.lostStreak, 3)
+        XCTAssertEqual(out.missedDay, d(10))
     }
 
     func testBrandNewHabitIsNeverAsked() {
-        // Created today, no history before today.
-        let out = MissedDayRules.outcome(successDays: [], previousDay: d(10), today: d(11),
-                                         firstDay: nil, createdDay: d(11), alreadyAsked: false, phoneKnowsMiss: false)
-        XCTAssertFalse(out.ask)
+        XCTAssertFalse(dayBased([], today: 11, first: nil, created: 11).ask)
     }
 
     func testHabitBornYesterdayWithNoStreakNotAsked() {
-        // First (and only) day is the 10th, nothing before it: streak going in is 0.
-        let out = MissedDayRules.outcome(successDays: [], previousDay: d(10), today: d(11),
-                                         firstDay: d(10), createdDay: d(10), alreadyAsked: false, phoneKnowsMiss: false)
-        XCTAssertFalse(out.ask)
+        XCTAssertFalse(dayBased([], today: 11, first: 10, created: 10).ask)
     }
 
     func testAlreadyAskedNotAskedAgain() {
-        let out = MissedDayRules.outcome(successDays: days([7, 8, 9]), previousDay: d(10), today: d(11),
-                                         firstDay: d(7), createdDay: d(7), alreadyAsked: true, phoneKnowsMiss: false)
-        XCTAssertFalse(out.ask)
+        XCTAssertFalse(dayBased([7, 8, 9], today: 11, first: 7, created: 7, asked: [10]).ask)
     }
 
     func testPhoneAlreadyKnowsSleepMissNotAsked() {
-        // A sleep night the phone settled as failed (Screen Time) is never asked about.
-        let out = MissedDayRules.outcome(successDays: days([7, 8, 9]), previousDay: d(10), today: d(11),
-                                         firstDay: d(7), createdDay: d(7), alreadyAsked: false, phoneKnowsMiss: true)
-        XCTAssertFalse(out.ask)
+        XCTAssertFalse(dayBased([7, 8, 9], today: 11, first: 7, created: 7, phoneKnowsMiss: true).ask)
     }
 
     func testAlreadyDoneYesterdayNotAsked() {
-        let out = MissedDayRules.outcome(successDays: days([7, 8, 9, 10]), previousDay: d(10), today: d(11),
-                                         firstDay: d(7), createdDay: d(7), alreadyAsked: false, phoneKnowsMiss: false)
-        XCTAssertFalse(out.ask)
+        XCTAssertFalse(dayBased([7, 8, 9, 10], today: 11, first: 7, created: 7).ask)
     }
 
     func testAcrossDaylightSavingChange() {
-        // US clocks jumped forward on 2026-03-08. The 7th, 8th, 9th count; the 10th is missed.
-        let out = MissedDayRules.outcome(successDays: days([7, 8, 9]), previousDay: d(10), today: d(11),
-                                         firstDay: d(7), createdDay: d(7), alreadyAsked: false, phoneKnowsMiss: false)
+        XCTAssertEqual(dayBased([7, 8, 9], today: 11, first: 7, created: 7).lostStreak, 3)
+    }
+
+    func testWeekdayScheduleSkipsOffDays() {
+        // Mon/Wed/Fri. 2026-03-09 is Mon, 11 Wed, 13 Fri. Done 9 and 11; today Sat 14. Most recent due = Fri 13, missed.
+        let out = dayBased([9, 11], today: 14, first: 9, created: 9, schedule: .weekdays([2, 4, 6]))
+        XCTAssertTrue(out.ask)
+        XCTAssertEqual(out.missedDay, d(13))   // Friday, not Sat/Thu
+        XCTAssertEqual(out.lostStreak, 2)      // Mon + Wed in a row (off days skipped)
+    }
+
+    func testWeekdayNonDueDayNeverAsked() {
+        // Today Thu 12 (not due). Most recent due before it is Wed 11, which was done -> no ask.
+        let out = dayBased([9, 11], today: 12, first: 9, created: 9, schedule: .weekdays([2, 4, 6]))
+        XCTAssertFalse(out.ask)
+    }
+
+    func testEveryNDaysMissedDueDay() {
+        // Every 3 days from the 1st: due on 1,4,7,10. Done 1,4,7; today 11; due day 10 missed.
+        let out = MissedDayRules.dayBased(schedule: .everyNDays(n: 3, start: d(1)), successDays: days([1, 4, 7]),
+                                          today: d(11), firstDay: d(1), createdDay: d(1), asked: [], phoneKnowsMiss: false, excusedDays: [])
+        XCTAssertTrue(out.ask)
+        XCTAssertEqual(out.missedDay, d(10))
         XCTAssertEqual(out.lostStreak, 3)
+    }
+
+    func testTimesPerWeekMissedWeek() {
+        // 3x/week, Sunday-first weeks. Week of Mar 1-7 (Sun 1): done 1,2,3 (met). Week Mar 8-14: done 8 only (not met).
+        // Today Mar 15 (new week). The missed week is Mar 8-14; last day Mar 14; streak before = 1 week.
+        let out = MissedDayRules.timesPerPeriod(period: .week, target: 3, successDays: days([1, 2, 3, 8]), today: d(15),
+                                                firstWeekday: 1, firstDay: d(1), createdDay: d(1), asked: [])
+        XCTAssertTrue(out.ask)
+        XCTAssertEqual(out.missedDay, d(14))
+        XCTAssertEqual(out.lostStreak, 1)
+    }
+
+    func testTimesPerMonthMissedMonth() {
+        // 2x/month. Jan met (5,6); Feb done only 1 (missed); today Mar 2. Missed period Feb; last day Feb 28.
+        let success = days([(5, 1), (6, 1), (10, 2)])
+        let out = MissedDayRules.timesPerPeriod(period: .month, target: 2, successDays: success,
+                                                today: d(2, 3), firstWeekday: 1, firstDay: d(5, 1),
+                                                createdDay: d(5, 1), asked: [])
+        XCTAssertTrue(out.ask)
+        XCTAssertEqual(out.missedDay, LocalDay(year: 2026, month: 2, day: 28))
+        XCTAssertEqual(out.lostStreak, 1)   // January was met
+    }
+
+    func testExcusedDayLowersMissedMonthTarget() {
+        // 2x/month, Feb done 1 but one Feb day excused -> effective target 1 -> met -> not a miss.
+        let out = MissedDayRules.timesPerPeriod(period: .month, target: 2, successDays: days([(5, 1), (6, 1), (10, 2)]),
+                                                today: d(2, 3), firstWeekday: 1, firstDay: d(5, 1), createdDay: d(5, 1),
+                                                asked: [], excusedDays: days([(20, 2)]))
+        XCTAssertFalse(out.ask)
     }
 
     // MARK: ExceptionRules

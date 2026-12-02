@@ -11,6 +11,40 @@ final class HabitEditorUITests: XCTestCase {
         app.launch()
     }
 
+    func testRepeatRowOpensSchedulePickerAndUpdatesSubtitle() throws {
+        app.buttons["New habit"].tap()
+        let name = app.textFields["Sleep before 11pm"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+
+        // The Repeat row is a real tappable control (not static text). Scroll it into view, then tap it.
+        let row = app.buttons["repeat-row"].firstMatch
+        for _ in 0..<5 where !row.isHittable { app.swipeUp() }
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+
+        // The picker page opens (its own screen, titled Repeat).
+        let picker = app.navigationBars["Repeat"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        // An inline Picker option renders as a button. Pick "Times a month" (a new period row).
+        func option(_ label: String) -> XCUIElement {
+            app.buttons[label].firstMatch.exists ? app.buttons[label].firstMatch : app.staticTexts[label].firstMatch
+        }
+        let monthChoice = option("Times a month")
+        XCTAssertTrue(monthChoice.waitForExistence(timeout: 5))
+        monthChoice.tap()
+        // A stepper appears for the target.
+        XCTAssertTrue(app.steppers.firstMatch.waitForExistence(timeout: 5))
+        // The new "Times a year" row is also present.
+        XCTAssertTrue(option("Times a year").waitForExistence(timeout: 5))
+
+        // Go back; the Repeat row's subtitle now reflects the monthly choice.
+        let back = picker.buttons.element(boundBy: 0)
+        back.tap()
+        XCTAssertTrue(app.navigationBars["New habit"].waitForExistence(timeout: 5))
+        let subtitle = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'times a month'")).firstMatch
+        XCTAssertTrue(subtitle.waitForExistence(timeout: 5))
+    }
+
     func testChooseAppsKeepsTheNewHabitPageOpen() throws {
         app.buttons["New habit"].tap()
         let name = app.textFields["Sleep before 11pm"]

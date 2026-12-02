@@ -452,7 +452,8 @@ final class GroupSharing {
             let habit = store.snapshot.habits.first { $0.id == l.habitID }
             add(Names.link(l.habitID), Kind.link, SharedCodec.encode(LinkPayload(
                 habitID: l.habitID, name: habit?.name ?? l.name ?? "", emoji: habit?.emoji ?? l.emoji ?? "⭐️",
-                isSleep: l.isSleep, linkedDay: l.linkedDay, unlinkedDay: l.unlinkedDay, showHistory: l.showHistory)))
+                isSleep: l.isSleep, linkedDay: l.linkedDay, unlinkedDay: l.unlinkedDay, showHistory: l.showHistory,
+                schedule: habit?.schedule ?? l.schedule)))
             for res in store.snapshot.results where res.memberID == AppData.meID && res.habitID == l.habitID {
                 if !l.showHistory && res.day < joinDay { continue }       // "Show my streak from before I joined" is off
                 // Privacy (decision 2): the group gets the day only, never the minute. `updatedAt` is coarsened to the
@@ -525,9 +526,11 @@ final class GroupSharing {
                         heartbeats.formUnion(days.filter { $0 <= today }.suffix(Limits.heartbeatDays))
                     case Kind.link where links.count < Limits.recordsPerZone:
                         if let l: LinkPayload = SharedCodec.decode(rec.payload) {
+                            // Validate and limit the schedule like any other payload from another person's zone.
                             links.append(GroupLink(memberID: mid, habitID: l.habitID, isSleep: l.isSleep, linkedDay: l.linkedDay,
                                                    unlinkedDay: l.unlinkedDay, showHistory: l.showHistory,
-                                                   name: Limits.clean(l.name, max: 40), emoji: Limits.clean(l.emoji, max: 8)))
+                                                   name: Limits.clean(l.name, max: 40), emoji: Limits.clean(l.emoji, max: 8),
+                                                   schedule: (l.schedule ?? .daily).validated()))
                         }
                     case Kind.result where results.count < Limits.recordsPerZone:
                         if let p: ResultPayload = SharedCodec.decode(rec.payload), Limits.plausibleDay(p.day, joinDay: e.joinDay, today: today) {

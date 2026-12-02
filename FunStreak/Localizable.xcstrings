@@ -65,6 +65,54 @@
         }
       }
     },
+    "%lld of %lld this month": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld this month"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本月已 %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld this week": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld this week"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本周已 %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld this year": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld this year"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今年已 %1$lld / %2$lld"
+          }
+        }
+      }
+    },
     "%lld of 14 used": {
       "localizations": {
         "en": {
@@ -133,6 +181,108 @@
         }
       }
     },
+    "%lld times a month": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld time a month"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld times a month"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "每月 %lld 次"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld times a week": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld time a week"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld times a week"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "每周 %lld 次"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld times a year": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld time a year"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld times a year"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "每年 %lld 次"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "A break can be at most 14 days.": {
       "localizations": {
         "en": {
@@ -161,6 +311,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "休息最多只能提前 60 天开始。"
+          }
+        }
+      }
+    },
+    "A month where you hit the target keeps your streak.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A month where you hit the target keeps your streak."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "达到目标的一月会延续连续打卡。"
+          }
+        }
+      }
+    },
+    "A week where you hit the target keeps your streak.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A week where you hit the target keeps your streak."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "达到目标的一周会延续连续打卡。"
+          }
+        }
+      }
+    },
+    "A year where you hit the target keeps your streak.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A year where you hit the target keeps your streak."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "达到目标的一年会延续连续打卡。"
           }
         }
       }
@@ -327,6 +525,108 @@
         }
       }
     },
+    "Best streak: %lld months": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Best streak: %lld month"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Best streak: %lld months"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "最佳连续打卡：%lld 个月"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Best streak: %lld weeks": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Best streak: %lld week"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Best streak: %lld weeks"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "最佳连续打卡：%lld 周"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Best streak: %lld years": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Best streak: %lld year"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Best streak: %lld years"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "最佳连续打卡：%lld 年"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Best: %lld days": {
       "localizations": {
         "en": {
@@ -354,6 +654,108 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "最长：%lld 天"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Best: %lld months": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Best: %lld month"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Best: %lld months"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "最佳：%lld 个月"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Best: %lld weeks": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Best: %lld week"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Best: %lld weeks"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "最佳：%lld 周"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Best: %lld years": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Best: %lld year"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Best: %lld years"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "最佳：%lld 年"
                 }
               }
             }
@@ -389,6 +791,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消申请"
+          }
+        }
+      }
+    },
+    "Certain weekdays": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certain weekdays"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每周某几天"
           }
         }
       }
@@ -725,6 +1143,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "要为所有人结束小组吗？大家保留各自的习惯。小组和它的火焰会停止。"
+          }
+        }
+      }
+    },
+    "Every %lld days": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Every %lld day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Every %lld days"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "每隔 %lld 天"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Every N days": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every N days"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每隔几天"
           }
         }
       }
@@ -1657,6 +2125,22 @@
         }
       }
     },
+    "Pick the days": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick the days"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择日期"
+          }
+        }
+      }
+    },
     "Plan a break": {
       "localizations": {
         "en": {
@@ -1781,6 +2265,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "从这部手机移除"
+          }
+        }
+      }
+    },
+    "Repeat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repeat"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重复"
           }
         }
       }
@@ -2217,6 +2717,22 @@
         }
       }
     },
+    "Starting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始日期"
+          }
+        }
+      }
+    },
     "Suggested goal": {
       "localizations": {
         "en": {
@@ -2421,6 +2937,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "这个链接已经失效了，请向对方要一个新的。"
+          }
+        }
+      }
+    },
+    "Times a month": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Times a month"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每月次数"
+          }
+        }
+      }
+    },
+    "Times a week": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Times a week"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每周次数"
+          }
+        }
+      }
+    },
+    "Times a year": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Times a year"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每年次数"
           }
         }
       }
@@ -2667,6 +3231,108 @@
         }
       }
     },
+    "You lost your %lld month streak. Did you forget to tap in?": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You lost your %lld month streak. Did you forget to tap in?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You lost your %lld month streak. Did you forget to tap in?"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "你的 %lld 个月连续打卡中断了。是忘记打卡了吗？"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You lost your %lld week streak. Did you forget to tap in?": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You lost your %lld week streak. Did you forget to tap in?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You lost your %lld week streak. Did you forget to tap in?"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "你的 %lld 周连续打卡中断了。是忘记打卡了吗？"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You lost your %lld year streak. Did you forget to tap in?": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You lost your %lld year streak. Did you forget to tap in?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You lost your %lld year streak. Did you forget to tap in?"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "你的 %lld 年连续打卡中断了。是忘记打卡了吗？"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "You started this group. The oldest member takes it over.": {
       "localizations": {
         "en": {
@@ -2825,6 +3491,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "天连续打卡"
+          }
+        }
+      }
+    },
+    "month streak": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "month streak"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "月连续打卡"
+          }
+        }
+      }
+    },
+    "week streak": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "week streak"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "周连续打卡"
+          }
+        }
+      }
+    },
+    "year streak": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "year streak"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "年连续打卡"
           }
         }
       }

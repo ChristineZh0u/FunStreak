@@ -503,3 +503,77 @@ After the code review (`docs/SHARING_CODE_REVIEW.md`), the user decided:
   count only days that have already happened.
 - Exception records are not yet synced as CloudKit records, so an approval given on another member's phone does not yet
   reach this phone; the group-side approve/decline UI and the "not counted" flame effect work on local data today.
+
+## 15. Habit schedules (final, v2.4)
+
+A habit is no longer daily-only. `Schedule` (pure, `FunStreak/Schedule.swift`) has four kinds; only DUE days count toward
+or break the streak, and a non-due day can't be asked about by the missed-day prompt or excused.
+
+### 15.1 Kinds (user decisions)
+1. **Every day** — the default and the old behaviour.
+2. **Certain weekdays** — any of Mon..Sun (weekday numbers 1=Sun..7=Sat). "Weekly on one day" is this with one day picked.
+3. **Times a week** — N from 1 to 6, on any days. The week runs by the user's calendar first weekday. The streak counts in
+   WEEKS: a week that meets the target extends it. Every day is eligible for a tap (a tap counts toward the target).
+4. **Every N days** — N from 2 to 30, counting from a chosen start date.
+
+The editor's **Repeat** row is a real `NavigationLink` that opens a picker (not static text); its subtitle summarises the
+choice in plain words ("Mon, Wed, Fri", "3 times a week", "Every 3 days"). A UI test taps it. Changing the schedule later is
+allowed: it applies from the next day, never rewrites past days (each group link keeps the schedule it was linked with until
+re-saved), and keeps the streak.
+
+### 15.2 Rules
+- Only due days matter. A bonus tap on a non-due day does NOT change the streak for the weekday and every-N kinds; for
+  times-per-week it counts toward the week's target.
+- Streak label unit follows the kind: "N day streak" for daily/weekday/every-N (count of due occurrences met in a row),
+  "N week streak" for times-per-week. Best streak uses the same unit.
+- Times-per-week missed week: a week is final at its end; a missed target breaks the streak. The missed-day sheet applies to
+  that week ("You lost your N week streak"); a backfill is allowed for the previous week's last day only if it would meet the
+  target.
+- Sleep habits: the schedule applies to nights (the night's start day is the weekday). The Screen Time check runs only on due
+  nights; a tap on a non-due night is a plain bonus success.
+- Groups: the flame and leaderboard count a member on a day only when ALL their linked DAY-BASED habits have at least one due
+  that day; a times-per-week habit counts the member every day until the week's target is met, then the member is "not
+  counted" for the rest of that week (like an excused day). A day on which a member has nothing due is "not counted".
+- Migration: every existing habit becomes "Every day" (`Habit.schedule` defaults to `.daily` when the key is absent). The v1
+  backup is kept as before. `AppData` and `GroupLink` also decode missing fields as defaults, so an older v2 file still loads.
+
+### 15.3 Sharing (version-safe)
+`LinkPayload` gained an optional `schedule`. An older record without it means "every day". The value is validated and clamped
+like other payloads from another person's zone (times-per-week into 1..6, every-N into 2..30, weekdays into 1..7, empty
+weekdays -> daily), and a test feeds a forged/huge schedule to check the clamp. Streak numbers are still never shared; a peer
+judges due days from the schedule and the shared results.
+
+### 15.4 Choices the user might want to change
+- Weekday numbering follows the device locale's week order in the picker; the stored set is calendar-independent (1=Sun..7=Sat).
+- The group "not counted" rule treats a times-per-week member as counted every day until the target is met, matching the
+  steering note. An alternative would count such a member only on the days they actually tapped.
+
+### 15.5 Times per month and per year (generalised, v2.5)
+
+The three "times per period" kinds are ONE generic case: `Schedule.timesPerPeriod(Period, Int)` with `Period` one of
+`week`, `month`, `year`. The same pure period helpers (`Schedule.periodStart` / `nextPeriodStart` / `periodEnd` and
+`ScheduleStreak.periods` / `periodsBest` / `periodsEndingAt` / `countInPeriod` / `periodMet`) handle week boundaries
+(respecting the first weekday), month lengths (28..31 days, leap Februarys) and year boundaries. All boundaries are computed
+on local DATES, so DST never shifts a period.
+
+- **Times per month:** N from 1 to 28. The period is the calendar month. The streak counts in MONTHS; a month that meets the
+  target extends it. Final at the end of the month's last local day.
+- **Times per year:** N from 1 to 365. The period is the calendar year. The streak counts in YEARS. Final at the year's last
+  local day.
+- Like times-per-week: every day is eligible for a tap; bonus taps past the target are allowed but count once toward the
+  streak. The habit card shows "N of M this week / this month / this year".
+- **Streak label units** follow the period: "N week streak", "N month streak", "N year streak", with en + zh-Hans plurals.
+- **Missed period:** the missed-day sheet applies to the previous period when it ends unmet ("You lost your N month streak").
+  A backfill is allowed only for the previous period's last day (writing a late check-in there; it restores the streak when it
+  brings the period to target).
+- **Exceptions:** an excused day inside a period lowers that period's effective target by one (never below 1), bounded by the
+  existing 14-per-90-days cap. Whole periods are not excused.
+- **Groups:** the flame, leaderboard and "not counted" rule treat month and year like week — a member counts as due each day
+  until the current period's target is met, then is "not counted" for the rest of that period for that habit.
+- **Sharing:** `LinkPayload.schedule` carries the period and target; both are validated and clamped (period one of three
+  values via the enum, target into 1..max for the period), and an older record without a schedule, or with the old
+  single-period `timesPerWeek` tag, still reads (as every day, or as `timesPerPeriod(.week, N)`). A forged period/target
+  payload test covers the clamp.
+
+### 15.6 Choices the user might want to change (added)
+- Month target caps at 28 and year at 365 (a value per every possible day). An alternative would cap month at 31.

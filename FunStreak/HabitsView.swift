@@ -3,6 +3,47 @@ import FamilyControls
 #endif
 import SwiftUI
 
+/// "Best: N days/weeks/months/years", plural-aware, unit by the habit's schedule.
+func bestLabel(model: AppModel, habit: Habit.ID) -> String {
+    let n = model.best(habit: habit)
+    switch model.streakPeriod(habit) {
+    case .week: return tr("Best: \(n) weeks")
+    case .month: return tr("Best: \(n) months")
+    case .year: return tr("Best: \(n) years")
+    case nil: return tr("Best: \(n) days")
+    }
+}
+
+/// "Best streak: N days/weeks/months/years" for the detail screen.
+func bestStreakLabel(model: AppModel, habit: Habit.ID) -> String {
+    let n = model.best(habit: habit)
+    switch model.streakPeriod(habit) {
+    case .week: return tr("Best streak: \(n) weeks")
+    case .month: return tr("Best streak: \(n) months")
+    case .year: return tr("Best streak: \(n) years")
+    case nil: return tr("Best streak: \(n) days")
+    }
+}
+
+/// "N of M this week/month/year" progress for a times-per-period habit's card.
+func progressLabel(_ prog: (done: Int, target: Int, period: Period)) -> String {
+    switch prog.period {
+    case .week: return tr("\(prog.done) of \(prog.target) this week")
+    case .month: return tr("\(prog.done) of \(prog.target) this month")
+    case .year: return tr("\(prog.done) of \(prog.target) this year")
+    }
+}
+
+/// The streak-unit label under the big flame: "day/week/month/year streak".
+func streakUnitLabel(_ period: Period?) -> String {
+    switch period {
+    case .week: return tr("week streak")
+    case .month: return tr("month streak")
+    case .year: return tr("year streak")
+    case nil: return tr("day streak")
+    }
+}
+
 struct HabitsView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showingNew = false
@@ -45,7 +86,7 @@ struct HabitRow: View {
             Text(habit.emoji).font(.largeTitle)
             VStack(alignment: .leading) {
                 Text(habit.name).font(.headline)
-                Text(tr("Best: \(model.best(habit: habit.id)) days")).font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: bestLabel(model: model, habit: habit.id)).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             if model.isCheckedInToday(habit: habit.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
@@ -84,7 +125,7 @@ struct HabitDetailView: View {
                 Text(verbatim: "🔥 \(model.current(habit: habitID))")
                     .font(.system(size: 64, weight: .heavy, design: .rounded))
                     .contentTransition(.numericText())
-                Text(tr("day streak"))
+                Text(verbatim: streakUnitLabel(model.streakPeriod(habitID)))
                     .font(.title3).foregroundStyle(.secondary)
                 Button {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) {
@@ -109,7 +150,10 @@ struct HabitDetailView: View {
                 if let status = model.sleepStatus(habit: habitID) {
                     Text(statusText(status)).font(.callout).multilineTextAlignment(.center).padding(.horizontal)
                 }
-                Text(tr("Best streak: \(model.best(habit: habitID)) days")).font(.headline)
+                if let prog = model.periodProgress(habitID) {
+                    Text(verbatim: progressLabel(prog)).font(.callout).foregroundStyle(.secondary)
+                }
+                Text(verbatim: bestStreakLabel(model: model, habit: habitID)).font(.headline)
                 let usage = model.excusedUsage(habitID)
                 Text(tr("\(usage.used) of 14 used")).font(.caption).foregroundStyle(.secondary)
                 Spacer()
@@ -164,7 +208,18 @@ struct HabitEditor: View {
                 TextField(tr("Or type your own"), text: $draft.emoji)
                     .onChange(of: draft.emoji) { _, new in if new.count > 2 { draft.emoji = String(new.suffix(1)) } }
             }
-            Section { Label(tr("Every day"), systemImage: "calendar") }
+            Section {
+                NavigationLink {
+                    SchedulePickerView(schedule: $draft.schedule)
+                } label: {
+                    HStack {
+                        Label(tr("Repeat"), systemImage: "calendar")
+                        Spacer()
+                        Text(verbatim: draft.schedule.summary).foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityIdentifier("repeat-row")
+            }
             SleepSection(draft: draft)
             if let problem = draft.problem {
                 Section { Text(problem).foregroundStyle(.orange) }
@@ -253,6 +308,111 @@ struct PlanBreakSheet: View {
         case .emergency: tr("Emergency")
         case .sick: tr("Sick")
         case .other: tr("Other")
+        }
+    }
+}
+
+/// Picks how often a habit repeats: every day, certain weekdays, N times a week, or every N days.
+/// Works inside the New Habit form and on every iOS 17+ layout (a pushed Form).
+struct SchedulePickerView: View {
+    @Binding var schedule: Schedule
+
+    /// The kind the user is editing. Separate from `schedule` so switching kinds keeps sensible parameters.
+    private enum Kind: Hashable { case daily, weekdays, timesPerWeek, timesPerMonth, timesPerYear, everyNDays }
+    @State private var kind: Kind = .daily
+    @State private var weekdays: Set<Int> = [2, 4, 6]   // Mon, Wed, Fri by default (1=Sun)
+    @State private var perWeek = 3
+    @State private var perMonth = 10
+    @State private var perYear = 50
+    @State private var everyN = 2
+    @State private var start = Date()
+
+    var body: some View {
+        Form {
+            Picker(tr("Repeat"), selection: $kind) {
+                Text(tr("Every day")).tag(Kind.daily)
+                Text(tr("Certain weekdays")).tag(Kind.weekdays)
+                Text(tr("Times a week")).tag(Kind.timesPerWeek)
+                Text(tr("Times a month")).tag(Kind.timesPerMonth)
+                Text(tr("Times a year")).tag(Kind.timesPerYear)
+                Text(tr("Every N days")).tag(Kind.everyNDays)
+            }
+            .pickerStyle(.inline)
+
+            switch kind {
+            case .daily:
+                EmptyView()
+            case .weekdays:
+                Section(tr("Pick the days")) {
+                    ForEach(orderedWeekdays(), id: \.self) { wd in
+                        Button {
+                            if weekdays.contains(wd) { weekdays.remove(wd) } else { weekdays.insert(wd) }
+                        } label: {
+                            HStack {
+                                Text(verbatim: Schedule.weekdayShort(wd))
+                                Spacer()
+                                if weekdays.contains(wd) { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                            }
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                }
+            case .timesPerWeek:
+                Section {
+                    Stepper(tr("\(perWeek) times a week"), value: $perWeek, in: 1...Schedule.maxTimes(.week))
+                } footer: { Text(tr("A week where you hit the target keeps your streak.")) }
+            case .timesPerMonth:
+                Section {
+                    Stepper(tr("\(perMonth) times a month"), value: $perMonth, in: 1...Schedule.maxTimes(.month))
+                } footer: { Text(tr("A month where you hit the target keeps your streak.")) }
+            case .timesPerYear:
+                Section {
+                    Stepper(tr("\(perYear) times a year"), value: $perYear, in: 1...Schedule.maxTimes(.year))
+                } footer: { Text(tr("A year where you hit the target keeps your streak.")) }
+            case .everyNDays:
+                Section {
+                    Stepper(tr("Every \(everyN) days"), value: $everyN, in: Schedule.minEveryN...Schedule.maxEveryN)
+                    DatePicker(tr("Starting"), selection: $start, displayedComponents: .date)
+                }
+            }
+        }
+        .navigationTitle(tr("Repeat"))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear(perform: load)
+        .onChange(of: kind) { _, _ in write() }
+        .onChange(of: weekdays) { _, _ in write() }
+        .onChange(of: perWeek) { _, _ in write() }
+        .onChange(of: perMonth) { _, _ in write() }
+        .onChange(of: perYear) { _, _ in write() }
+        .onChange(of: everyN) { _, _ in write() }
+        .onChange(of: start) { _, _ in write() }
+    }
+
+    /// Weekdays in the user's week order (first weekday first).
+    private func orderedWeekdays() -> [Int] {
+        let first = Calendar.current.firstWeekday
+        return (0..<7).map { ((first - 1 + $0) % 7) + 1 }
+    }
+
+    private func load() {
+        switch schedule {
+        case .daily: kind = .daily
+        case .weekdays(let set): kind = .weekdays; if !set.isEmpty { weekdays = set }
+        case .timesPerPeriod(.week, let n): kind = .timesPerWeek; perWeek = n
+        case .timesPerPeriod(.month, let n): kind = .timesPerMonth; perMonth = n
+        case .timesPerPeriod(.year, let n): kind = .timesPerYear; perYear = n
+        case .everyNDays(let n, let s): kind = .everyNDays; everyN = n; start = s.start(in: .current)
+        }
+    }
+
+    private func write() {
+        switch kind {
+        case .daily: schedule = .daily
+        case .weekdays: schedule = weekdays.isEmpty ? .daily : .weekdays(weekdays)
+        case .timesPerWeek: schedule = .timesPerPeriod(.week, perWeek)
+        case .timesPerMonth: schedule = .timesPerPeriod(.month, perMonth)
+        case .timesPerYear: schedule = .timesPerPeriod(.year, perYear)
+        case .everyNDays: schedule = .everyNDays(n: everyN, start: LocalDay(start, in: .current))
         }
     }
 }

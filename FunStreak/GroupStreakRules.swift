@@ -7,6 +7,8 @@ struct GroupStreakRules {
     var finalGrace: TimeInterval = 36 * 3600
     /// D1: this many local days without a heartbeat makes a member inactive.
     var inactiveAfterDays = 3
+    /// First weekday (1=Sun ... 7=Sat) for times-per-week week boundaries. The group judges all members by one calendar.
+    var firstWeekday = Calendar.current.firstWeekday
 
     struct Key: Hashable {
         var memberID: UUID
@@ -36,6 +38,25 @@ struct GroupStreakRules {
         }
     }
 
+    /// Whether an active link is DUE on a day. Day-based: the schedule says so. Times-per-week: due every day until
+    /// the week's target is met, then not due for the rest of that week (the member has already done their share).
+    func isDue(_ link: GroupLink, _ day: LocalDay, results: [Key: DayResult]) -> Bool {
+        if case .timesPerPeriod(let p, let target) = link.schedule {
+            // Due every day of the period until the target is met; then the member is not counted the rest of it.
+            let start = Schedule.periodStart(p, of: day, firstWeekday: firstWeekday)
+            var doneBefore = 0
+            var d = start
+            while d < day { if isDone(link, d, results) { doneBefore += 1 }; d = d.adding(1) }
+            return doneBefore < target
+        }
+        return link.schedule.isDue(day)
+    }
+
+    /// Active links that are due on this day.
+    func dueLinks(_ group: FriendGroup, member: UUID, day: LocalDay, results: [Key: DayResult]) -> [GroupLink] {
+        activeLinks(group, member: member, day: day, results: results).filter { isDue($0, day, results: results) }
+    }
+
     /// No heartbeat on any of the 3 local days before `day`, counting only days from the join day on.
     func isInactive(_ m: Membership, day: LocalDay) -> Bool {
         let first = day.adding(-inactiveAfterDays)
@@ -43,14 +64,16 @@ struct GroupStreakRules {
         return (1...inactiveAfterDays).allSatisfy { !m.heartbeatDays.contains(day.adding(-$0)) }
     }
 
-    /// Approved, joined before `day`, not left before it (leave day counts only if done), active, with a linked habit.
+    /// Approved, joined before `day`, not left before it (leave day counts only if done), active, and with at least one
+    /// DUE habit that day. A day on which the member has nothing due is "not counted" for them (like an excused day).
     func isCounted(_ m: Membership, in group: FriendGroup, day: LocalDay, results: [Key: DayResult]) -> Bool {
         guard m.state == .approved, m.joinDay < day, !isInactive(m, day: day) else { return false }
-        let links = activeLinks(group, member: m.memberID, day: day, results: results)
-        guard !links.isEmpty else { return false }
+        guard !activeLinks(group, member: m.memberID, day: day, results: results).isEmpty else { return false }
+        let due = dueLinks(group, member: m.memberID, day: day, results: results)
+        guard !due.isEmpty else { return false }
         if let left = m.leftDay {
             if day > left { return false }
-            if day == left { return links.allSatisfy { isDone($0, day, results) } }
+            if day == left { return due.allSatisfy { isDone($0, day, results) } }
         }
         return true
     }
@@ -66,7 +89,7 @@ struct GroupStreakRules {
     func memberDay(_ m: Membership, in group: FriendGroup, day: LocalDay,
                    results: [Key: DayResult], now: Date) -> MemberDay {
         guard isCounted(m, in: group, day: day, results: results) else { return MemberDay(counted: false, final: true, complete: false) }
-        let links = activeLinks(group, member: m.memberID, day: day, results: results)
+        let links = dueLinks(group, member: m.memberID, day: day, results: results)
         let end = day.end(in: m.timeZone)
         let timedOut = now >= end.addingTimeInterval(finalGrace)
         let settled = links.allSatisfy { link in
@@ -136,11 +159,16 @@ struct GroupStreakRules {
     // MARK: Shown streak
 
     /// The streak a group sees for one link. With `showHistory` off, only days from the join day on count.
-    /// The habit's own streak is never changed.
+    /// The habit's own streak is never changed. Only due days count; a times-per-period habit counts in that period.
     static func shownStreak(successDays: Set<LocalDay>, today: LocalDay, joinDay: LocalDay, showHistory: Bool,
+                            schedule: Schedule = .daily, firstWeekday: Int = Calendar.current.firstWeekday,
                             skipped: Set<LocalDay> = []) -> Int {
         let days = showHistory ? successDays : successDays.filter { $0 >= joinDay }
-        return DayStreak.current(days, today: today, skipped: skipped)
+        if case .timesPerPeriod(let p, let target) = schedule {
+            return ScheduleStreak.periods(p, target: target, success: days, today: today, firstWeekday: firstWeekday,
+                                          firstDay: days.min())
+        }
+        return ScheduleStreak.dayBased(schedule, success: days, today: today, firstDay: days.min(), skipped: skipped)
     }
 }
 

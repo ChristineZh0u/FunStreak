@@ -12,6 +12,7 @@ final class HabitEditorState: ObservableObject {
     @Published var emoji = "💪"
     @Published var sleepOn = false
     @Published var sleep = SleepSettings()
+    @Published var schedule: Schedule = .daily
     @Published var selection = FamilyActivitySelection()
     /// Shown inside the editor and the Screen Time page when something could not be done.
     @Published var problem: String?
@@ -23,6 +24,7 @@ final class HabitEditorState: ObservableObject {
         emoji = habit.emoji
         sleepOn = habit.sleep != nil
         sleep = habit.sleep ?? SleepSettings()
+        schedule = habit.schedule
         selection = SelectionStore.load(habit.id)
     }
 
@@ -38,7 +40,8 @@ final class HabitEditorState: ObservableObject {
         let habit = Habit(id: habitID,
                           name: name.trimmingCharacters(in: .whitespaces),
                           emoji: emoji.isEmpty ? "⭐️" : emoji,
-                          sleep: sleepOn ? sleep : nil)
+                          sleep: sleepOn ? sleep : nil,
+                          schedule: schedule)
         model.upsertHabit(habit)
         problem = model.syncMonitoring(for: habit, selection: selection)
         return problem == nil

@@ -9,7 +9,7 @@ final class AppModel: ObservableObject, LocalStore {
     private let calculator: StreakCalculator
     private let nightStore: SleepNightStore
     let screenTime: ScreenTimeMonitoring
-    let rules = GroupStreakRules()
+    var rules = GroupStreakRules()
     private let now: () -> Date
 
     // Sharing (M6). `backend` is nil in tests that do not need iCloud and in a build without it.
@@ -36,6 +36,7 @@ final class AppModel: ObservableObject, LocalStore {
         self.nightStore = nightStore
         self.screenTime = screenTime
         self.now = now
+        self.rules.firstWeekday = calculator.calendar.firstWeekday
         // If the file cannot be read (I/O error, or file protection while the phone is locked), do NOT start from an
         // empty AppData and overwrite the real file. Stay read-only until a later load works (review point 31).
         do {
@@ -113,8 +114,10 @@ final class AppModel: ObservableObject, LocalStore {
             if let i = d.habits.firstIndex(where: { $0.id == habit.id }) { d.habits[i] = habit }
             else { d.habits.append(habit) }
             for g in d.groups.indices {
-                for l in d.groups[g].links.indices where d.groups[g].links[l].habitID == habit.id {
+                for l in d.groups[g].links.indices where d.groups[g].links[l].habitID == habit.id
+                    && d.groups[g].links[l].memberID == AppData.meID {
                     d.groups[g].links[l].isSleep = habit.sleep != nil
+                    d.groups[g].links[l].schedule = habit.schedule   // schedule change applies from the next day; past days keep their own
                 }
             }
         }
@@ -139,7 +142,9 @@ final class AppModel: ObservableObject, LocalStore {
     /// The owner's sleep result once its night is settled from the Screen Time store, else nil.
     private func settledSleepResult(_ r: DayResult, in d: AppData) -> DayResult? {
         guard r.memberID == AppData.meID, r.status != .none,
-              let sleep = d.habits.first(where: { $0.id == r.habitID })?.sleep else { return nil }
+              let habit = d.habits.first(where: { $0.id == r.habitID }), let sleep = habit.sleep else { return nil }
+        // The Screen Time check only runs on due nights. A tap on a non-due night stays a plain success (bonus).
+        guard habit.schedule.isDue(r.day) else { return nil }
         let night = r.day.start(in: timeZone)
         let outcome = settler.outcome(night: night, checkedIn: true, settings: sleep,
                                       failed: nightStore.failedNights(habit: r.habitID),
@@ -185,13 +190,66 @@ final class AppModel: ObservableObject, LocalStore {
         (result(habit: habit, member: member, day: dayKey(for: habit, sleep: sleep))?.status ?? .none) != .none
     }
 
+    /// The schedule of one of my habits. Another person's linked schedule comes from the group link.
+    func schedule(of habit: Habit.ID) -> Schedule { self.habit(habit)?.schedule ?? .daily }
+
+    /// The calendar's first weekday (1=Sun ... 7=Sat), for times-per-week week boundaries.
+    var firstWeekday: Int { calculator.calendar.firstWeekday }
+
     func current(habit: Habit.ID, member: UUID = AppData.meID, sleep: Bool? = nil) -> Int {
-        DayStreak.current(successDays(habit: habit, member: member, sleep: sleep), today: dayKey(for: habit, sleep: sleep),
-                          skipped: skippedDays(habit: habit, member: member))
+        current(habit: habit, member: member, sleep: sleep, schedule: schedule(of: habit))
     }
 
     func best(habit: Habit.ID, member: UUID = AppData.meID, sleep: Bool? = nil) -> Int {
-        DayStreak.best(successDays(habit: habit, member: member, sleep: sleep), skipped: skippedDays(habit: habit, member: member))
+        best(habit: habit, member: member, sleep: sleep, schedule: schedule(of: habit))
+    }
+
+    /// Streak with an explicit schedule (so a group peer's own schedule, from the link, can be used).
+    func current(habit: Habit.ID, member: UUID, sleep: Bool?, schedule sch: Schedule) -> Int {
+        let success = successDays(habit: habit, member: member, sleep: sleep)
+        let today = dayKey(for: habit, sleep: sleep)
+        if case .timesPerPeriod(let p, let target) = sch {
+            return ScheduleStreak.periods(p, target: target, success: success, today: today, firstWeekday: firstWeekday,
+                                          firstDay: success.min(), excused: excusedDaysFor(habit, member: member))
+        }
+        return ScheduleStreak.dayBased(sch, success: success, today: today, firstDay: success.min(),
+                                       skipped: skippedDays(habit: habit, member: member))
+    }
+
+    func best(habit: Habit.ID, member: UUID, sleep: Bool?, schedule sch: Schedule) -> Int {
+        let success = successDays(habit: habit, member: member, sleep: sleep)
+        let today = dayKey(for: habit, sleep: sleep)
+        if case .timesPerPeriod(let p, let target) = sch {
+            return ScheduleStreak.periodsBest(p, target: target, success: success, today: today, firstWeekday: firstWeekday,
+                                              firstDay: success.min(), excused: excusedDaysFor(habit, member: member))
+        }
+        return ScheduleStreak.dayBasedBest(sch, success: success, today: today, firstDay: success.min(),
+                                           skipped: skippedDays(habit: habit, member: member))
+    }
+
+    /// Excused days for a habit (mine only): they discount a period's target. Others' excuses are not local.
+    private func excusedDaysFor(_ habit: Habit.ID, member: UUID) -> Set<LocalDay> {
+        member == AppData.meID ? ExceptionRules.excusedDays(data.exceptions, habit: habit) : []
+    }
+
+    /// Whether the habit counts streaks in a period unit (week/month/year), so the label reads "N <period> streak".
+    func countsInWeeks(_ habit: Habit.ID) -> Bool { schedule(of: habit).countsInPeriods }
+
+    /// The streak-label period for a habit, if any (for the "day/week/month/year streak" label).
+    func streakPeriod(_ habit: Habit.ID) -> Period? { schedule(of: habit).period }
+
+    /// For a times-per-period habit: how many of the target are done in the current period, and the target.
+    func periodProgress(_ habit: Habit.ID) -> (done: Int, target: Int, period: Period)? {
+        guard case .timesPerPeriod(let p, let target) = schedule(of: habit) else { return nil }
+        let isSleep = self.habit(habit)?.sleep != nil
+        let done = ScheduleStreak.countInPeriod(p, success: successDays(habit: habit, sleep: isSleep),
+                                                anyDayInPeriod: dayKey(for: habit, sleep: isSleep), firstWeekday: firstWeekday)
+        return (done, target, p)
+    }
+
+    /// The schedule to judge a group link by: my own habit's live schedule for me, the link's stored one for others.
+    private func linkSchedule(_ link: GroupLink, member: UUID) -> Schedule {
+        member == AppData.meID ? schedule(of: link.habitID) : link.schedule
     }
 
     /// The latest night (tonight, else last night) the owner went to bed, and how it settled.
@@ -260,10 +318,11 @@ final class AppModel: ObservableObject, LocalStore {
         var habitID: Habit.ID
         var emoji: String
         var name: String
-        var day: LocalDay          // the day (or night) that was missed
+        var day: LocalDay          // the day (or night) that was missed; for a week schedule, the last day of that week
         var lostStreak: Int        // the streak the person would lose if they say "no"
         var lockedInGroup: Bool    // a shared group already made this day final (36h rule): no backfill
         var awayDays: Int          // >1 when the app was closed for several days; only `day` can be backfilled
+        var period: Period?        // set for a times-per-period habit: the label reads "N week/month/year streak"
         var id: Habit.ID { habitID }
     }
 
@@ -289,25 +348,34 @@ final class AppModel: ObservableObject, LocalStore {
         for habit in data.habits {
             let isSleep = habit.sleep != nil
             let todayK = dayKey(for: habit.id, sleep: isSleep)
-            let prev = todayK.adding(-1)
-            // The phone already knows a sleep night was a miss (Screen Time fail / honest miss): never ask.
-            let phoneKnowsMiss = isSleep && effectiveResults.contains {
-                $0.habitID == habit.id && $0.memberID == AppData.meID && $0.day == prev && $0.settled && $0.status == .failed
+            let sch = habit.schedule
+            let success = successDays(habit: habit.id, sleep: isSleep)
+            let asked = Set(data.askedMissedDays[habit.id.uuidString] ?? [])
+            let out: MissedDayRules.Outcome
+            if case .timesPerPeriod(let p, let target) = sch {
+                out = MissedDayRules.timesPerPeriod(period: p, target: target, successDays: success, today: todayK,
+                                                    firstWeekday: firstWeekday, firstDay: success.min(),
+                                                    createdDay: createdDay(of: habit.id), asked: asked,
+                                                    excusedDays: ExceptionRules.excusedDays(data.exceptions, habit: habit.id))
+            } else {
+                let prev = todayK.adding(-1)
+                // The phone already knows a sleep night was a miss (Screen Time fail / honest miss): never ask.
+                let phoneKnowsMiss = isSleep && effectiveResults.contains {
+                    $0.habitID == habit.id && $0.memberID == AppData.meID && $0.day == prev && $0.settled && $0.status == .failed
+                }
+                out = MissedDayRules.dayBased(
+                    schedule: sch, successDays: success, today: todayK,
+                    firstDay: firstResultDay(habit.id), createdDay: createdDay(of: habit.id),
+                    asked: asked, phoneKnowsMiss: phoneKnowsMiss,
+                    excusedDays: ExceptionRules.excusedDays(data.exceptions, habit: habit.id),
+                    skipped: skippedDays(habit: habit.id, member: AppData.meID))
             }
-            // An excused day is never asked about (rule: ask-once).
-            let excused = ExceptionRules.excusedDays(data.exceptions, habit: habit.id).contains(prev)
-            let out = MissedDayRules.outcome(
-                successDays: successDays(habit: habit.id, sleep: isSleep),
-                previousDay: prev, today: todayK,
-                firstDay: firstResultDay(habit.id), createdDay: createdDay(of: habit.id),
-                alreadyAsked: excused || (data.askedMissedDays[habit.id.uuidString] ?? []).contains(prev),
-                phoneKnowsMiss: phoneKnowsMiss, skipped: skippedDays(habit: habit.id, member: AppData.meID))
             guard out.ask else { continue }
-            let away = awayDays(habit: habit.id, isSleep: isSleep, today: todayK)
-            rows.append(MissedPrompt(habitID: habit.id, emoji: habit.emoji, name: habit.name, day: prev,
+            let away = sch.countsInPeriods ? 1 : awayDays(habit: habit.id, isSleep: isSleep, today: todayK)
+            rows.append(MissedPrompt(habitID: habit.id, emoji: habit.emoji, name: habit.name, day: out.missedDay,
                                      lostStreak: out.lostStreak,
-                                     lockedInGroup: dayLockedInGroup(habit: habit.id, day: prev),
-                                     awayDays: away))
+                                     lockedInGroup: dayLockedInGroup(habit: habit.id, day: out.missedDay),
+                                     awayDays: away, period: sch.period))
         }
         return rows
     }
@@ -327,9 +395,9 @@ final class AppModel: ObservableObject, LocalStore {
     /// "Yes, I did it": write a late check-in for the missed day. Allowed only for the immediately previous day, only
     /// until the end of today, and never for a day a group has already locked (rule 3). Marks the day asked either way.
     @discardableResult
-    func backfillMissedDay(habit: Habit.ID) -> Bool {
+    func backfillMissedDay(habit: Habit.ID, day: LocalDay? = nil) -> Bool {
         let isSleep = self.habit(habit)?.sleep != nil
-        let prev = dayKey(for: habit, sleep: isSleep).adding(-1)
+        let prev = day ?? dayKey(for: habit, sleep: isSleep).adding(-1)
         markMissedDayAsked(habit: habit, day: prev)
         guard !dayLockedInGroup(habit: habit, day: prev) else { return false }   // locked in a group: cannot change
         let stamp = now()
@@ -351,8 +419,8 @@ final class AppModel: ObservableObject, LocalStore {
     }
 
     /// "No, I missed it", or "Not now" when the day has passed: record that we asked, so the sheet never repeats.
-    func recordMissedDayLoss(habit: Habit.ID) {
-        markMissedDayAsked(habit: habit, day: dayKey(for: habit, sleep: self.habit(habit)?.sleep != nil).adding(-1))
+    func recordMissedDayLoss(habit: Habit.ID, day: LocalDay? = nil) {
+        markMissedDayAsked(habit: habit, day: day ?? dayKey(for: habit, sleep: self.habit(habit)?.sleep != nil).adding(-1))
     }
 
     private func markMissedDayAsked(habit: Habit.ID, day: LocalDay) {
@@ -383,6 +451,9 @@ final class AppModel: ObservableObject, LocalStore {
     @discardableResult
     func requestException(habit: Habit.ID, day: LocalDay, reason: ExceptionReason, note: String, shareNote: Bool) -> ExceptionResult {
         let note = Limits.clean(note, max: 80)
+        // Only a due day can be excused. A times-per-week habit's every day is eligible, so this blocks only
+        // off-days of a weekday / every-N schedule.
+        guard schedule(of: habit).isDue(day) else { return .denied(tr("That day can’t be excused.")) }
         guard ExceptionRules.canRequestDay(day, today: dayKey(for: habit, sleep: self.habit(habit)?.sleep != nil)) else {
             return .denied(tr("That day can’t be excused."))
         }
@@ -477,7 +548,8 @@ final class AppModel: ObservableObject, LocalStore {
         }
         let people = [me] + others
         let links = people.flatMap { p in
-            habitIDs.map { GroupLink(memberID: p.memberID, habitID: $0, isSleep: habit($0)?.sleep != nil, linkedDay: day) }
+            habitIDs.map { GroupLink(memberID: p.memberID, habitID: $0, isSleep: habit($0)?.sleep != nil, linkedDay: day,
+                                     schedule: habit($0)?.schedule ?? .daily) }
         }
         let group = FriendGroup(name: name, emoji: emoji, createdAt: stamp, createdDay: day, suggestedGoal: suggestedGoal,
                                 members: people, links: links, isDemo: !demoMembers.isEmpty)
@@ -517,7 +589,7 @@ final class AppModel: ObservableObject, LocalStore {
             g.members[i].joinedAt = now()
             g.members[i].joinDay = day
             let mine = g.links(of: AppData.meID).filter { $0.unlinkedDay == nil }
-            g.links += mine.map { GroupLink(memberID: member, habitID: $0.habitID, isSleep: $0.isSleep, linkedDay: day) }
+            g.links += mine.map { GroupLink(memberID: member, habitID: $0.habitID, isSleep: $0.isSleep, linkedDay: day, schedule: $0.schedule) }
         }
     }
 
@@ -534,10 +606,11 @@ final class AppModel: ObservableObject, LocalStore {
     func setLinked(group id: FriendGroup.ID, habit: Habit.ID, _ on: Bool) {
         let day = todayKey
         let isSleep = self.habit(habit)?.sleep != nil
+        let sch = schedule(of: habit)
         editGroup(id) { g in
             let open = g.links.firstIndex { $0.memberID == AppData.meID && $0.habitID == habit && $0.unlinkedDay == nil }
             if on, open == nil {
-                g.links.append(GroupLink(memberID: AppData.meID, habitID: habit, isSleep: isSleep, linkedDay: day))
+                g.links.append(GroupLink(memberID: AppData.meID, habitID: habit, isSleep: isSleep, linkedDay: day, schedule: sch))
             } else if !on, let open {
                 // Linked and unlinked on the same day: it never counted, so drop it.
                 if g.links[open].linkedDay == day { g.links.remove(at: open) } else { g.links[open].unlinkedDay = day }
@@ -623,10 +696,11 @@ final class AppModel: ObservableObject, LocalStore {
                 GroupStreakRules.shownStreak(successDays: successDays(habit: link.habitID, member: m.memberID, sleep: link.isSleep),
                                              today: dayKey(for: link.habitID, sleep: link.isSleep), joinDay: m.joinDay,
                                              showHistory: link.showHistory,
+                                             schedule: linkSchedule(link, member: m.memberID), firstWeekday: firstWeekday,
                                              skipped: skippedDays(habit: link.habitID, member: m.memberID))
             }
             return Standing(member: m, current: shown.max() ?? 0,
-                            best: links.map { best(habit: $0.habitID, member: m.memberID, sleep: $0.isSleep) }.max() ?? 0,
+                            best: links.map { best(habit: $0.habitID, member: m.memberID, sleep: $0.isSleep, schedule: linkSchedule($0, member: m.memberID)) }.max() ?? 0,
                             doneToday: !links.isEmpty && links.allSatisfy { isCheckedInToday(habit: $0.habitID, member: m.memberID, sleep: $0.isSleep) })
         }
         .sorted { ($0.current, $0.best, $1.member.name) > ($1.current, $1.best, $0.member.name) }
