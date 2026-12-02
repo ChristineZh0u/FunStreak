@@ -7,6 +7,8 @@ struct TodayView: View {
     @Binding var selectedTab: Int
     @State private var showingNew = false
     @State private var showNotDue = false
+    /// The bottom safe-area inset (home indicator + the floating tab bar), read from the system, not hard-coded.
+    @State private var tabBarInset: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var vm: TodayViewModel { TodayViewModel(model) }
@@ -37,8 +39,17 @@ struct TodayView: View {
                             familySection()
                         }
                         .padding(.horizontal)
-                        .padding(.bottom, 24)
                     }
+                    // Let the scroll content clear the floating tab bar: read the bottom safe-area inset the system
+                    // reports (home indicator + the floating bar) and inset the scroll content by it. No hard-coded pad.
+                    .background(
+                        GeometryReader { proxy in
+                            Color.clear
+                                .onAppear { tabBarInset = proxy.safeAreaInsets.bottom }
+                                .onChange(of: proxy.safeAreaInsets.bottom) { _, new in tabBarInset = new }
+                        }
+                    )
+                    .contentMargins(.bottom, tabBarInset, for: .scrollContent)
                 }
             }
             .navigationTitle(tr("Today"))

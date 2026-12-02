@@ -40,10 +40,22 @@ final class TodayUITests: XCTestCase {
         let app = launch(seed: "many")
         // Exercise has the longest streak (9 into today); it is the hero habit named under the number.
         XCTAssertTrue(app.staticTexts["DAY STREAK"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["9"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "9 day streak")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Exercise"].firstMatch.waitForExistence(timeout: 5))
         // Several cards are present.
         XCTAssertTrue(app.staticTexts["Read"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Water"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testLastCardScrollsFullyAboveTheFloatingTabBar() {
+        let app = launch(seed: "many")
+        XCTAssertTrue(app.staticTexts["DAY STREAK"].waitForExistence(timeout: 10))
+        // Scroll to the bottom; the last card (solo user -> Invite family) must be fully hittable, not hidden
+        // behind the floating tab bar.
+        let last = app.buttons["Invite family"]
+        var tries = 0
+        while !last.isHittable && tries < 8 { app.swipeUp(); tries += 1 }
+        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        XCTAssertTrue(last.isHittable, "the last card is covered by the floating tab bar")
     }
 }

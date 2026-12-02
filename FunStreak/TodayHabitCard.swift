@@ -95,8 +95,10 @@ struct TodayHabitCard: View {
                 Button(tr("Going to bed")) { check() }.buttonStyle(.borderedProminent).disabled(card.completion == .sleepFailed)
             }
         } else if card.completion == .complete {
+            // Match the green "done" state; green is a system color so it stays readable in light and dark.
             Button(tr("Completed"), systemImage: "checkmark") { check() }   // tap again to undo, as today
                 .buttonStyle(.bordered)
+                .tint(.green)
         } else {
             Button(tr("Complete")) { check() }.buttonStyle(.borderedProminent)
         }
