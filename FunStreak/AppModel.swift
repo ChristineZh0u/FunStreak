@@ -52,8 +52,12 @@ final class AppModel: ObservableObject, LocalStore {
                 if (self.data.savedDays[habit.uuidString] ?? []).contains(day) { return true }
                 return ExceptionRules.excusedDays(self.data.exceptions, habit: habit).contains(day)
             }
-            // A peer's day kept by a save (imported, validated) makes them not counted that group day.
-            return self.data.results.contains { $0.memberID == member && $0.habitID == habit && $0.day == day && $0.saved }
+            // A peer's day kept by a save, or covered by their approved break (both imported, validated), makes them
+            // not counted that group day.
+            if self.data.results.contains(where: { $0.memberID == member && $0.habitID == habit && $0.day == day && $0.saved }) {
+                return true
+            }
+            return self.data.exceptions.contains { $0.ownerID == member && $0.habitID == habit && $0.state == .approved && $0.covers(day) }
         }
         refresh()
         startSharing()
@@ -504,6 +508,9 @@ final class AppModel: ObservableObject, LocalStore {
 
     /// Whether a shared group has already locked a given day for this habit (its member-day is final, D1).
     private func dayLockedInGroup(habit: Habit.ID, day: LocalDay) -> Bool {
+        // A day that has not ended yet can't be final (memberDay reports not-counted future days as "final" for the
+        // ledger, which is not a lock).
+        guard day < todayKey else { return false }
         let index = GroupStreakRules.index(effectiveResults)
         for g in data.groups where g.remote != nil {
             guard let me = g.members.first(where: \.isMe),
@@ -610,9 +617,106 @@ final class AppModel: ObservableObject, LocalStore {
         data.groups.contains { g in g.remote != nil && g.links(of: AppData.meID).contains { $0.habitID == habit && $0.unlinkedDay == nil } }
     }
 
-    /// How many excused days this habit has used in the rolling 90-day window, and the cap.
-    func excusedUsage(_ habit: Habit.ID) -> (used: Int, cap: Int) {
-        (ExceptionRules.usedInWindow(data.exceptions, habit: habit, today: todayKey), ExceptionRules.maxExcusedPer90Days)
+    /// The excused-day allowance for a habit: used, left, and when the next day comes back (pure numbers).
+    func allowance(_ habit: Habit.ID) -> ExceptionRules.Allowance {
+        ExceptionRules.allowance(myExceptions, habit: habit, today: todayKey)
+    }
+
+    /// My own exceptions (imported peers' exceptions carry an owner and never count against my allowance).
+    private var myExceptions: [StreakException] { data.exceptions.filter { $0.ownerID == nil } }
+
+    /// Planned breaks (and future excused days) that are not over yet, soonest first. Declined ones stay listed so the
+    /// owner sees the group's answer.
+    func upcomingBreaks(_ habit: Habit.ID) -> [StreakException] {
+        myExceptions.filter { $0.habitID == habit && $0.endDay >= todayKey }.sorted { $0.startDay < $1.startDay }
+    }
+
+    /// A group must approve new excused days unless the habit is personal or I am the only real member everywhere.
+    private func needsGroupApproval(_ habit: Habit.ID) -> Bool {
+        isHabitShared(habit) && !data.groups.allSatisfy { g in
+            g.remote == nil || !g.links(of: AppData.meID).contains { $0.habitID == habit && $0.unlinkedDay == nil }
+                || g.members.filter { $0.state == .approved && !$0.isDemo }.count <= 1
+        }
+    }
+
+    private func lockedDays(_ habit: Habit.ID, from: LocalDay, to: LocalDay) -> Set<LocalDay> {
+        guard from <= to else { return [] }
+        return Set((0...from.days(to: to)).map { from.adding($0) }.filter { dayLockedInGroup(habit: habit, day: $0) })
+    }
+
+    private func editErrorText(_ e: ExceptionRules.BreakEditError) -> String {
+        switch e {
+        case .pastDaysLocked: tr("Days that already passed can’t be changed.")
+        case .backwards: tr("The end can’t be before the start.")
+        case .tooLong: tr("A break can be at most 14 days.")
+        case .tooFarAhead: tr("A break can’t start more than 60 days ahead.")
+        case .overCap: tr("That’s more excused days than you have left.")
+        case .overlap: tr("This overlaps another break.")
+        case .finalInGroup: tr("This day is already locked in the group.")
+        case .alreadyOver: tr("This break is already over.")
+        }
+    }
+
+    /// Edit a break's dates and reason. Freed days go back to the allowance at once. For a group habit the original
+    /// record keeps the days that stayed (and their approval); added days become a new request the group answers.
+    @discardableResult
+    func editBreak(_ id: UUID, start: LocalDay, end: LocalDay, reason: ExceptionReason) -> ExceptionResult {
+        guard let e = myExceptions.first(where: { $0.id == id }) else { return .denied(tr("This break is already over.")) }
+        let locked = lockedDays(e.habitID, from: min(e.startDay, start), to: max(e.endDay, end))
+        switch ExceptionRules.editBreak(e, newStart: start, newEnd: end, today: todayKey, exceptions: myExceptions, lockedDays: locked) {
+        case .failure(let err): return .denied(editErrorText(err))
+        case .success(let change):
+            let group = needsGroupApproval(e.habitID) && !change.added.isEmpty && e.state == .approved
+            commit { d in
+                guard let i = d.exceptions.firstIndex(where: { $0.id == id }) else { return }
+                d.exceptions[i].reason = reason
+                if group {
+                    // Keep the approved part (old ∩ new); request each new run of added days separately.
+                    let kept = Set(d.exceptions[i].daySet).subtracting(change.removed)
+                    if let lo = kept.min(), let hi = kept.max() { d.exceptions[i].startDay = lo; d.exceptions[i].endDay = hi }
+                    else { d.exceptions.remove(at: i) }
+                    for run in Self.runs(change.added) {
+                        d.exceptions.append(StreakException(habitID: e.habitID, startDay: run.lowerBound, endDay: run.upperBound,
+                                                            reason: reason, note: e.note, shareNote: e.shareNote, state: .pending,
+                                                            requestedAt: now(), timeZoneID: timeZone.identifier))
+                    }
+                } else {
+                    d.exceptions[i].startDay = start
+                    d.exceptions[i].endDay = end
+                    if !needsGroupApproval(e.habitID) { d.exceptions[i].state = .approved }
+                }
+            }
+            scheduleSharingSync()
+            // Still waiting for the group (an extension, or an edit of a request not answered yet).
+            return group || (needsGroupApproval(e.habitID) && e.state == .pending) ? .requested : .granted
+        }
+    }
+
+    /// Cancel a break. A future break disappears; a started one ends yesterday. Withdrawing needs no approval.
+    @discardableResult
+    func cancelBreak(_ id: UUID) -> ExceptionResult {
+        guard let e = myExceptions.first(where: { $0.id == id }) else { return .denied(tr("This break is already over.")) }
+        let locked = lockedDays(e.habitID, from: max(e.startDay, todayKey), to: e.endDay)
+        switch ExceptionRules.cancelBreak(e, today: todayKey, lockedDays: locked) {
+        case .failure(let err): return .denied(editErrorText(err))
+        case .success(let change):
+            commit { d in
+                guard let i = d.exceptions.firstIndex(where: { $0.id == id }) else { return }
+                if let end = change.end { d.exceptions[i].endDay = end } else { d.exceptions.remove(at: i) }
+            }
+            scheduleSharingSync()
+            return .granted
+        }
+    }
+
+    /// Contiguous runs of days, oldest first.
+    private static func runs(_ days: Set<LocalDay>) -> [ClosedRange<LocalDay>] {
+        var out: [ClosedRange<LocalDay>] = []
+        for d in days.sorted() {
+            if let last = out.last, last.upperBound.adding(1) == d { out[out.count - 1] = last.lowerBound...d }
+            else { out.append(d...d) }
+        }
+        return out
     }
 
     enum ExceptionResult: Equatable { case granted, requested, autoApproved, denied(String) }
@@ -643,6 +747,7 @@ final class AppModel: ObservableObject, LocalStore {
             case .tooFarAhead: tr("A break can’t start more than 60 days ahead.")
             case .backwards, .inThePast: tr("Pick a start day today or later.")
             case .overCap: tr("You’ve used all your excused days.")
+            case .overlap: tr("This overlaps another break.")
             }
             return .denied(text)
         }

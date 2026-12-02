@@ -72,6 +72,54 @@ final class TodayUITests: XCTestCase {
         XCTAssertTrue(kept.waitForExistence(timeout: 5))
     }
 
+    func testPlanEditAndCancelABreak() {
+        let app = launch(seed: "one")
+        XCTAssertTrue(app.staticTexts["DAY STREAK"].waitForExistence(timeout: 10))
+        // Open the habit (tap the card's name area) and plan a one-day break starting today.
+        let card = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Exercise'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)).tap()
+        let menu = app.buttons["habit-menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.tap()
+        app.buttons["Plan a break"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Plan a break"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["All 14 available."].exists)
+        app.navigationBars["Plan a break"].buttons["Save"].tap()
+
+        // It is listed under Upcoming breaks; open it and make it two days.
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'break-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["1 day"].exists)
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Edit break"].waitForExistence(timeout: 5))
+        app.datePickers["edit-break-end"].tap()
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US"); f.dateFormat = "MMMM d"
+        let day = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", f.string(from: tomorrow))).firstMatch
+        if !day.waitForExistence(timeout: 3) { app.buttons["Next Month"].firstMatch.tap() }   // tomorrow is next month
+        XCTAssertTrue(day.waitForExistence(timeout: 5))
+        day.tap()
+        let closePopup = app.buttons["PopoverDismissRegion"]                               // close the calendar only
+        if closePopup.waitForExistence(timeout: 3) { closePopup.tap() }
+        let save = app.navigationBars["Edit break"].buttons["Save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        if !app.staticTexts["2 days"].waitForExistence(timeout: 5) { print("TREE-DUMP-BEGIN\n\(app.debugDescription)\nTREE-DUMP-END") }
+        XCTAssertTrue(app.staticTexts["2 days"].exists)
+
+        // Cancel it, with the confirmation.
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Edit break"].waitForExistence(timeout: 5))
+        app.buttons["Cancel break"].firstMatch.tap()
+        // The dialog's own "Cancel break" is the hittable one (the form's button sits behind the dialog).
+        // The confirmation is its own sheet ("Cancel this break?"), shown over the form.
+        let dialogButton = app.sheets["Cancel this break?"].buttons["Cancel break"]
+        XCTAssertTrue(dialogButton.waitForExistence(timeout: 5))
+        dialogButton.tap()
+        XCTAssertFalse(row.waitForExistence(timeout: 3))
+    }
+
     func testLastCardScrollsFullyAboveTheFloatingTabBar() {
         let app = launch(seed: "many")
         XCTAssertTrue(app.staticTexts["DAY STREAK"].waitForExistence(timeout: 10))

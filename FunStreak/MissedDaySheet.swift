@@ -150,11 +150,15 @@ struct ExceptionChooserSheet: View {
                         Toggle(tr("Share this note with the group"), isOn: $shareNote)
                     }
                 } footer: {
-                    if isShared {
-                        Text(tr("The group sees only the reason unless you share the note."))
-                    } else {
-                        let usage = model.excusedUsage(prompt.habitID)
-                        Text(tr("\(usage.used) of 14 used"))
+                    VStack(alignment: .leading, spacing: 4) {
+                        // This spends one excused day, so say how many are left (or when the next one comes back).
+                        let a = model.allowance(prompt.habitID)
+                        if a.left > 0 {
+                            Text(tr("\(a.left) excused days left"))
+                        } else if let refill = a.nextRefill {
+                            Text(tr("No excused days left. The next one comes back on \(dayText(refill))."))
+                        }
+                        if isShared { Text(tr("The group sees only the reason unless you share the note.")) }
                     }
                 }
                 if let message { Section { Text(verbatim: message).foregroundStyle(.secondary) } }

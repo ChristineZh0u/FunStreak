@@ -128,6 +128,7 @@ struct TodayViewModel {
 
     /// The flame look for the hero: done when the hero habit is complete today, at-risk after the risk hour, else normal.
     private func heroFlame(_ c: HabitCard) -> FlameState {
+        if c.exceptionTag == .excused { return .ice }          // a break day: the streak is safe, not done
         if c.completion == .complete { return .done }
         if c.atRisk { return .atRisk }
         return .normal
@@ -142,8 +143,10 @@ struct TodayViewModel {
         let progress = model.periodProgress(habit: habit.id)
         let completion = completion(habit, due: due, isSleep: isSleep, progress: progress)
         let completed = completion == .complete
-        let atRisk = AtRiskPolicy.isAtRisk(due: due, completedToday: completed, currentStreak: streak,
-                                           now: model.todayNow, calendar: model.todayCalendar)
+        let excused = model.exceptionTag(habit: habit.id) == .excused
+        // An excused day is never at risk: the break keeps the streak safe.
+        let atRisk = !excused && AtRiskPolicy.isAtRisk(due: due, completedToday: completed, currentStreak: streak,
+                                                       now: model.todayNow, calendar: model.todayCalendar)
         return HabitCard(id: habit.id, emoji: habit.emoji, name: habit.name, streak: streak,
                          unit: Unit(model.streakPeriod(habit: habit.id)), completion: completion,
                          dueToday: due, atRisk: atRisk, isSleep: isSleep,

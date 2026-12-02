@@ -57,8 +57,18 @@ struct StreakException: Codable, Hashable, Identifiable {
     var requestedAt: Date
     var timeZoneID: String
 
+    /// The group member who owns this exception, for one imported from a peer's zone. Nil for my own (absent in
+    /// older data).
+    var ownerID: UUID?
+
     /// Whether this exception covers a given day.
     func covers(_ day: LocalDay) -> Bool { day >= startDay && day <= endDay }
+
+    /// Every day this exception covers.
+    var daySet: [LocalDay] {
+        guard startDay <= endDay else { return [] }
+        return (0...startDay.days(to: endDay)).map { startDay.adding($0) }
+    }
 }
 
 /// One result per member, habit and local day. Sleep habits use the night key (the evening the night starts).

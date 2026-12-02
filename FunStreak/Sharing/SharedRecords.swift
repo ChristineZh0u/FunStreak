@@ -21,6 +21,31 @@ enum Kind {
     static let hubAnnounce = "hubAnnounce"
     static let end = "end"
     static let removalAck = "removalAck"
+    /// A member's own excused days / planned break (new kind: older phones skip unknown kinds).
+    static let exception = "exception"
+}
+
+/// One of a member's exceptions or planned breaks, published in their own zone. Only the reason icon and word are
+/// shown to the group; the note travels only when the member chose to share it.
+struct ExceptionPayload: Codable, Equatable {
+    var id: UUID
+    var habitID: UUID
+    var startDay: LocalDay
+    var endDay: LocalDay
+    var reason: String      // ExceptionReason raw value; an unknown value is dropped on import
+    var state: String       // ExceptionState raw value
+    var note: String?       // present only when shared
+
+    /// Validates a payload from another member's zone into a local exception owned by `owner`, or nil.
+    func validated(owner: UUID, joinDay: LocalDay, today: LocalDay, now: Date) -> StreakException? {
+        guard let reason = ExceptionReason(rawValue: reason), let state = ExceptionState(rawValue: state),
+              startDay <= endDay, startDay.days(to: endDay) < ExceptionRules.maxBreakLength,
+              startDay >= joinDay.adding(-400), endDay <= today.adding(ExceptionRules.maxBreakLeadDays + ExceptionRules.maxBreakLength)
+        else { return nil }
+        let clean = note.map { Limits.clean($0, max: 80) } ?? ""
+        return StreakException(id: id, habitID: habitID, startDay: startDay, endDay: endDay, reason: reason, note: clean,
+                               shareNote: note != nil, state: state, requestedAt: now, timeZoneID: "UTC", ownerID: owner)
+    }
 }
 
 /// A stable short key for a person, safe inside zone and record names.
@@ -61,6 +86,7 @@ enum Names {
     static let hubAnnounce = "hub"
     static let end = "end"
     static func removalAck(_ u: UserID) -> String { "ack-\(UserKey.hex(u))" }
+    static func exception(_ id: UUID) -> String { "exc-\(id.uuidString.lowercased())" }
 }
 
 struct GroupInfo: Codable, Equatable {

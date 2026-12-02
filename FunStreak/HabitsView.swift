@@ -154,8 +154,13 @@ struct HabitDetailView: View {
                     Text(verbatim: progressLabel(prog)).font(.callout).foregroundStyle(.secondary)
                 }
                 Text(verbatim: bestStreakLabel(model: model, habit: habitID)).font(.headline)
-                let usage = model.excusedUsage(habitID)
-                Text(tr("\(usage.used) of 14 used")).font(.caption).foregroundStyle(.secondary)
+                if !model.upcomingBreaks(habitID).isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(tr("Upcoming breaks")).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        UpcomingBreaksList(habitID: habitID)
+                    }
+                    .padding(.horizontal, 24)
+                }
                 Spacer()
             }
             .frame(maxWidth: .infinity)
@@ -167,6 +172,7 @@ struct HabitDetailView: View {
                     Button(tr("Plan a break"), systemImage: "calendar.badge.clock") { planningBreak = true }
                     Button(tr("Delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }
                 } label: { Image(systemName: "ellipsis.circle") }
+                    .accessibilityIdentifier("habit-menu")
             }
             .sheet(isPresented: $planningBreak) { PlanBreakSheet(habitID: habitID).environmentObject(model) }
             .navigationDestination(isPresented: $editing) { HabitEditor(habit: habit) }
@@ -246,13 +252,31 @@ struct PlanBreakSheet: View {
 
     private var isShared: Bool { model.isHabitShared(habitID) }
 
+    /// The longest break allowed now: 14 days, or fewer when fewer excused days are left.
+    private var maxLength: Int { min(ExceptionRules.maxBreakLength, model.allowance(habitID).left) }
+
+    /// The end picker stops at the longest break allowed from the chosen start.
+    private var endRange: ClosedRange<Date> {
+        let to = LocalDay(start, in: model.timeZone).adding(max(0, maxLength - 1)).start(in: model.timeZone)
+        return start...max(start, to)
+    }
+
     var body: some View {
         NavigationStack {
             Form {
+                Section { AllowanceSummary(allowance: model.allowance(habitID)) }
                 Section {
                     DatePicker(tr("From"), selection: $start, displayedComponents: .date)
-                    DatePicker(tr("To"), selection: $end, in: start..., displayedComponents: .date)
+                    DatePicker(tr("To"), selection: $end, in: endRange, displayedComponents: .date)
+                        .accessibilityIdentifier("plan-break-end")
+                } footer: {
+                    if maxLength == 1 {
+                        Text(tr("1 day left, so your break can be at most 1 day"))
+                    } else if maxLength < ExceptionRules.maxBreakLength {
+                        Text(tr("\(maxLength) days left, so your break can be at most \(maxLength) days"))
+                    }
                 }
+                Section(tr("Upcoming breaks")) { UpcomingBreaksList(habitID: habitID) }
                 Section {
                     Picker(tr("Reason"), selection: $reason) {
                         ForEach(ExceptionReason.allCases, id: \.self) { r in
@@ -264,11 +288,8 @@ struct PlanBreakSheet: View {
                     TextField(tr("Note (optional)"), text: $note, axis: .vertical)
                         .onChange(of: note) { _, v in if v.count > 80 { note = String(v.prefix(80)) } }
                     if isShared { Toggle(tr("Share this note with the group"), isOn: $shareNote) }
-                } footer: {
-                    let usage = model.excusedUsage(habitID)
-                    Text(tr("\(usage.used) of 14 used"))
                 }
-                if let message { Section { Text(verbatim: message).foregroundStyle(.secondary) } }
+                if let message { Section { Text(verbatim: message).foregroundStyle(.orange) } }
             }
             .navigationTitle(Text(tr("Plan a break")))
             .navigationBarTitleDisplayMode(.inline)

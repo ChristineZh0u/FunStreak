@@ -73,6 +73,7 @@ struct TodayHabitCard: View {
         case .sleepPending: return tr("Sleeping. Your streak is settled in the morning.")
         case .sleepFailed: return tr("📱 Phone used after bedtime")
         case .incomplete:
+            if card.exceptionTag == .excused { return tr("Excused today. Your streak is safe.") }
             if !card.dueToday { return tr("Not due today.") }
             return card.isSleep ? tr("Go to bed on time to keep it alive.") : tr("Complete today to keep it alive.")
         }

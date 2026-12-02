@@ -464,6 +464,13 @@ final class GroupSharing {
                     habitID: res.habitID, day: res.day, status: res.status, updatedAt: coarse,
                     timeZoneID: res.timeZoneID, settled: res.settled, saved: res.saved ? true : nil)))
             }
+            // My exceptions and planned breaks for this habit (recent and upcoming). A cancelled break is no longer
+            // wanted, so its record is deleted below and members see the change.
+            for e in store.snapshot.exceptions where e.ownerID == nil && e.habitID == l.habitID && e.endDay >= today.adding(-90) {
+                add(Names.exception(e.id), Kind.exception, SharedCodec.encode(ExceptionPayload(
+                    id: e.id, habitID: e.habitID, startDay: e.startDay, endDay: e.endDay, reason: e.reason.rawValue,
+                    state: e.state.rawValue, note: e.shareNote && !e.note.isEmpty ? e.note : nil)))
+            }
             // Days kept by a streak save (my own, held in AppData.savedDays). Published as a settled miss + saved flag:
             // a peer from before the feature reads a miss (version-safe); a new peer treats me as not counted that day.
             for day in (store.snapshot.savedDays[l.habitID.uuidString] ?? []) {
@@ -479,7 +486,8 @@ final class GroupSharing {
         // No flame days in a member zone: a member must not be able to publish a flame record (review point 2).
         // Each phone computes the ledger from results; the owner alone writes the shared ledger, into the hub (below).
         let toSave = wanted.values.filter { byName[$0.name]?.payload != $0.payload }
-        let stale = existing.filter { ($0.kind == Kind.result || $0.kind == Kind.link || $0.kind == Kind.flameDay) && wanted[$0.name] == nil }.map(\.name)
+        let stale = existing.filter { ($0.kind == Kind.result || $0.kind == Kind.link || $0.kind == Kind.flameDay
+                                       || $0.kind == Kind.exception) && wanted[$0.name] == nil }.map(\.name)
         if !toSave.isEmpty { try await backend.save(Array(toSave)) }
         if !stale.isEmpty { try await backend.delete(stale, in: r.myZone) }
 
@@ -507,6 +515,7 @@ final class GroupSharing {
         var members: [Membership] = []
         var links: [GroupLink] = []
         var results: [DayResult] = []
+        var exceptions: [StreakException] = []
         // History from before this phone joined comes only from the hub owner's ledger, range-checked (review points 2, 9).
         var flame: [LocalDay: FlameDay] = [:]
         for f in g.ledger { flame[f.day] = f }
@@ -541,6 +550,12 @@ final class GroupSharing {
                                                    unlinkedDay: l.unlinkedDay, showHistory: l.showHistory,
                                                    name: Limits.clean(l.name, max: 40), emoji: Limits.emoji(l.emoji, fallback: "⭐"),
                                                    schedule: (l.schedule ?? .daily).validated()))
+                        }
+                    case Kind.exception where exceptions.count < 200:
+                        // Read only from the member's own zone (creator and last modifier checked above), validated.
+                        if let p: ExceptionPayload = SharedCodec.decode(rec.payload),
+                           let exc = p.validated(owner: mid, joinDay: e.joinDay, today: today, now: now()) {
+                            exceptions.append(exc)
                         }
                     case Kind.result where results.count < Limits.recordsPerZone:
                         if let p: ResultPayload = SharedCodec.decode(rec.payload), Limits.plausibleDay(p.day, joinDay: e.joinDay, today: today) {
@@ -577,6 +592,9 @@ final class GroupSharing {
             d.groups[i].links.removeAll { leftIDs.contains($0.memberID) }
             let usedElsewhere = Set(d.groups.enumerated().filter { $0.offset != i }.flatMap { $0.element.links.map(\.memberID) })
             d.results.removeAll { leftIDs.contains($0.memberID) && !usedElsewhere.contains($0.memberID) }
+            // Members' exceptions: replace what this group's members published (a cancelled break disappears).
+            d.exceptions.removeAll { e in e.ownerID.map { remoteIDs.contains($0) || leftIDs.contains($0) } ?? false }
+            d.exceptions += exceptions
             if let info {
                 d.groups[i].name = Limits.clean(info.name, max: 40)
                 d.groups[i].emoji = Limits.emoji(info.emoji, fallback: "👨‍👩‍👧")

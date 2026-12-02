@@ -17,6 +17,22 @@
         }
       }
     },
+    "%@ days come back on %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ days come back on %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 天将于 %2$@ 退回"
+          }
+        }
+      }
+    },
     "%@ wants to join": {
       "localizations": {
         "en": {
@@ -126,6 +142,124 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld 天连续打卡"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld days": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld days"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld 天"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld days left, so your break can be at most %lld days": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld days left, so your break can be at most %lld days"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只剩 %1$lld 天，所以这次休息最多 %2$lld 天"
+          }
+        }
+      }
+    },
+    "%lld excused days left": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld excused day left"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld excused days left"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "还剩 %lld 天请假"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld left": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld left"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld left"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "剩余 %lld 天"
                 }
               }
             }
@@ -585,6 +719,22 @@
         }
       }
     },
+    "1 day left, so your break can be at most 1 day": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 day left, so your break can be at most 1 day"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只剩 1 天，所以这次休息最多 1 天"
+          }
+        }
+      }
+    },
     "A break can be at most 14 days.": {
       "localizations": {
         "en": {
@@ -761,6 +911,38 @@
         }
       }
     },
+    "All 14 available.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All 14 available."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "14 天全部可用。"
+          }
+        }
+      }
+    },
+    "All its days go back to your allowance.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All its days go back to your allowance."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次休息的所有天数都会退回你的额度。"
+          }
+        }
+      }
+    },
     "Allow": {
       "localizations": {
         "en": {
@@ -805,6 +987,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "批准"
+          }
+        }
+      }
+    },
+    "Approved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已批准"
           }
         }
       }
@@ -1163,6 +1361,22 @@
         }
       }
     },
+    "Cancel break": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel break"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消休息"
+          }
+        }
+      }
+    },
     "Cancel request": {
       "localizations": {
         "en": {
@@ -1175,6 +1389,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消申请"
+          }
+        }
+      }
+    },
+    "Cancel this break?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel this break?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消这次休息？"
           }
         }
       }
@@ -1291,6 +1521,22 @@
         }
       }
     },
+    "Close": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        }
+      }
+    },
     "Complete": {
       "localizations": {
         "en": {
@@ -1387,6 +1633,22 @@
         }
       }
     },
+    "Days that already passed can’t be changed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Days that already passed can’t be changed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已经过去的日子不能修改。"
+          }
+        }
+      }
+    },
     "Decline": {
       "localizations": {
         "en": {
@@ -1399,6 +1661,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "拒绝"
+          }
+        }
+      }
+    },
+    "Declined": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Declined"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已拒绝"
           }
         }
       }
@@ -1575,6 +1853,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "编辑"
+          }
+        }
+      }
+    },
+    "Edit break": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit break"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改休息"
           }
         }
       }
@@ -1769,6 +2063,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "例外申请"
+          }
+        }
+      }
+    },
+    "Excused days keep your streak safe on vacation, emergencies or sick days. Each one comes back 90 days after you used it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excused days keep your streak safe on vacation, emergencies or sick days. Each one comes back 90 days after you used it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请假天数会在休假、紧急情况或生病时保住你的连续打卡。每一天会在使用 90 天后退回。"
+          }
+        }
+      }
+    },
+    "Excused days: %lld of 14 used in the last 90 days": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excused days: %lld of 14 used in the last 90 days"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请假天数：最近 90 天已用 %lld / 14"
+          }
+        }
+      }
+    },
+    "Excused today. Your streak is safe.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excused today. Your streak is safe."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天请假，连续打卡是安全的。"
           }
         }
       }
@@ -2605,6 +2947,22 @@
         }
       }
     },
+    "Next day comes back on %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next day comes back on %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一天将于 %@ 退回"
+          }
+        }
+      }
+    },
     "No": {
       "localizations": {
         "en": {
@@ -2637,6 +2995,22 @@
         }
       }
     },
+    "No breaks planned.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No breaks planned."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有安排休息。"
+          }
+        }
+      }
+    },
     "No emoji found": {
       "localizations": {
         "en": {
@@ -2649,6 +3023,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有找到表情"
+          }
+        }
+      }
+    },
+    "No excused days left. The next one comes back on %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No excused days left. The next one comes back on %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请假天数已用完。下一天将于 %@ 退回。"
           }
         }
       }
@@ -3919,6 +4309,38 @@
         }
       }
     },
+    "That’s more excused days than you have left.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That’s more excused days than you have left."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这超过了你剩余的请假天数。"
+          }
+        }
+      }
+    },
+    "The end can’t be before the start.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The end can’t be before the start."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束日期不能早于开始日期。"
+          }
+        }
+      }
+    },
     "The group did not let you in.": {
       "localizations": {
         "en": {
@@ -3963,6 +4385,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "每个人的手机同步后，对方就会失去访问权限。他们在这个小组里的记录会被删除。"
+          }
+        }
+      }
+    },
+    "This break is already over.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This break is already over."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次休息已经结束。"
           }
         }
       }
@@ -4027,6 +4465,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "这个链接已经失效了，请向对方要一个新的。"
+          }
+        }
+      }
+    },
+    "This overlaps another break.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This overlaps another break."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与另一次休息重叠。"
           }
         }
       }
@@ -4127,6 +4581,22 @@
         }
       }
     },
+    "Today and later days are freed. Days that already passed stay excused.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today and later days are freed. Days that already passed stay excused."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天及以后的天数会被释放。已经过去的日子仍算请假。"
+          }
+        }
+      }
+    },
     "Type one emoji, not letters or numbers.": {
       "localizations": {
         "en": {
@@ -4171,6 +4641,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "撤销今天的打卡"
+          }
+        }
+      }
+    },
+    "Upcoming breaks": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upcoming breaks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即将到来的休息"
           }
         }
       }
@@ -4317,6 +4803,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待小组里的人让你加入。"
+          }
+        }
+      }
+    },
+    "Waiting for the group": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for the group"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待群组回复"
           }
         }
       }

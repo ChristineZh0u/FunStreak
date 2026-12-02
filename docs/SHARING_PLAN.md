@@ -659,3 +659,43 @@ The hero cross-fades between states (no animation with Reduce Motion); 🔥 is a
 - The ice "saved" tag shows where Today shows the day (cards); there is no per-day history list or per-day group chip
   yet, so the group's per-member ice icon for a past day is not drawn (the not-counted effect is).
 - At the cap, a milestone reached still counts as earned for that run (it does not wait for a free slot).
+
+## 18. Excused-day allowance and editable breaks (v2.8)
+
+### 18.1 Allowance, stated where it is spent
+The "N of 14 used" line is gone from the habit screen. The numbers live in `ExceptionRules.allowance` (used, left,
+next refill date, refill count) and are shown only where excused days are spent:
+- **Plan a break**: "Excused days: 3 of 14 used in the last 90 days", "11 left", "Next day comes back on <date>"
+  ("All 14 available." when none are used), and a one-line explanation. A counted day comes back 90 days after it.
+  When fewer than 14 are left the end-date picker stops at the most allowed ("5 days left, so your break can be at
+  most 5 days").
+- **Request an exception** (missed-day sheet): "11 excused days left", or at the cap "No excused days left. The next
+  one comes back on <date>."
+Each excused day comes back on its own date, so two days can only come back on the same date if they are the same day;
+the "N days come back on <date>" wording is kept for that case.
+
+### 18.2 Upcoming breaks: edit and cancel
+Listed on the habit screen and in Plan a break (dates, reason icon, days, and for group habits Approved / Waiting for
+the group / Declined). Tap one to change its dates and reason, or cancel it (with a confirmation). Pure rules in
+`ExceptionRules.editBreak` / `cancelBreak`:
+- Days before today are locked. A started break keeps its start; cancelling it ends it yesterday (today and later
+  freed). Freed days go back to the allowance at once; past excused days keep counting until their 90-day refill.
+- Same limits as creating (14 days, 60 days ahead, within the allowance), and no two breaks of a habit may overlap.
+- A day already final in a group can't be changed. (Fixed on the way: a day that has not ended was wrongly reported as
+  "locked in the group", because the ledger treats not-counted future days as final.)
+- Group habits: shortening or cancelling withdraws days at once (no approval). Extending keeps the approved part and
+  makes a new request only for the added days, shown as its own row.
+
+### 18.3 Breaks reach the group
+A member's own exceptions and breaks are now published in their member zone as a new record kind `exception`
+(older phones skip unknown kinds). Importing reads them only from that member's own zone (creator and last modifier
+are the member), validates them (known reason and state, at most 14 days, plausible dates, note cut to 80 and present
+only if shared), and replaces that member's previous set, so a cancelled break disappears. A peer's approved break makes
+them "not counted" for those group days. Still TODO from §14: an approve/decline given on another member's phone is not
+yet sent back; answers are local.
+
+### 18.4 Vacation days never count toward the streak
+Checked by `BreakModelTests.testBreakDaysNeverCountTowardTheStreak`: a 20-day streak, a 5-day break, then one done
+day gives 21; on a break day the card and hero show the ice flame and "excused", never done, and the day is not at
+risk. Today a check-in ON a break day does count as a done day (it adds one); documented by
+`testCheckInOnABreakDayCountsAsDoneToday`, not changed.
