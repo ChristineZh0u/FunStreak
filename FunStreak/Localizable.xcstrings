@@ -1227,6 +1227,22 @@
         }
       }
     },
+    "Choose emoji": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose emoji"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择表情"
+          }
+        }
+      }
+    },
     "Choose the apps to watch to turn the phone check on.": {
       "localizations": {
         "en": {
@@ -1239,6 +1255,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "请选择要监测的应用来开启手机检查。"
+          }
+        }
+      }
+    },
+    "Chosen emoji: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chosen emoji: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选表情：%@"
           }
         }
       }
@@ -1595,6 +1627,22 @@
         }
       }
     },
+    "Emoji: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emoji: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表情：%@"
+          }
+        }
+      }
+    },
     "End group": {
       "localizations": {
         "en": {
@@ -1737,6 +1785,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "家人"
+          }
+        }
+      }
+    },
+    "Family & friends": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Family & friends"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "家人与朋友"
+          }
+        }
+      }
+    },
+    "Food & drink": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Food & drink"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "饮食"
           }
         }
       }
@@ -1993,6 +2073,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "习惯"
+          }
+        }
+      }
+    },
+    "Health & fitness": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Health & fitness"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "健康与运动"
+          }
+        }
+      }
+    },
+    "Hobbies & creative": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hobbies & creative"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "爱好与创作"
+          }
+        }
+      }
+    },
+    "Home & chores": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home & chores"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "家务"
           }
         }
       }
@@ -2349,6 +2477,22 @@
         }
       }
     },
+    "Mind & learning": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mind & learning"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "思维与学习"
+          }
+        }
+      }
+    },
     "Missed": {
       "localizations": {
         "en": {
@@ -2361,6 +2505,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "未完成"
+          }
+        }
+      }
+    },
+    "Money & work": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Money & work"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "财务与工作"
           }
         }
       }
@@ -2393,6 +2553,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "名称"
+          }
+        }
+      }
+    },
+    "Nature & outdoors": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nature & outdoors"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自然与户外"
           }
         }
       }
@@ -2457,6 +2633,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "还没有选择应用"
+          }
+        }
+      }
+    },
+    "No emoji found": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No emoji found"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有找到表情"
           }
         }
       }
@@ -2943,6 +3135,22 @@
         }
       }
     },
+    "Recent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近使用"
+          }
+        }
+      }
+    },
     "Removal pending": {
       "localizations": {
         "en": {
@@ -3167,6 +3375,22 @@
         }
       }
     },
+    "Search emoji": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search emoji"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索表情"
+          }
+        }
+      }
+    },
     "See all groups": {
       "localizations": {
         "en": {
@@ -3375,6 +3599,22 @@
         }
       }
     },
+    "Sleep & rest": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep & rest"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "睡眠与休息"
+          }
+        }
+      }
+    },
     "Sleep before 11pm": {
       "localizations": {
         "en": {
@@ -3563,6 +3803,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "推荐目标"
+          }
+        }
+      }
+    },
+    "Symbols": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Symbols"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "符号"
           }
         }
       }
@@ -3867,6 +4123,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "今天"
+          }
+        }
+      }
+    },
+    "Type one emoji, not letters or numbers.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type one emoji, not letters or numbers."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入一个表情，不要输入字母或数字。"
+          }
+        }
+      }
+    },
+    "Type your own": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type your own"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自己输入"
           }
         }
       }

@@ -124,7 +124,8 @@ final class GroupSharing {
         let stamp = now()
         let membership = Membership(memberID: AppData.meID, name: AppData.me.name, joinedAt: stamp, joinDay: today, state: .pending,
                                     userID: me, timeZoneID: timeZone.identifier)
-        let g = FriendGroup(id: gid, name: info.name, emoji: info.emoji, createdAt: stamp, createdDay: today,
+        let g = FriendGroup(id: gid, name: Limits.clean(info.name, max: 40), emoji: Limits.emoji(info.emoji, fallback: "👨‍👩‍👧"),
+                            createdAt: stamp, createdDay: today,
                             members: [membership],
                             remote: RemoteGroup(myUserID: me, ownerUserID: door.owner, role: .joiner, joinState: .requested,
                                                 myZone: mine, myShareURL: myURL.absoluteString, doorZone: door))
@@ -538,7 +539,7 @@ final class GroupSharing {
                             // Validate and limit the schedule like any other payload from another person's zone.
                             links.append(GroupLink(memberID: mid, habitID: l.habitID, isSleep: l.isSleep, linkedDay: l.linkedDay,
                                                    unlinkedDay: l.unlinkedDay, showHistory: l.showHistory,
-                                                   name: Limits.clean(l.name, max: 40), emoji: Limits.clean(l.emoji, max: 8),
+                                                   name: Limits.clean(l.name, max: 40), emoji: Limits.emoji(l.emoji, fallback: "⭐"),
                                                    schedule: (l.schedule ?? .daily).validated()))
                         }
                     case Kind.result where results.count < Limits.recordsPerZone:
@@ -576,7 +577,11 @@ final class GroupSharing {
             d.groups[i].links.removeAll { leftIDs.contains($0.memberID) }
             let usedElsewhere = Set(d.groups.enumerated().filter { $0.offset != i }.flatMap { $0.element.links.map(\.memberID) })
             d.results.removeAll { leftIDs.contains($0.memberID) && !usedElsewhere.contains($0.memberID) }
-            if let info { d.groups[i].name = info.name; d.groups[i].emoji = info.emoji; d.groups[i].suggestedGoal = info.goal }
+            if let info {
+                d.groups[i].name = Limits.clean(info.name, max: 40)
+                d.groups[i].emoji = Limits.emoji(info.emoji, fallback: "👨‍👩‍👧")
+                d.groups[i].suggestedGoal = info.goal
+            }
             // Results of other people: a settled day never changes once stored; otherwise the merge rule decides.
             var index: [GroupStreakRules.Key: Int] = [:]
             for (k, r) in d.results.enumerated() where remoteIDs.contains(r.memberID) {

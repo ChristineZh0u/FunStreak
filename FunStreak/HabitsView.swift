@@ -191,23 +191,10 @@ struct HabitEditor: View {
         _draft = StateObject(wrappedValue: HabitEditorState(habit: habit))
     }
 
-    private static let choices = ["💪", "😴", "🏃", "📚", "💧", "🧘", "🥗", "🎸", "🧹", "🚴", "✍️", "🦷"]
-
     var body: some View {
         Form {
             Section(tr("Name")) { TextField(tr("Sleep before 11pm"), text: $draft.name) }
-            Section(tr("Emoji")) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
-                    ForEach(Self.choices, id: \.self) { e in
-                        Text(e).font(.largeTitle)
-                            .padding(4)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(e == draft.emoji ? Color.orange.opacity(0.3) : .clear))
-                            .onTapGesture { draft.emoji = e }
-                    }
-                }
-                TextField(tr("Or type your own"), text: $draft.emoji)
-                    .onChange(of: draft.emoji) { _, new in if new.count > 2 { draft.emoji = String(new.suffix(1)) } }
-            }
+            Section(tr("Emoji")) { EmojiPickerRow(emoji: $draft.emoji) }
             Section {
                 NavigationLink {
                     SchedulePickerView(schedule: $draft.schedule)

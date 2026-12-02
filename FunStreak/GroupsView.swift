@@ -448,23 +448,13 @@ struct GroupEditor: View {
     @State private var latest = 60   // 01:00
     @State private var names: [String] = [""]
 
-    private static let emojis = ["👨‍👩‍👧", "👫", "🏃", "😴", "💪", "📚", "🌱", "⭐️"]
     /// Allowed rule times: 21:00 to 03:00, every 30 minutes.
     private static let ruleTimes = (0...12).map { (21 * 60 + $0 * 30) % (24 * 60) }
 
     var body: some View {
         Form {
             Section(tr("Group name")) { TextField(tr("Family"), text: $name) }
-            Section(tr("Emoji")) {
-                HStack {
-                    ForEach(Self.emojis, id: \.self) { e in
-                        Text(verbatim: e).font(.title)
-                            .padding(2)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(e == emoji ? Color.orange.opacity(0.3) : .clear))
-                            .onTapGesture { emoji = e }
-                    }
-                }
-            }
+            Section(tr("Emoji")) { EmojiPickerRow(emoji: $emoji) }
             Section(tr("Link my habits")) {
                 if model.data.habits.isEmpty { Text(tr("No habits linked yet")).foregroundStyle(.secondary) }
                 ForEach(model.data.habits) { habit in

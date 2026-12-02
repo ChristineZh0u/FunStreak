@@ -11,6 +11,25 @@ final class HabitEditorUITests: XCTestCase {
         app.launch()
     }
 
+    func testEmojiPickerSearchAndPick() throws {
+        app.buttons["New habit"].tap()
+        XCTAssertTrue(app.textFields["Sleep before 11pm"].waitForExistence(timeout: 10))
+        let row = app.buttons["emoji-row"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Choose emoji"].waitForExistence(timeout: 5))
+        let search = app.textFields["emoji-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("water")
+        let droplet = app.buttons["droplet"].firstMatch
+        XCTAssertTrue(droplet.waitForExistence(timeout: 5))
+        droplet.tap()
+        // Back on the editor, the emoji row now shows the droplet.
+        XCTAssertTrue(app.navigationBars["New habit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS 'droplet'")).firstMatch.waitForExistence(timeout: 5))
+    }
+
     func testRepeatRowOpensSchedulePickerAndUpdatesSubtitle() throws {
         app.buttons["New habit"].tap()
         let name = app.textFields["Sleep before 11pm"]
@@ -90,7 +109,8 @@ final class HabitEditorUITests: XCTestCase {
         }
 
         // Back in the editor with what was typed.
-        XCTAssertTrue(editorBar.waitForExistence(timeout: 5))
+        if !editorBar.waitForExistence(timeout: 5) { print("TREE-DUMP-BEGIN\n\(app.debugDescription)\nTREE-DUMP-END") }
+        XCTAssertTrue(editorBar.exists)
         XCTAssertEqual(app.textFields["Sleep before 11pm"].value as? String, "Early bird")
         XCTAssertTrue(app.switches["Sleep habit"].exists)
     }

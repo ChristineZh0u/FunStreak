@@ -37,6 +37,15 @@ enum L10n {
         AppLanguage(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .system
     }
 
+    /// True when the app shows Simplified Chinese (chosen, or following a Chinese device).
+    static var isChinese: Bool {
+        switch current {
+        case .zhHans: true
+        case .en: false
+        case .system: Locale.preferredLanguages.first?.hasPrefix("zh") ?? false
+        }
+    }
+
     static func string(_ value: String.LocalizationValue, language: AppLanguage? = nil) -> String {
         let language = language ?? current
         return String(localized: value, bundle: language.bundle, locale: language.locale)

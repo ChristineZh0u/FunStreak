@@ -173,6 +173,15 @@ enum Limits {
         return String(String.UnicodeScalarView(stripped).prefix(max))
     }
 
+    /// An emoji from another person's zone: control and bidi characters stripped, then exactly one emoji grapheme
+    /// (ZWJ sequences and flags pass whole). Anything else — text, several emojis, an overlong cluster — is cut to its
+    /// first grapheme if that is an emoji, else replaced by `fallback`. Never cuts inside a cluster.
+    static func emoji(_ text: String, fallback: String) -> String {
+        let cleaned = clean(text, max: 64)
+        guard let first = cleaned.first, let one = EmojiValidator.single(String(first)) else { return fallback }
+        return one
+    }
+
     /// A result day is plausible if it is not far in the future and not absurdly far before the person joined.
     static func plausibleDay(_ day: LocalDay, joinDay: LocalDay, today: LocalDay) -> Bool {
         day <= today.adding(1) && day >= joinDay.adding(-400)
