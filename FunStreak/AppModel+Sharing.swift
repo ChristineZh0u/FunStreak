@@ -59,9 +59,10 @@ extension AppModel {
         switch update {
         case .recordsChanged, .zonesRemoved:
             await syncGroups()
-        case .accountChanged:
-            // Signed out or switched account: the shared groups belong to the old account (review point 21).
-            purgeSharedGroups()
+        case .accountChanged(let current):
+            // Keep only the groups that belong to the account now signed in. A first launch or a restore keeps its
+            // own groups; a real switch drops the other account's (review point 16).
+            purgeSharedGroups(keeping: current)
             await refreshCloudStatus()
         }
     }
@@ -97,11 +98,15 @@ extension AppModel {
         }
     }
 
-    /// Drops every group that was shared through iCloud and the other people's results. My own habits and results stay.
-    func purgeSharedGroups() {
+    /// Drops shared groups that belong to a different iCloud account than `keeping`, and the other people's results in
+    /// them. A group whose `myUserID` matches the current account is kept. My own habits and results always stay.
+    func purgeSharedGroups(keeping current: UserID? = nil) {
         commit { d in
-            let others = Set(d.groups.filter { $0.remote != nil }.flatMap { $0.members.map(\.memberID) }).subtracting([AppData.meID])
-            d.groups.removeAll { $0.remote != nil }
+            let doomed = d.groups.filter { g in g.remote != nil && g.remote?.myUserID != current }
+            guard !doomed.isEmpty else { return }
+            let others = Set(doomed.flatMap { $0.members.map(\.memberID) }).subtracting([AppData.meID])
+            let doomedIDs = Set(doomed.map(\.id))
+            d.groups.removeAll { doomedIDs.contains($0.id) }
             let stillUsed = Set(d.groups.flatMap { $0.members.map(\.memberID) })
             d.results.removeAll { others.contains($0.memberID) && !stillUsed.contains($0.memberID) }
         }

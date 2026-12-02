@@ -141,6 +141,12 @@ struct RemoteGroup: Codable, Hashable {
     var doorZones: [ZoneRef] = [] // the owner: the doors I opened
     var acceptedZones: [ZoneRef] = []
     var roster: [RosterEntry] = []
+    /// How many syncs in a row have not shown the hub. A destructive inference (hand-off, "I was removed") only fires
+    /// at 2, so a single stale fetch after a crash or a cache loss never deletes anyone (review point 4).
+    var hubMissingStreak = 0
+    /// Member zones that were missing on the previous sync; a zone is only treated as "left" when it is missing twice
+    /// in a row (review point 4).
+    var zonesMissingOnce: [ZoneRef] = []
     /// Set when this phone is no longer part of the group. The group stays on the phone, read-only, until it is forgotten.
     var endedReason: EndReason?
 }

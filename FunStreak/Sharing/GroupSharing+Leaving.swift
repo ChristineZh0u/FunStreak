@@ -113,15 +113,21 @@ extension GroupSharing {
         let visible = Set(await backend.visibleZones())
         let approved = r.roster.filter { $0.state == .approved }
 
-        // 1. Someone announced a new hub in their own zone.
-        for e in approved where e.userID != me && e.userID != oldHub.owner && visible.contains(memberZone(id, e.userID)) {
-            for rec in await backend.records(in: memberZone(id, e.userID)) where rec.kind == Kind.hubAnnounce && rec.lastModifiedBy == e.userID {
+        // The one member everyone agrees should take over: the oldest remaining, excluding the old owner and any member
+        // whose zone this phone cannot reach. Only an announce from that member is accepted (review point 8).
+        let unreachable = Set(approved.filter { $0.userID != me && !visible.contains(memberZone(id, $0.userID)) }.map(\.userID))
+        let successor = OwnerSuccession.next(roster: r.roster, excluding: unreachable.union([oldHub.owner]))
+
+        // 1. The successor announced a new hub in their own zone. Peek before accepting, so a forged link brings in nothing.
+        if let successor, successor != me, visible.contains(memberZone(id, successor)) {
+            for rec in await backend.records(in: memberZone(id, successor)) where rec.kind == Kind.hubAnnounce && rec.lastModifiedBy == successor {
                 guard let a: HubAnnounce = SharedCodec.decode(rec.payload), a.groupID == id.uuidString,
                       let url = URL(string: a.hubURL) else { continue }
+                if let peeked = try? await backend.peekShare(url), peeked.owner != successor { continue }   // review point 10
                 do {
                     let hub = try await backend.acceptShare(url)
-                    guard hub.owner == e.userID, hub != oldHub else { try? await backend.leave(zone: hub); continue }
-                    editRemote(id) { $0.hubZone = hub; $0.ownerUserID = e.userID; $0.hubShareURL = nil }
+                    guard hub.owner == successor, hub != oldHub else { try? await backend.leave(zone: hub); continue }
+                    editRemote(id) { $0.hubZone = hub; $0.ownerUserID = successor; $0.hubShareURL = nil; $0.hubMissingStreak = 0 }
                     try await backend.sync()
                     try await reconcileMember(id)
                     return
@@ -129,23 +135,22 @@ extension GroupSharing {
             }
         }
 
-        // 2. Other members exist but none of their zones is reachable: I was removed (or they all left).
+        // 2. Other members exist but none of their zones is reachable: I was most likely removed (or they all left).
+        // Do NOT delete my own zone on this guess (review point 4); just leave the shares I hold and mark the group removed.
+        // If I am wrong, my zone survives and I can be re-let in.
         let others = approved.filter { $0.userID != me && $0.userID != oldHub.owner }
         let reachable = others.filter { visible.contains(memberZone(id, $0.userID)) }
         if reachable.isEmpty && !others.isEmpty && r.role != .owner {
-            await leaveCloud(r, deleteHub: false)
-            editRemote(id) { $0.endedReason = .removed }
+            for z in r.acceptedZones { try? await backend.leave(zone: z) }
+            editRemote(id) { $0.endedReason = .removed; $0.acceptedZones = [] }
             return
         }
 
         // 3. The owner's own zone is still there: the hub is gone for another reason (for example I was just removed). Wait.
         if visible.contains(memberZone(id, oldHub.owner)) { return }
 
-        // 4. The owner left. The oldest remaining member rebuilds the hub from their copy of the roster.
-        let unreachable = Set(approved.filter { $0.userID != me && !visible.contains(memberZone(id, $0.userID)) }.map(\.userID))
-        if OwnerSuccession.next(roster: r.roster, excluding: unreachable.union([oldHub.owner])) == me {
-            try await rebuildHub(id)
-        }
+        // 4. The owner left and I am the successor: rebuild the hub from my copy of the roster.
+        if successor == me { try await rebuildHub(id) }
     }
 
     /// The new owner builds a new hub from the cached roster and announces it in their own zone. The flame survives because every
@@ -153,6 +158,23 @@ extension GroupSharing {
     func rebuildHub(_ id: UUID) async throws {
         guard let g = group(id), let r = g.remote, let oldHub = r.hubZone else { return }
         let me = r.myUserID
+        // Last check before building: if a better-ranked member already announced a reachable hub, adopt theirs instead,
+        // so two phones that both thought they were the successor do not split the group (review point 17).
+        let visible = Set(await backend.visibleZones())
+        let betterRanked = r.roster
+            .filter { $0.state == .approved && $0.userID != me && $0.userID != oldHub.owner && visible.contains(memberZone(id, $0.userID)) }
+            .filter { ($0.joinedAt, $0.userID) < ((r.roster.first { $0.userID == me }?.joinedAt ?? g.createdAt), me) }
+        for e in betterRanked.sorted(by: { ($0.joinedAt, $0.userID) < ($1.joinedAt, $1.userID) }) {
+            for rec in await backend.records(in: memberZone(id, e.userID)) where rec.kind == Kind.hubAnnounce && rec.lastModifiedBy == e.userID {
+                if let a: HubAnnounce = SharedCodec.decode(rec.payload), a.groupID == id.uuidString, let url = URL(string: a.hubURL),
+                   (try? await backend.peekShare(url))?.owner == e.userID, let hub = try? await backend.acceptShare(url), hub.owner == e.userID {
+                    editRemote(id) { $0.hubZone = hub; $0.ownerUserID = e.userID; $0.hubShareURL = nil; $0.hubMissingStreak = 0 }
+                    try await backend.sync()
+                    try await reconcileMember(id)
+                    return
+                }
+            }
+        }
         let hub = try await backend.ensureZone(GroupZones.hub(id))
         let url = try await backend.createShare(zone: hub, publicPermission: .none, title: g.name)
         var roster: [RosterEntry] = []

@@ -56,16 +56,25 @@ final class InMemoryCloudTests: XCTestCase {
         XCTAssertEqual(got.first?.creator, "C")              // the server says who wrote it
     }
 
-    func testClosingTheLinkKeepsPeopleWhoAlreadyJoined() async throws {
+    // Real CloudKit drops every PUBLIC participant when publicPermission becomes .none (review point 1, H1).
+    // Someone the owner added by user ID (invited) survives. The old fake kept link-joiners; this asserts the fix.
+    func testSettingPublicPermissionNoneDropsLinkJoinersButKeepsInvited() async throws {
         let a = cloud.backend(for: "A"), b = cloud.backend(for: "B"), c = cloud.backend(for: "C")
-        let door = try await a.ensureZone("door")
-        let url = try await a.createShare(zone: door, publicPermission: .readWrite, title: "d")
-        _ = try await b.acceptShare(url)
-        try await a.setPublicPermission(.none, zone: door)
-        let people = try await a.participants(of: door)
-        XCTAssertEqual(people.map(\.userID), ["B"])
-        do { _ = try await c.acceptShare(url); XCTFail("link is closed") } catch let e as BackendError { XCTAssertEqual(e, .notInvited) }
-        try await b.save([draft(door, "late", "still allowed")])   // B joined before, keeps write
+        let zone = try await a.ensureZone("z")
+        let url = try await a.createShare(zone: zone, publicPermission: .readWrite, title: "d")
+        _ = try await b.acceptShare(url)                              // B joined by the public link (not invited)
+        try await a.addParticipant("C", to: zone, permission: .readOnly)   // C was added by the owner (invited)
+        _ = try await c.acceptShare(url)
+
+        try await a.setPublicPermission(.none, zone: zone)
+        let people = try await a.participants(of: zone)
+        XCTAssertEqual(Set(people.map(\.userID)), ["C"], "the link joiner B is dropped, the invited C stays")
+        // B has lost access; C still reads.
+        try await b.sync(); try await c.sync()
+        let bZones = await b.visibleZones()
+        let cZones = await c.visibleZones()
+        XCTAssertTrue(bZones.isEmpty)
+        XCTAssertEqual(cZones, [zone])
     }
 
     func testOneSharePerZone() async throws {
@@ -180,7 +189,7 @@ final class InMemoryCloudTests: XCTestCase {
         var iterator = a.updates.makeAsyncIterator()
         a.switchAccount(to: "A2")
         let update = await iterator.next()
-        XCTAssertEqual(update, .accountChanged)
+        XCTAssertEqual(update, .accountChanged(currentUser: "A2"))
         let visible = await a.visibleZones()
         XCTAssertTrue(visible.isEmpty)
         a.switchAccount(to: nil)

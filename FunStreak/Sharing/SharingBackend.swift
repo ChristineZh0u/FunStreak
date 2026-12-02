@@ -45,6 +45,9 @@ struct ParticipantInfo: Hashable {
     var userID: UserID
     var permission: SharePermission
     var accepted: Bool
+    /// True when the owner added this person by user ID (a private participant). False when they joined by a public link.
+    /// Only invited participants survive the public permission being set to `.none`.
+    var invited: Bool = false
 }
 
 enum BackendAccountStatus: Equatable {
@@ -57,21 +60,34 @@ enum BackendAccountStatus: Equatable {
 enum SyncUpdate: Equatable {
     case recordsChanged(Set<ZoneRef>)
     case zonesRemoved(Set<ZoneRef>)
-    /// Signed out or switched account: every cache and every local copy of shared data must be dropped.
-    case accountChanged
+    /// The signed-in iCloud user changed. `currentUser` is nil on sign-out. The app keeps groups whose `myUserID`
+    /// still matches (a first launch or a restore is not a switch), and drops the rest (review point 16).
+    case accountChanged(currentUser: UserID?)
 }
 
 enum BackendError: Error, Equatable {
     case notSignedIn
-    case offline
+    case offline             // network or temporary iCloud trouble: retry later
+    case rateLimited
+    case quota               // the owner's iCloud storage is full
     case zoneNotFound(ZoneRef)
     case permissionDenied(ZoneRef)
     case alreadyShared(ZoneRef)
     case notShared(ZoneRef)
     case notInvited          // a private share can only be accepted by people the owner added
+    case lookupFailed(UserID) // the person could not be found to add as a participant
     case invalidShareURL
     case notOwner(ZoneRef)
+    case serverRecordChanged(ZoneRef, String)   // a save hit a stale tag; retry after merge
     case other(String)
+
+    /// True for errors that go away on their own; the caller should retry later and stay quiet in the UI.
+    var isTransient: Bool {
+        switch self {
+        case .offline, .rateLimited: true
+        default: false
+        }
+    }
 }
 
 protocol SharingBackend: AnyObject {
@@ -104,8 +120,13 @@ protocol SharingBackend: AnyObject {
     /// Owner only. Adding someone sends them nothing: they still need the URL (docs review point 4).
     func addParticipant(_ user: UserID, to zone: ZoneRef, permission: SharePermission) async throws
     func removeParticipant(_ user: UserID, from zone: ZoneRef) async throws
+    /// Reads a share's metadata without accepting it: which zone it is and who owns it. Used to refuse a forged
+    /// pointer before any of its data enters this phone (review point 10).
+    func peekShare(_ url: URL) async throws -> ZoneRef
     /// Fetches the share's metadata and accepts it. The zone then shows up in `visibleZones()`.
     func acceptShare(_ url: URL) async throws -> ZoneRef
+    /// Every zone this phone owns in its private database (not the ones shared with it). For a full wipe (review point 34).
+    func ownedZones() async throws -> [ZoneRef]
     /// A participant leaves a share (not the owner).
     func leave(zone: ZoneRef) async throws
 }

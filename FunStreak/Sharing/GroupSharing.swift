@@ -172,20 +172,28 @@ final class GroupSharing {
     }
 
     private func reconcileJoiner(_ id: UUID) async throws {
-        guard let r = remote(of: id), let door = r.doorZone else { return }
-        // Only the owner's own answer counts: a joiner can write into the door too (review point 18).
-        let records = await backend.records(in: door)
-        guard let rec = records.first(where: { $0.name == Names.decision(r.myUserID) && $0.lastModifiedBy == door.owner }),
-              let decision: Decision = SharedCodec.decode(rec.payload) else { return }
-        guard decision.approved, let text = decision.hubURL, let url = URL(string: text) else {
-            editRemote(id) { $0.joinState = .declined }
-            return
+        guard let r = remote(of: id) else { return }
+        // The hub URL may already be saved from a previous pass, even if the owner has since deleted the door.
+        var hubURLText = r.hubShareURL
+        if hubURLText == nil, let door = r.doorZone, Set(await backend.visibleZones()).contains(door) {
+            // Only the owner's own answer counts: a joiner can write into the door too (review point 18).
+            let records = await backend.records(in: door)
+            if let rec = records.first(where: { $0.name == Names.decision(r.myUserID) && $0.lastModifiedBy == door.owner }),
+               let decision: Decision = SharedCodec.decode(rec.payload) {
+                if !decision.approved { editRemote(id) { $0.joinState = .declined }; return }
+                hubURLText = decision.hubURL
+                // Remember the answer, then leave the door so nobody keeps a way to write into the owner's zones.
+                editRemote(id) { $0.hubShareURL = decision.hubURL }
+                try? await backend.leave(zone: door)
+                editRemote(id) { $0.doorZone = nil }
+            }
         }
+        guard let hubURLText, let url = URL(string: hubURLText) else { return }   // no answer yet
+        // Check whose zone the link points to BEFORE accepting, so a forged link brings in nothing (review point 10).
+        let peeked = try? await backend.peekShare(url)
+        guard peeked == nil || peeked?.owner == r.ownerUserID else { throw BackendError.other("hub owner mismatch") }
         let hub = try await backend.acceptShare(url)
-        guard hub.owner == r.ownerUserID else {                      // a link that points to someone else's zone
-            try? await backend.leave(zone: hub)
-            throw BackendError.other("hub owner mismatch")
-        }
+        guard hub.owner == r.ownerUserID else { try? await backend.leave(zone: hub); throw BackendError.other("hub owner mismatch") }
         editGroup(id) { g in
             g.remote?.role = .member
             g.remote?.joinState = .approved
@@ -196,9 +204,6 @@ final class GroupSharing {
                 g.members[m].joinDay = today
             }
         }
-        // The door has done its job: leave it, so nobody keeps a way to write into the owner's zones (review point 18).
-        try? await backend.leave(zone: door)
-        editRemote(id) { $0.doorZone = nil }
         try await backend.sync()
         try await reconcileMember(id)
     }
@@ -206,16 +211,20 @@ final class GroupSharing {
     func memberZone(_ id: UUID, _ user: UserID) -> ZoneRef { ZoneRef(name: GroupZones.member(id, user: user), owner: user) }
 
     func reconcileMember(_ id: UUID) async throws {
-        guard var r = remote(of: id), let hub = r.hubZone else { return }
+        guard let g = group(id), var r = g.remote, let hub = r.hubZone else { return }
         let me = r.myUserID
         let isOwner = r.role == .owner
 
-        // 0. The hub is gone: someone rebuilt it, the owner left, or I was removed (plan D3).
+        // 0. The hub is gone: someone rebuilt it, the owner left, or I was removed (plan D3). Act only when it is gone on
+        // two syncs in a row, so a single stale fetch after a crash or a cache loss never destroys anyone (review point 4).
         let visibleNow = Set(await backend.visibleZones())
-        guard visibleNow.contains(hub) else {
-            try await handleHubGone(id)
+        if !visibleNow.contains(hub) {
+            let streak = (remote(of: id)?.hubMissingStreak ?? 0) + 1
+            editRemote(id) { $0.hubMissingStreak = streak }
+            if streak >= 2 { try await handleHubGone(id) }
             return
         }
+        editRemote(id) { $0.hubMissingStreak = 0 }
 
         // 1. The roster, as the owner wrote it. Only the owner's own writes count.
         let hubRecords = await backend.records(in: hub)
@@ -229,10 +238,28 @@ final class GroupSharing {
         }
         var changed = Set<UserID>()
 
-        // 1b. A member whose zone I had accepted and that has vanished has left (the owner writes it down, plan D4).
-        let vanished = r.acceptedZones.filter { !visibleNow.contains($0) }
+        // 1a. Finish an interrupted shareGroup: if my hub has no group record or no roster entry for me, write them from
+        // the local state (review point 22). Otherwise my own phone would show an empty group forever.
         if isOwner {
-            for z in vanished {
+            if !hubRecords.contains(where: { $0.name == Names.group && $0.lastModifiedBy == me }) {
+                let info = GroupInfo(groupID: id.uuidString, name: g.name, emoji: g.emoji, createdAt: g.createdAt,
+                                     createdDay: g.createdDay, goal: g.suggestedGoal, ownerUserID: me)
+                try await backend.save([RecordDraft(zone: hub, name: Names.group, kind: Kind.group, payload: SharedCodec.encode(info))])
+            }
+            if roster[me] == nil {
+                let entry = RosterEntry(userID: me, name: displayName(), shareURL: r.myShareURL, state: .approved,
+                                        joinedAt: g.createdAt, joinDay: g.createdDay, timeZoneID: timeZone.identifier)
+                roster[me] = entry
+                changed.insert(me)
+            }
+        }
+
+        // 1b. A member whose zone I had accepted and that has vanished has left. Only act when the zone was also missing
+        // on the previous sync (review point 4), so one stale fetch does not mark a live member as gone.
+        let missingNow = r.acceptedZones.filter { !visibleNow.contains($0) }
+        let confirmedGone = missingNow.filter { r.zonesMissingOnce.contains($0) }
+        if isOwner {
+            for z in confirmedGone {
                 if var e = roster[z.owner], e.state == .approved {
                     e.state = .left
                     e.leftDay = day(in: e.timeZoneID)
@@ -241,7 +268,8 @@ final class GroupSharing {
                 }
             }
         }
-        r.acceptedZones.removeAll { vanished.contains($0) }
+        r.acceptedZones.removeAll { confirmedGone.contains($0) }
+        r.zonesMissingOnce = missingNow
 
         // 2. The owner reads its doors for new requests.
         if isOwner { try await collectRequests(id, r: r, roster: &roster, changed: &changed) }
@@ -253,6 +281,8 @@ final class GroupSharing {
             let expected = memberZone(id, e.userID)
             if accepted.contains(expected) && visible.contains(expected) { continue }
             guard let url = URL(string: e.shareURL) else { continue }
+            // Check whose zone the pointer leads to BEFORE accepting, so a forged pointer brings in nothing (review point 10).
+            if let peeked = try? await backend.peekShare(url), peeked != expected { continue }
             do {
                 let zone = try await backend.acceptShare(url)
                 if zone == expected {
@@ -264,8 +294,7 @@ final class GroupSharing {
                 continue                                              // their phone has not added me yet: try again next time
             } catch BackendError.invalidShareURL { continue }
         }
-        let nowVisible = Set(await backend.visibleZones())
-        r.acceptedZones.removeAll { !nowVisible.contains($0) }     // a zone that vanished is no longer accepted
+        // A vanished accepted zone is NOT dropped here; step 1b removes it only after it is gone on two syncs (review point 4).
 
         // 4. Votes from approved members, checked against forgery.
         let approvedIDs = Set(roster.values.filter { $0.state == .approved }.map(\.userID))
@@ -275,6 +304,18 @@ final class GroupSharing {
                 guard let v: Vote = SharedCodec.decode(rec.payload),
                       JoinDecisionRules.isValidVote(record: rec, vote: v, approved: approvedIDs) else { continue }
                 ballots[v.userID, default: []].append(.init(by: member, at: v.at, allow: rec.kind == Kind.approval))
+            }
+        }
+
+        // 4b. Ghost members: approved long ago but whose zone this phone has never been able to accept. After 14 days the
+        // owner marks them left, so they stop holding a roster slot and showing in the UI (review point 18).
+        if isOwner {
+            for e in roster.values where e.state == .approved && e.userID != me && !accepted.contains(memberZone(id, e.userID)) {
+                if e.joinDay.days(to: today) >= 14 {
+                    var g = e; g.state = .left; g.leftDay = today
+                    roster[e.userID] = g
+                    changed.insert(e.userID)
+                }
             }
         }
 
@@ -318,9 +359,12 @@ final class GroupSharing {
             }
         }
 
+        if isOwner { try await retireDecidedDoors(id, r: remote(of: id) ?? r, roster: roster) }
+
         store.update { d in
             guard let i = d.groups.firstIndex(where: { $0.id == id }) else { return }
             d.groups[i].remote?.acceptedZones = r.acceptedZones
+            d.groups[i].remote?.zonesMissingOnce = r.zonesMissingOnce
             d.groups[i].remote?.roster = roster.values.sorted { ($0.joinedAt, $0.userID) < ($1.joinedAt, $1.userID) }
         }
         try await publishMine(id)
@@ -341,8 +385,28 @@ final class GroupSharing {
                 changed.insert(req.userID)
                 firstJoin = true
             }
-            // The link closes after the first join. People who already got in keep their access (UNVERIFIED(U5)).
-            if firstJoin { try await backend.setPublicPermission(.none, zone: door) }
+            _ = firstJoin   // the door is not closed here; it is deleted once the decision is read (decision D2, review point 1)
+        }
+    }
+
+    /// After a decision is written and the joiner has read it (they re-leave the door, so their request record stays but
+    /// their participation is gone), delete the door. Deleting the door, not `publicPermission = .none`, is the only safe
+    /// close: `.none` would drop the joiner before they read the decision (review point 1).
+    private func retireDecidedDoors(_ id: UUID, r: RemoteGroup, roster: [UserID: RosterEntry]) async throws {
+        for door in r.doorZones {
+            let records = await backend.records(in: door)
+            let requests = records.filter { $0.kind == Kind.joinRequest }
+            guard !requests.isEmpty else { continue }
+            // Every request in this door is decided, and the joiner has left (no non-owner participant remains).
+            let allDecided = requests.allSatisfy { req in
+                guard let r: JoinRequest = SharedCodec.decode(req.payload) else { return true }
+                return roster[r.userID].map { $0.state != .pending } ?? false
+            }
+            let others = (try? await backend.participants(of: door).filter { $0.userID != r.myUserID }) ?? []
+            if allDecided && others.isEmpty {
+                try? await backend.deleteZone(door)
+                editRemote(id) { $0.doorZones.removeAll { $0 == door } }
+            }
         }
     }
 
@@ -367,19 +431,32 @@ final class GroupSharing {
                 isSleep: l.isSleep, linkedDay: l.linkedDay, unlinkedDay: l.unlinkedDay, showHistory: l.showHistory)))
             for res in store.snapshot.results where res.memberID == AppData.meID && res.habitID == l.habitID {
                 if !l.showHistory && res.day < joinDay { continue }       // "Show my streak from before I joined" is off
+                // Privacy (decision 2): the group gets the day only, never the minute. `updatedAt` is coarsened to the
+                // start of the result's own local day, so a bedtime tap does not reveal the exact bedtime.
+                let coarse = res.day.start(in: TimeZone(identifier: res.timeZoneID) ?? timeZone)
                 add(Names.result(res.habitID, res.day), Kind.result, SharedCodec.encode(ResultPayload(
-                    habitID: res.habitID, day: res.day, status: res.status, updatedAt: res.updatedAt,
+                    habitID: res.habitID, day: res.day, status: res.status, updatedAt: coarse,
                     timeZoneID: res.timeZoneID, settled: res.settled)))
             }
         }
         let existing = await backend.records(in: r.myZone)
         let byName = Dictionary(existing.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
-        // Flame days are write-once (plan §3.7): never rewritten.
-        for f in g.ledger where byName[Names.flame(f.day)] == nil { add(Names.flame(f.day), Kind.flameDay, SharedCodec.encode(f)) }
-        let toSave = wanted.values.filter { byName[$0.name]?.payload != $0.payload && !($0.kind == Kind.flameDay && byName[$0.name] != nil) }
-        let stale = existing.filter { ($0.kind == Kind.result || $0.kind == Kind.link) && wanted[$0.name] == nil }.map(\.name)
+        // No flame days in a member zone: a member must not be able to publish a flame record (review point 2).
+        // Each phone computes the ledger from results; the owner alone writes the shared ledger, into the hub (below).
+        let toSave = wanted.values.filter { byName[$0.name]?.payload != $0.payload }
+        let stale = existing.filter { ($0.kind == Kind.result || $0.kind == Kind.link || $0.kind == Kind.flameDay) && wanted[$0.name] == nil }.map(\.name)
         if !toSave.isEmpty { try await backend.save(Array(toSave)) }
         if !stale.isEmpty { try await backend.delete(stale, in: r.myZone) }
+
+        // The owner publishes the flame ledger into the hub, write-once, so a phone that joined later has the history
+        // for days before it arrived. Everyone else computes the same ledger from results and ignores a stale copy.
+        if r.role == .owner, let hub = r.hubZone {
+            let have = Dictionary((await backend.records(in: hub)).filter { $0.kind == Kind.flameDay }.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+            let newDays = g.ledger.filter { have[Names.flame($0.day)] == nil }.map {
+                RecordDraft(zone: hub, name: Names.flame($0.day), kind: Kind.flameDay, payload: SharedCodec.encode($0))
+            }
+            if !newDays.isEmpty { try await backend.save(newDays) }
+        }
     }
 
     // MARK: Importing other people's data
@@ -390,12 +467,22 @@ final class GroupSharing {
         let hubRecords = await backend.records(in: hub)
         let info: GroupInfo? = hubRecords.first { $0.name == Names.group && $0.lastModifiedBy == hub.owner }.flatMap { SharedCodec.decode($0.payload) }
         let visible = Set(await backend.visibleZones())
+        let rosterSize = r.roster.filter { $0.state == .approved }.count
 
         var members: [Membership] = []
         var links: [GroupLink] = []
         var results: [DayResult] = []
+        // History from before this phone joined comes only from the hub owner's ledger, range-checked (review points 2, 9).
         var flame: [LocalDay: FlameDay] = [:]
         for f in g.ledger { flame[f.day] = f }
+        for rec in hubRecords where rec.kind == Kind.flameDay && rec.lastModifiedBy == hub.owner {
+            guard let f: FlameDay = SharedCodec.decode(rec.payload), f.day <= today else { continue }
+            // Conflict rule (decision 3): the owner's entry wins. If this phone is not the owner, the owner's hub entry
+            // replaces our locally computed one for that day; the owner keeps its own.
+            let capped = FlameDay(day: f.day, countedMembers: max(0, min(f.countedMembers, max(rosterSize, 1))), complete: f.complete)
+            if r.role == .owner { if flame[f.day] == nil { flame[f.day] = capped } }
+            else { flame[f.day] = capped }
+        }
 
         var leftIDs = Set<UUID>()
         for e in r.roster where e.userID != r.myUserID && (e.state == .pending || e.state == .approved || e.state == .left) {
@@ -405,27 +492,31 @@ final class GroupSharing {
             var heartbeats: Set<LocalDay> = [e.joinDay]
             if e.state == .left { leftIDs.insert(mid) }
             if visible.contains(zone) && e.state != .left {
-                for rec in await backend.records(in: zone) where rec.creator == e.userID {      // only what that person wrote
+                // Only records this person both created and last changed (review point 7); range-check every payload (9).
+                for rec in await backend.records(in: zone) where rec.creator == e.userID && rec.lastModifiedBy == e.userID {
                     switch rec.kind {
                     case Kind.memberCard: card = SharedCodec.decode(rec.payload)
-                    case Kind.heartbeat: heartbeats.formUnion((SharedCodec.decode(rec.payload) as HeartbeatPayload?)?.days ?? [])
-                    case Kind.link:
+                    case Kind.heartbeat:
+                        let days = (SharedCodec.decode(rec.payload) as HeartbeatPayload?)?.days ?? []
+                        heartbeats.formUnion(days.filter { $0 <= today }.suffix(Limits.heartbeatDays))
+                    case Kind.link where links.count < Limits.recordsPerZone:
                         if let l: LinkPayload = SharedCodec.decode(rec.payload) {
                             links.append(GroupLink(memberID: mid, habitID: l.habitID, isSleep: l.isSleep, linkedDay: l.linkedDay,
-                                                   unlinkedDay: l.unlinkedDay, showHistory: l.showHistory, name: l.name, emoji: l.emoji))
+                                                   unlinkedDay: l.unlinkedDay, showHistory: l.showHistory,
+                                                   name: Limits.clean(l.name, max: 40), emoji: Limits.clean(l.emoji, max: 8)))
                         }
-                    case Kind.result:
-                        if let p: ResultPayload = SharedCodec.decode(rec.payload) {
+                    case Kind.result where results.count < Limits.recordsPerZone:
+                        if let p: ResultPayload = SharedCodec.decode(rec.payload), Limits.plausibleDay(p.day, joinDay: e.joinDay, today: today) {
+                            // A member cannot settle a day that has not ended in their own time zone (review point 9).
+                            let settled = p.settled && Limits.dayHasEnded(p.day, tzID: p.timeZoneID, now: now())
                             results.append(DayResult(memberID: mid, habitID: p.habitID, day: p.day, status: p.status,
-                                                     updatedAt: p.updatedAt, timeZoneID: p.timeZoneID, settled: p.settled))
+                                                     updatedAt: p.updatedAt, timeZoneID: p.timeZoneID, settled: settled))
                         }
-                    case Kind.flameDay:
-                        if let f: FlameDay = SharedCodec.decode(rec.payload), flame[f.day] == nil { flame[f.day] = f }
                     default: break
                     }
                 }
             }
-            members.append(Membership(memberID: mid, name: card?.name ?? e.name, joinedAt: e.joinedAt, joinDay: e.joinDay,
+            members.append(Membership(memberID: mid, name: Limits.clean(card?.name ?? e.name, max: 40), joinedAt: e.joinedAt, joinDay: e.joinDay,
                                       leftDay: e.state == .left ? (e.leftDay ?? e.joinDay) : nil,
                                       state: e.state == .pending ? .pending : .approved, isDemo: false, userID: e.userID,
                                       timeZoneID: card?.timeZoneID ?? e.timeZoneID, heartbeatDays: heartbeats))

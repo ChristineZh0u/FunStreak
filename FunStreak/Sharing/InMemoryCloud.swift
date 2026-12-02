@@ -29,6 +29,18 @@ final class InMemoryCloud {
     /// Writes by non-owners that the server refused, for tests to inspect.
     private(set) var refusedWrites: [(user: UserID, zone: ZoneRef, name: String)] = []
 
+    // Fault injection (review section C): make the fake as harsh as real CloudKit for a test.
+    /// User IDs that `addParticipant` cannot find (U15). Raises `.lookupFailed`.
+    var unknownUsers: Set<UserID> = []
+    /// When >= 0, a write to any zone fails once with this error, then clears (quota, rate limit).
+    var failNextWrite: BackendError?
+    /// A hard storage cap: once this many records exist across all zones, further writes raise `.quota`.
+    var recordLimit = Int.max
+    /// When true, `acceptShare` succeeds but the zone's records only appear after the next `sync` (F4).
+    var delayAcceptedRecords = false
+
+    private var totalRecords: Int { zones.values.reduce(0) { $0 + $1.records.count } }
+
     init(now: @escaping () -> Date = Date.init) { self.now = now }
 
     func backend(for user: UserID?) -> InMemoryBackend { InMemoryBackend(cloud: self, user: user) }
@@ -56,11 +68,13 @@ final class InMemoryCloud {
 
     fileprivate func write(_ d: RecordDraft, by user: UserID) throws {
         try locked {
+            if let injected = failNextWrite { failNextWrite = nil; throw injected }
             guard zones[d.zone] != nil else { throw BackendError.zoneNotFound(d.zone) }
             guard let p = permission(of: user, in: d.zone), p == .readWrite else {
                 refusedWrites.append((user, d.zone, d.name))
                 throw BackendError.permissionDenied(d.zone)
             }
+            if zones[d.zone]!.records[d.name] == nil && totalRecords >= recordLimit { throw BackendError.quota }
             let old = zones[d.zone]!.records[d.name]
             zones[d.zone]!.records[d.name] = BackendRecord(
                 zone: d.zone, name: d.name, kind: d.kind, payload: d.payload,
@@ -93,7 +107,13 @@ final class InMemoryCloud {
             guard zones[zone] != nil else { throw BackendError.zoneNotFound(zone) }
             guard zone.owner == user else { throw BackendError.notOwner(zone) }
             guard var s = zones[zone]!.share else { throw BackendError.notShared(zone) }
+            let wasPublic = s.publicPermission
             change(&s)
+            // Real CloudKit drops every public participant when publicPermission becomes .none
+            // (CKShare.publicPermission). The ones who joined by the link had no invitation, so they are removed.
+            if wasPublic != .none && s.publicPermission == .none {
+                s.participants = s.participants.filter { $0.value.invited }
+            }
             zones[zone]!.share = s
         }
     }
@@ -108,7 +128,8 @@ final class InMemoryCloud {
                 p.accepted = true
                 s.participants[user] = p
             } else if s.publicPermission != .none {
-                s.participants[user] = ParticipantInfo(userID: user, permission: s.publicPermission, accepted: true)
+                // Joined by the public link: not invited, so they go when the link is set to .none.
+                s.participants[user] = ParticipantInfo(userID: user, permission: s.publicPermission, accepted: true, invited: false)
             } else {
                 throw BackendError.notInvited
             }
@@ -135,6 +156,15 @@ final class InMemoryCloud {
     fileprivate func readable(by user: UserID) -> [ZoneRef: ServerZone] {
         locked { zones.filter { permission(of: user, in: $0.key) != nil } }
     }
+
+    fileprivate func shareZone(_ url: URL) throws -> ZoneRef {
+        try locked {
+            guard let ref = zones.first(where: { $0.value.share?.url == url })?.key else { throw BackendError.invalidShareURL }
+            return ref
+        }
+    }
+
+    fileprivate func allZones() -> [ZoneRef] { locked { Array(zones.keys) } }
 }
 
 final class InMemoryBackend: SharingBackend {
@@ -170,7 +200,7 @@ final class InMemoryBackend: SharingBackend {
         user = newUser
         cache = [:]
         queued = []
-        continuation?.yield(.accountChanged)
+        continuation?.yield(.accountChanged(currentUser: newUser))
     }
 
     // MARK: Account
@@ -212,7 +242,15 @@ final class InMemoryBackend: SharingBackend {
                 cache[d.zone, default: [:]][d.name] = localRecord(d, me: me)
                 continue
             }
-            try cloud.write(d, by: me)
+            let previous = cache[d.zone]?[d.name]
+            do {
+                try cloud.write(d, by: me)
+            } catch {
+                // The write did not land. Do not leave an optimistic copy in the readable cache, or the next
+                // publishMine would think it was sent (review point 3). A new backend after relaunch re-sends.
+                cache[d.zone]?[d.name] = previous
+                throw error
+            }
             cache[d.zone, default: [:]][d.name] = cloud.zones[d.zone]?.records[d.name]
         }
     }
@@ -291,10 +329,12 @@ final class InMemoryBackend: SharingBackend {
     func addParticipant(_ other: UserID, to zone: ZoneRef, permission: SharePermission) async throws {
         let me = try await currentUser()
         if isOffline { throw BackendError.offline }
+        if cloud.unknownUsers.contains(other) { throw BackendError.lookupFailed(other) }   // U15
         try cloud.editShare(zone, by: me) { s in
             // Adding someone twice keeps their acceptance (concurrent adds are safe, review point 22).
-            if s.participants[other] == nil { s.participants[other] = ParticipantInfo(userID: other, permission: permission, accepted: false) }
-            else { s.participants[other]!.permission = permission }
+            // `invited` marks them as an explicit (private) participant that survives publicPermission = .none.
+            if s.participants[other] == nil { s.participants[other] = ParticipantInfo(userID: other, permission: permission, accepted: false, invited: true) }
+            else { s.participants[other]!.permission = permission; s.participants[other]!.invited = true }
         }
     }
 
@@ -304,12 +344,24 @@ final class InMemoryBackend: SharingBackend {
         try cloud.editShare(zone, by: me) { $0.participants[other] = nil }
     }
 
+    func peekShare(_ url: URL) async throws -> ZoneRef {
+        _ = try await currentUser()
+        if isOffline { throw BackendError.offline }
+        return try cloud.shareZone(url)
+    }
+
+    func ownedZones() async throws -> [ZoneRef] {
+        let me = try await currentUser()
+        if isOffline { throw BackendError.offline }
+        return cloud.allZones().filter { $0.owner == me }
+    }
+
     func acceptShare(_ url: URL) async throws -> ZoneRef {
         let me = try await currentUser()
         if isOffline { throw BackendError.offline }
         let zone = try cloud.accept(url, by: me)
-        // The records arrive with the next fetch, like the real shared database.
-        try await sync()
+        // The zone is now mine to read, but like the real shared database its records arrive on a later fetch.
+        if cloud.delayAcceptedRecords { cache[zone] = cache[zone] ?? [:] } else { try await sync() }
         return zone
     }
 

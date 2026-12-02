@@ -54,16 +54,17 @@ final class InviteJoinTests: XCTestCase {
         XCTAssertFalse(zonesB.contains { $0.name.hasPrefix("m-") && $0.owner == "A" })
 
         await converge([a, b], rounds: 2)
-        // A sees B waiting, and the door has closed after the first join.
+        // A sees B waiting.
         let pending = a.group(gid)?.members.first { $0.userID == "B" }
         XCTAssertEqual(pending?.state, .pending)
-        let c = phone("C")
-        do { _ = try await c.sharing.join(link); XCTFail("the link closes after the first join") }
-        catch let e as BackendError { XCTAssertEqual(e, .notInvited) }
         XCTAssertEqual(b.group(gid)?.remote?.joinState, .requested)
 
         try await a.sharing.approve(gid, user: "B")
         await converge([a, b])
+
+        // The door was deleted once B read the decision (not closed with publicPermission = .none, review point 1).
+        XCTAssertTrue(a.group(gid)!.remote!.doorZones.isEmpty)
+        XCTAssertNil(cloud.zones.keys.first { $0.name.hasPrefix("door-") })
 
         XCTAssertEqual(b.group(gid)?.remote?.role, .member)
         XCTAssertEqual(b.group(gid)?.remote?.joinState, .approved)

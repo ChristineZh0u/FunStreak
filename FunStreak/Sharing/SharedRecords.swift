@@ -154,6 +154,31 @@ enum SharedCodec {
     static func decode<T: Decodable>(_ data: Data, as type: T.Type = T.self) -> T? { try? decoder.decode(T.self, from: data) }
 }
 
+/// Caps on anything that arrives from another person's zone (review point 9). A member can write whatever they like into
+/// their own zone, so the reader must bound every value before it is shown or kept.
+enum Limits {
+    static let recordsPerZone = 2000
+    static let heartbeatDays = 60
+
+    /// Trims a shown string: strips control and bidi-override characters, then caps the length.
+    static func clean(_ text: String, max: Int) -> String {
+        let stripped = text.unicodeScalars.filter { s in
+            !(s.properties.isBidiControl || (s.value < 0x20 && s != "\n") || s == "\u{FEFF}")
+        }
+        return String(String.UnicodeScalarView(stripped).prefix(max))
+    }
+
+    /// A result day is plausible if it is not far in the future and not absurdly far before the person joined.
+    static func plausibleDay(_ day: LocalDay, joinDay: LocalDay, today: LocalDay) -> Bool {
+        day <= today.adding(1) && day >= joinDay.adding(-400)
+    }
+
+    /// Whether the local day has ended in the given time zone, so a "settled" claim for it is possible.
+    static func dayHasEnded(_ day: LocalDay, tzID: String, now: Date) -> Bool {
+        now >= day.end(in: TimeZone(identifier: tzID) ?? .current)
+    }
+}
+
 /// Who takes over the hub when the owner is gone (plan D3): the oldest remaining approved member, ties by user ID.
 /// Every phone computes the same answer from its own copy of the roster; only that person acts.
 enum OwnerSuccession {
