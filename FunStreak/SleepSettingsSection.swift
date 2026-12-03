@@ -20,6 +20,7 @@ struct SleepSection: View {
         } header: {
             Text(tr("Sleep"))
         }
+        .campfireRow()
         #else
         Section {
             Toggle(tr("Sleep habit"), isOn: $draft.sleepOn)
@@ -28,7 +29,7 @@ struct SleepSection: View {
                 DatePicker(tr("Wake time"), selection: time($draft.sleep.wakeMinutes), displayedComponents: .hourAndMinute)
                 if let rule = model.bedtimeRule(for: draft.habitID) {
                     Text(tr("Latest bedtime \(TimeText.minutes(rule.latest)), set by \(rule.group)"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.textSecondary)
                 }
                 Picker(tr("Phone use allowed after bedtime"), selection: $draft.sleep.thresholdMinutes) {
                     ForEach(SleepSettings.thresholdChoices, id: \.self) { Text(tr("\($0) min")).tag($0) }
@@ -36,13 +37,14 @@ struct SleepSection: View {
                 // Pushed on the same navigation stack as the editor, never a second sheet.
                 NavigationLink(tr("Choose apps to watch")) { ScreenTimeSetupView(draft: draft) }
                 Text(chosenCount == 0 ? tr("No apps chosen yet") : tr("Chosen: \(chosenCount)"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
             }
         } header: {
             Text(tr("Sleep"))
         } footer: {
             if draft.sleepOn { Text(tr("Your bedtime tap counts in the morning, after your wake time.")) }
         }
+        .campfireRow()
         #endif
     }
 
@@ -98,11 +100,12 @@ struct ScreenTimeSetupView: View {
                     .disabled(asking)
                 }
                 if let problem = draft.problem {
-                    Text(problem).font(.callout).foregroundStyle(.red)
+                    Text(problem).font(.callout).foregroundStyle(Theme.danger)
                 }
             }
             .padding()
         }
+        .campfireScreen()
         .navigationTitle(tr("Screen Time check"))
         .navigationBarTitleDisplayMode(.inline)
         .familyActivityPicker(isPresented: $showPicker, selection: $draft.selection)

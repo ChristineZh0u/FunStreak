@@ -22,7 +22,9 @@ struct EmojiPickerView: View {
                     .accessibilityLabel(Text(tr("Chosen emoji: \(EmojiCatalog.spokenName(selection))")))
 
                 TextField(tr("Search emoji"), text: $query)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.plain)
+                    .padding(Theme.Space.m)
+                    .background(RoundedRectangle(cornerRadius: Theme.Radius.chip).fill(Theme.row))
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("emoji-search")
@@ -33,7 +35,7 @@ struct EmojiPickerView: View {
                         else { typeMessage = tr("Type one emoji, not letters or numbers.") }
                     }
                     .frame(height: 36)
-                    if let typeMessage { Text(typeMessage).font(.caption).foregroundStyle(.orange) }
+                    if let typeMessage { Text(typeMessage).font(.caption).foregroundStyle(Theme.warn) }
                 }
 
                 if query.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -41,18 +43,19 @@ struct EmojiPickerView: View {
                     ForEach(EmojiCatalog.sections) { s in section(tr(s.title), s.entries) }
                 } else {
                     let found = EmojiCatalog.search(query)
-                    if found.isEmpty { Text(tr("No emoji found")).foregroundStyle(.secondary) }
+                    if found.isEmpty { Text(tr("No emoji found")).foregroundStyle(Theme.textSecondary) }
                     else { grid(found) }
                 }
             }
             .padding()
         }
+        .campfireScreen()
         .navigationTitle(tr("Choose emoji"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
     @ViewBuilder private func section(_ title: String, _ entries: [EmojiEntry]) -> some View {
-        Text(verbatim: title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+        Text(verbatim: title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
             .accessibilityAddTraits(.isHeader)
         grid(entries)
     }
@@ -63,8 +66,8 @@ struct EmojiPickerView: View {
                 Button { pick(entry.emoji) } label: {
                     Text(verbatim: entry.emoji).font(.system(size: 30))
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(RoundedRectangle(cornerRadius: 10)
-                            .fill(entry.emoji == selection ? Color.orange.opacity(0.3) : .clear))
+                        .background(RoundedRectangle(cornerRadius: Theme.Radius.chip)
+                            .fill(entry.emoji == selection ? Theme.warn.opacity(0.3) : .clear))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(verbatim: entry.name))
@@ -100,7 +103,11 @@ struct EmojiTextField: UIViewRepresentable {
     func makeUIView(context: Context) -> UITextField {
         let field = EmojiInput()
         field.placeholder = placeholder
-        field.borderStyle = .roundedRect
+        field.borderStyle = .none
+        field.backgroundColor = UIColor(named: "CreamRow")
+        field.layer.cornerRadius = Theme.Radius.chip
+        field.leftView = UIView(frame: CGRect(x: 0, y: 0, width: Theme.Space.m, height: 1))
+        field.leftViewMode = .always
         field.returnKeyType = .done
         field.accessibilityIdentifier = "emoji-type-own"
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)

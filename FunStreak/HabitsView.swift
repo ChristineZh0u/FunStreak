@@ -66,6 +66,7 @@ struct HabitsView: View {
                     }
                 }
             }
+            .campfireScreen()
             .navigationTitle(tr("Fun Streak 🔥"))
             .navigationDestination(for: Habit.ID.self) { HabitDetailView(habitID: $0) }
             .toolbar {
@@ -86,10 +87,10 @@ struct HabitRow: View {
             Text(habit.emoji).font(.largeTitle)
             VStack(alignment: .leading) {
                 Text(habit.name).font(.headline)
-                Text(verbatim: bestLabel(model: model, habit: habit.id)).font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: bestLabel(model: model, habit: habit.id)).font(.caption).foregroundStyle(Theme.textSecondary)
             }
             Spacer()
-            if model.isCheckedInToday(habit: habit.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+            if model.isCheckedInToday(habit: habit.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }
             Text(verbatim: "🔥 \(model.current(habit: habit.id))").font(.title3.bold())
         }
     }
@@ -126,7 +127,7 @@ struct HabitDetailView: View {
                     .font(.system(size: 64, weight: .heavy, design: .rounded))
                     .contentTransition(.numericText())
                 Text(verbatim: streakUnitLabel(model.streakPeriod(habitID)))
-                    .font(.title3).foregroundStyle(.secondary)
+                    .font(.title3).foregroundStyle(Theme.textSecondary)
                 Button {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) {
                         model.toggleToday(habit: habitID)
@@ -139,9 +140,9 @@ struct HabitDetailView: View {
                             .font(.title3.bold())
                     }
                     .frame(width: 230, height: 230)
-                    .background(Circle().fill(done ? Color.green.gradient : Color.orange.gradient))
+                    .background(Circle().fill(done ? Theme.good.gradient : Theme.warn.gradient))
                     .foregroundStyle(.white)
-                    .shadow(color: (done ? Color.green : .orange).opacity(0.5), radius: 16, y: 8)
+                    .shadow(color: (done ? Theme.good : Theme.warn).opacity(0.5), radius: 16, y: 8)
                 }
                 .buttonStyle(.plain)
                 .scaleEffect(done ? 1.0 : 0.95)
@@ -151,12 +152,12 @@ struct HabitDetailView: View {
                     Text(statusText(status)).font(.callout).multilineTextAlignment(.center).padding(.horizontal)
                 }
                 if let prog = model.periodProgress(habitID) {
-                    Text(verbatim: progressLabel(prog)).font(.callout).foregroundStyle(.secondary)
+                    Text(verbatim: progressLabel(prog)).font(.callout).foregroundStyle(Theme.textSecondary)
                 }
                 Text(verbatim: bestStreakLabel(model: model, habit: habitID)).font(.headline)
                 if !model.upcomingBreaks(habitID).isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(tr("Upcoming breaks")).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(tr("Upcoming breaks")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                         UpcomingBreaksList(habitID: habitID)
                     }
                     .padding(.horizontal, 24)
@@ -164,6 +165,7 @@ struct HabitDetailView: View {
                 Spacer()
             }
             .frame(maxWidth: .infinity)
+            .campfireScreen()
             .navigationTitle(habit.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -202,7 +204,9 @@ struct HabitEditor: View {
     var body: some View {
         Form {
             Section(tr("Name")) { TextField(tr("Sleep before 11pm"), text: $draft.name) }
+            .campfireRow()
             Section(tr("Emoji")) { EmojiPickerRow(emoji: $draft.emoji) }
+            .campfireRow()
             Section {
                 NavigationLink {
                     SchedulePickerView(schedule: $draft.schedule)
@@ -210,17 +214,20 @@ struct HabitEditor: View {
                     HStack {
                         Label(tr("Repeat"), systemImage: "calendar")
                         Spacer()
-                        Text(verbatim: draft.schedule.summary).foregroundStyle(.secondary)
+                        Text(verbatim: draft.schedule.summary).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 .accessibilityIdentifier("repeat-row")
             }
+            .campfireRow()
             SleepSection(draft: draft)
             if habit == nil { sharedSection }
             if let problem = draft.problem {
-                Section { Text(problem).foregroundStyle(.orange) }
+                Section { Text(problem).foregroundStyle(Theme.warn) }
+                .campfireRow()
             }
         }
+        .campfireScreen()
         .navigationTitle(habit == nil ? tr("New habit") : tr("Edit habit"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
@@ -288,6 +295,7 @@ struct PlanBreakSheet: View {
         NavigationStack {
             Form {
                 Section { AllowanceSummary(allowance: model.allowance(habitID)) }
+                .campfireRow()
                 Section {
                     DatePicker(tr("From"), selection: $start, displayedComponents: .date)
                     DatePicker(tr("To"), selection: $end, in: endRange, displayedComponents: .date)
@@ -299,7 +307,9 @@ struct PlanBreakSheet: View {
                         Text(tr("\(maxLength) days left, so your break can be at most \(maxLength) days"))
                     }
                 }
+                .campfireRow()
                 Section(tr("Upcoming breaks")) { UpcomingBreaksList(habitID: habitID) }
+                .campfireRow()
                 Section {
                     Picker(tr("Reason"), selection: $reason) {
                         ForEach(ExceptionReason.allCases, id: \.self) { r in
@@ -307,13 +317,16 @@ struct PlanBreakSheet: View {
                         }
                     }
                 }
+                .campfireRow()
                 Section {
                     TextField(tr("Note (optional)"), text: $note, axis: .vertical)
                         .onChange(of: note) { _, v in if v.count > 80 { note = String(v.prefix(80)) } }
                     if isShared { Toggle(tr("Share this note with the group"), isOn: $shareNote) }
                 }
-                if let message { Section { Text(verbatim: message).foregroundStyle(.orange) } }
+                .campfireRow()
+                if let message { Section { Text(verbatim: message).foregroundStyle(Theme.warn) }.campfireRow() }
             }
+            .campfireScreen()
             .navigationTitle(Text(tr("Plan a break")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -369,6 +382,7 @@ struct SchedulePickerView: View {
                 Text(tr("Every N days")).tag(Kind.everyNDays)
             }
             .pickerStyle(.inline)
+            .campfireRow()
 
             switch kind {
             case .daily:
@@ -382,31 +396,37 @@ struct SchedulePickerView: View {
                             HStack {
                                 Text(verbatim: Schedule.weekdayShort(wd))
                                 Spacer()
-                                if weekdays.contains(wd) { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                                if weekdays.contains(wd) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
                             }
                         }
                         .foregroundStyle(.primary)
                     }
                 }
+                .campfireRow()
             case .timesPerWeek:
                 Section {
                     Stepper(tr("\(perWeek) times a week"), value: $perWeek, in: 1...Schedule.maxTimes(.week))
                 } footer: { Text(tr("A week where you hit the target keeps your streak.")) }
+                .campfireRow()
             case .timesPerMonth:
                 Section {
                     Stepper(tr("\(perMonth) times a month"), value: $perMonth, in: 1...Schedule.maxTimes(.month))
                 } footer: { Text(tr("A month where you hit the target keeps your streak.")) }
+                .campfireRow()
             case .timesPerYear:
                 Section {
                     Stepper(tr("\(perYear) times a year"), value: $perYear, in: 1...Schedule.maxTimes(.year))
                 } footer: { Text(tr("A year where you hit the target keeps your streak.")) }
+                .campfireRow()
             case .everyNDays:
                 Section {
                     Stepper(tr("Every \(everyN) days"), value: $everyN, in: Schedule.minEveryN...Schedule.maxEveryN)
                     DatePicker(tr("Starting"), selection: $start, displayedComponents: .date)
                 }
+                .campfireRow()
             }
         }
+        .campfireScreen()
         .navigationTitle(tr("Repeat"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: load)

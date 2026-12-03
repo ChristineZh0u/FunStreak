@@ -124,7 +124,7 @@ struct TodayView: View {
         Button(action: action) {
             Image(systemName: symbol).font(.title3.weight(.semibold)).foregroundStyle(Color("WarmBrown"))
                 .frame(width: 44, height: 44)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color("Cream").opacity(0.92)))
+                .background(RoundedRectangle(cornerRadius: Theme.Radius.chip).fill(Color("Cream").opacity(0.92)))
                 .overlay(alignment: .topTrailing) {
                     if dot { Circle().fill(.red).frame(width: 11, height: 11).offset(x: 3, y: -3) }
                 }
@@ -159,7 +159,7 @@ struct TodayView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 28).fill(Color("Cream")))
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.sheet).fill(Color("Cream")))
         .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
     }
 
@@ -270,7 +270,7 @@ struct TodayView: View {
                 InviteFamilyCard { path.append(TodayRoute.newGroup) }
             }
         }
-        .background(RoundedRectangle(cornerRadius: 24).fill(Color("Cream")))
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.sheet).fill(Color("Cream")))
     }
 }
 

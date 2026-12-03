@@ -30,10 +30,12 @@ struct MissedDaySheet: View {
                 Section {
                     Text(tr("Did you forget to tap in?")).font(.headline)
                 }
+                .campfireRow()
                 ForEach(remaining) { p in
-                    row(p)
+                    row(p).campfireRow()
                 }
             }
+            .campfireScreen()
             .navigationTitle(Text(verbatim: "🔥"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -54,15 +56,15 @@ struct MissedDaySheet: View {
                 VStack(alignment: .leading) {
                     Text(verbatim: p.name).font(.headline)
                     // Plural-aware, unit follows the schedule's period.
-                    Text(verbatim: lostStreakLine(p)).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: lostStreakLine(p)).font(.caption).foregroundStyle(Theme.textSecondary)
                 }
             }
             if p.awayDays > 1 {
                 Text(tr("You were away \(p.awayDays) days. Your streak started over."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
             }
             if p.lockedInGroup {
-                Text(tr("This day is already locked in the group.")).font(.caption).foregroundStyle(.secondary)
+                Text(tr("This day is already locked in the group.")).font(.caption).foregroundStyle(Theme.textSecondary)
                 Button(tr("OK")) { model.recordMissedDayLoss(habit: p.habitID, day: p.day); answered.insert(p.id) }
                     .buttonStyle(.bordered)
             } else {
@@ -71,6 +73,7 @@ struct MissedDaySheet: View {
                         .buttonStyle(.bordered)
                     Button(tr("Yes, I did it")) { model.backfillMissedDay(habit: p.habitID, day: p.day); answered.insert(p.id) }
                         .buttonStyle(.borderedProminent)
+                        .foregroundStyle(Theme.page)
                 }
                 saveButton(p)
                 // Explicit styles: in a List row, default-style buttons share the row as one tap target.
@@ -111,7 +114,7 @@ struct MissedDaySheet: View {
             .tint(.cyan)
         } else {
             Button(tr("Use a streak save")) {}.font(.callout).buttonStyle(.bordered).disabled(true)
-            Text(tr("Keep a 7 day streak to earn one")).font(.caption2).foregroundStyle(.secondary)
+            Text(tr("Keep a 7 day streak to earn one")).font(.caption2).foregroundStyle(Theme.textSecondary)
         }
     }
 }
@@ -143,6 +146,7 @@ struct ExceptionChooserSheet: View {
                     }
                     .pickerStyle(.inline)
                 }
+                .campfireRow()
                 Section {
                     TextField(tr("Note (optional)"), text: $note, axis: .vertical)
                         .onChange(of: note) { _, v in if v.count > 80 { note = String(v.prefix(80)) } }
@@ -161,8 +165,10 @@ struct ExceptionChooserSheet: View {
                         if isShared { Text(tr("The group sees only the reason unless you share the note.")) }
                     }
                 }
-                if let message { Section { Text(verbatim: message).foregroundStyle(.secondary) } }
+                .campfireRow()
+                if let message { Section { Text(verbatim: message).foregroundStyle(Theme.textSecondary) }.campfireRow() }
             }
+            .campfireScreen()
             .navigationTitle(Text(tr("Request an exception")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

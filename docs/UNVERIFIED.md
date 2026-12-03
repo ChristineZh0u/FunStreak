@@ -57,3 +57,7 @@ do not change, because they only see `SharingBackend`.
 | U40 | `UICloudSharingController` can add people to an existing hub after creation (Invite on the detail screen) | Shared streaks M3 | device | not modelled (UI) |
 | U41 | An older build ignores a hub whose group record has `schemaVersion >= 2` | M3a | an old TestFlight build next to a new one | decode test only |
 | U42 | The campfire look on every restyled screen in light, dark, large text and Reduce Motion; the completion banner and its haptic | M2, M6 | device, or simulator screenshots when the Mac is free | screenshots only |
+
+## UI consistency (ui-campfire branch)
+- Light and dark screenshots of 12 screens were reviewed on the simulator (iPhone 17 Pro). Not covered: the Screen Time check page (Sleep habits need Screen Time access, unavailable in the simulator), largest Dynamic Type, Reduce Motion, the sharing sheet and alerts (system UI).
+- `campfire.screen` accessibility id per screen was not added (an identifier on a Form can spread to its rows).
