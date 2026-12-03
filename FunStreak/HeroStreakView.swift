@@ -20,7 +20,28 @@ func unitWordUpper(_ unit: TodayViewModel.Unit) -> String {
     }
 }
 
-/// The dominant element: a big flame and the current streak number, counting up on completion.
+/// "Best: N days/weeks/..." for a card.
+func bestPhrase(_ value: Int, _ unit: TodayViewModel.Unit) -> String {
+    switch unit {
+    case .day: return tr("Best: \(value) days")
+    case .week: return tr("Best: \(value) weeks")
+    case .month: return tr("Best: \(value) months")
+    case .year: return tr("Best: \(value) years")
+    }
+}
+
+/// "Personal Best: N days" for the hero pill.
+func personalBestPhrase(_ value: Int, _ unit: TodayViewModel.Unit) -> String {
+    switch unit {
+    case .day: return tr("Personal Best: \(value) days")
+    case .week: return tr("Personal Best: \(value) weeks")
+    case .month: return tr("Personal Best: \(value) months")
+    case .year: return tr("Personal Best: \(value) years")
+    }
+}
+
+/// The hero over the scene: a campfire (the flame sprite on a pixel stone ring) on the left, and on the right the big
+/// streak number with laurels and the Personal Best pill. The number counts up on completion.
 struct HeroStreakView: View {
     let hero: TodayViewModel.Hero
     let reduceMotion: Bool
@@ -31,47 +52,74 @@ struct HeroStreakView: View {
     var body: some View {
         switch hero {
         case .none:
-            VStack(spacing: 10) {
-                FlameImage(state: .normal, size: 92).opacity(0.4)
-                Text(tr("Start your first streak")).font(.title2.bold())
-                Text(tr("Keep it going.")).font(.callout).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-        case .streak(_, let emoji, let name, let value, let unit, let best, let flame):
-            VStack(spacing: 6) {
-                FlameImage(state: flame, size: 120)
-                    .id(flame)                              // a state change swaps the sprite
-                    .transition(.opacity)                   // with a short crossfade
-                    .scaleEffect(flicker ? 1.08 : 1.0)
-                    .shadow(color: .orange.opacity(0.4), radius: flicker ? 18 : 10)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: flame)
-                Text(verbatim: "\(shown)")
-                    .font(.system(size: 88, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.orange)
-                    .contentTransition(.numericText(value: Double(shown)))
-                    .accessibilityHidden(true)
-                Text(verbatim: unitWordUpper(unit))
-                    .font(.headline).tracking(1.5).foregroundStyle(.secondary)
-                Text(tr("Keep it going.")).font(.callout).foregroundStyle(.secondary)
-                HStack(spacing: 6) {
-                    Text(verbatim: emoji)
-                    Text(verbatim: name).font(.subheadline)
-                    Text(verbatim: "·").foregroundStyle(.secondary)
-                    Text(tr("Best \(best)")).font(.subheadline).foregroundStyle(.secondary)
+            HStack(alignment: .bottom, spacing: 16) {
+                campfire(flame: nil)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(tr("Light your first campfire")).font(.title2.weight(.heavy)).foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                    Text(tr("Keep it going.")).font(.callout.weight(.semibold)).foregroundStyle(.white.opacity(0.9))
                 }
-                .padding(.top, 2)
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
+        case .streak(_, _, let name, let value, let unit, let best, let flame):
+            HStack(alignment: .center, spacing: 8) {
+                campfire(flame: flame)
+                VStack(spacing: 4) {
+                    Text(verbatim: "\(shown)")
+                        .font(.system(size: 76, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Color(red: 1, green: 0.95, blue: 0.82))
+                        .shadow(color: Color("WarmBrown"), radius: 0, x: 2, y: 2)
+                        .shadow(color: Color("WarmBrown"), radius: 0, x: -2, y: -2)
+                        .shadow(color: Color("WarmBrown"), radius: 0, x: 2, y: -2)
+                        .shadow(color: Color("WarmBrown"), radius: 0, x: -2, y: 2)
+                        .shadow(color: .black.opacity(0.3), radius: 4, y: 4)
+                        .contentTransition(.numericText(value: Double(shown)))
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                    HStack(spacing: 4) {
+                        Image(systemName: "laurel.leading")
+                        Text(verbatim: unitWordUpper(unit)).font(.headline.weight(.heavy)).tracking(1)
+                        Image(systemName: "laurel.trailing")
+                    }
+                    .foregroundStyle(Color(red: 1, green: 0.88, blue: 0.55))
+                    .shadow(color: Color("WarmBrown").opacity(0.9), radius: 1, y: 1)
+                    HStack(spacing: 6) {
+                        Image(systemName: "crown.fill").foregroundStyle(Color(red: 1, green: 0.78, blue: 0.25))
+                        Text(verbatim: personalBestPhrase(best, unit)).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Capsule().fill(Color("WarmBrown").opacity(0.55)))
+                    .overlay(Capsule().stroke(Color(red: 1, green: 0.85, blue: 0.55), lineWidth: 1.5))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: .infinity)
+            }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: "\(name), \(streakPhrase(value, unit)), \(tr("Best \(best)"))"))
-            .onAppear { setShown(value) }
+            .accessibilityLabel(Text(verbatim: "\(name), \(streakPhrase(value, unit)), \(personalBestPhrase(best, unit))"))
+            .onAppear { shown = value }
             .onChange(of: value) { _, new in roll(to: new) }
         }
     }
 
-    private func setShown(_ value: Int) { shown = value }
+    /// The fire on its stones. No flame (no habits yet): just the stones with a faint, unlit flame.
+    private func campfire(flame: FlameState?) -> some View {
+        ZStack(alignment: .bottom) {
+            if let flame {
+                FlameImage(state: flame, size: 128)
+                    .id(flame)
+                    .transition(.opacity)
+                    .scaleEffect(flicker ? 1.08 : 1.0, anchor: .bottom)
+                    .shadow(color: Color("FlameOrange").opacity(0.6), radius: flicker ? 22 : 14)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: flame)
+                    .offset(y: 10)                               // the sprite has empty space at its foot
+            } else {
+                FlameImage(state: .normal, size: 56).opacity(0.35).saturation(0).padding(.bottom, 14)
+            }
+            StoneRing().frame(width: 140, height: 34).zIndex(1)
+        }
+        .frame(width: 150)
+        .accessibilityHidden(true)
+    }
 
     private func roll(to value: Int) {
         guard !reduceMotion else { shown = value; return }   // Reduce Motion: jump to the final state

@@ -28,17 +28,22 @@ struct RootView: View {
     @State private var missed: [AppModel.MissedPrompt] = []
 
     var body: some View {
+        // Tags stay 0 Today, 1 Groups, 2 Settings (links and tests use them); History is 3 but shows second.
         TabView(selection: $tab) {
             TodayView(selectedTab: $tab)
-                .tabItem { Label(tr("Today"), systemImage: "flame.fill") }
+                .tabItem { Label(tr("Today"), systemImage: "house.fill") }
                 .tag(0)
+            HistoryView()
+                .tabItem { Label(tr("History"), systemImage: "chart.bar.fill") }
+                .tag(3)
             GroupsView()
                 .tabItem { Label(tr("Groups"), systemImage: "person.3.fill") }
                 .tag(1)
             SettingsView()
-                .tabItem { Label(tr("Settings"), systemImage: "gearshape.fill") }
+                .tabItem { Label(tr("Settings"), systemImage: "gearshape") }
                 .tag(2)
         }
+        .tint(Color("WarmGreenText"))
         // A new id rebuilds the screens so every string is read again in the new language.
         .id(languageRaw)
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await model.onBecameActive(); showMissedIfAny() } } }

@@ -765,3 +765,45 @@ request dropped on load.
 - The owner's phone must be online once after the invitee accepts (to open the inbox and read the hello). Until then
   the invitee sees "Joining the group".
 - Approving or declining an exception across phones is still local-only (unchanged).
+
+## 20. Campfire Today restyle (v3.0, visual only)
+
+Behaviour and `TodayViewModel` logic are unchanged; the VM only gained `greeting`, `todayCounts`, and `best` /
+`doneToday` on each card, so the view does no maths.
+
+- **Header** (~36% of the screen, full bleed): `CampfireScene` draws sky, clouds, stepped mountains, pines, grass and
+  sparkles on a 4 pt grid in a `Canvas`. Palettes: morning, day, dusk, night; dark mode always uses night with stars.
+  Clouds drift and sparkles twinkle through a `TimelineView` that pauses off screen, in the background, and under
+  Reduce Motion.
+- **Greeting**: morning 5-11, afternoon 12-16, evening 17-20, night otherwise; with the typed name or without.
+  Date below in the app locale. Top right: calendar (opens the read-only month view; red dot only when the missed-day
+  sheet has something) and New habit.
+- **Hero**: flame sprite on a code-drawn stone ring; number with outline and shadow; unit word with laurels; Personal
+  Best pill with a crown. No habits: unlit fire.
+- **Sheet**: cream (`Cream`), "Today" and "N habits · M to go" / "All done today". Rows: 44 pt tile (hook: an image
+  asset `habit-<name>` replaces the emoji), streak in `WarmBrown`, best, tags (at risk, excused/pending, sleep).
+  Daily: big rounded square checkbox. Period: "2 / 3 this week" dots **plus a smaller checkbox** for today's tick
+  (DECISION: kept so a period habit can still be checked in from Today; the mockup shows a chevron instead).
+- **Family**: up to 3 rows ("🔥 N days", "a / b checked in today", chevron → Groups tab), "See all groups", or an
+  "Invite family" row. No ranking.
+- **Tabs**: Today (house.fill), History (chart.bar.fill, the month view with a habit picker), Groups, Settings
+  (gearshape). Tags stay 0/1/2 with History as 3, so existing links keep working.
+- **Colors** (Assets, each with a dark variant): Cream, CreamRow, DoneRow, PageBackground, WarmBrown (9.3:1 on cream),
+  WarmSecondary (5.2:1), WarmGreen (#5E9E4A, graphics; white check 3.3:1), WarmGreenText (4.8:1, tab tint and
+  buttons with white text), FlameOrange.
+
+### 20.1 Pixel art that would help (emoji until then)
+
+| Asset name | Size (@1x, ship @2x/@3x) | Replaces |
+|---|---|---|
+| `campfire-logs` | 150 × 40 | the code-drawn stone ring |
+| `campfire-unlit` | 150 × 80 | the grey flame for "no habits yet" |
+| `scene-sky-day`, `scene-sky-dusk`, `scene-sky-night` | 402 × 320 | sky gradient + glow |
+| `scene-mountains` | 402 × 160, transparent | both ridges |
+| `scene-pines-left`, `scene-pines-right` | 80 × 160, transparent | code pines |
+| `scene-grass` | 402 × 40, tileable | grass band |
+| `scene-cloud-1..3` | 80 × 24 | code clouds |
+| `sparkle` (4 frames) | 12 × 12 | code sparkles |
+| `habit-read`, `habit-gym`, `habit-sleep`, `habit-water`, `habit-walk` … | 44 × 44 | row emoji (the hook picks them up by habit name) |
+| `family-house` | 44 × 44 | 🏡 on family rows |
+| `laurel-left`, `laurel-right` | 20 × 32 | SF Symbol laurels |

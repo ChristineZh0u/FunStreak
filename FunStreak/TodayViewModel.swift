@@ -30,6 +30,8 @@ protocol TodayModeling {
     /// The local clock the presenter reads (named to avoid clashing with AppModel's private `now` closure).
     var todayNow: Date { get }
     var todayCalendar: Calendar { get }
+    /// The name the person typed for the greeting, or nil when they have not chosen one.
+    var todayDisplayName: String? { get }
 }
 
 /// Pure presenter for the Today screen. Produces plain value types the views render without any streak maths.
@@ -62,6 +64,7 @@ struct TodayViewModel {
         var emoji: String
         var name: String
         var streak: Int
+        var best: Int = 0
         var unit: Unit
         var completion: Completion
         var dueToday: Bool
@@ -70,6 +73,8 @@ struct TodayViewModel {
         var exceptionTag: ExceptionTag?
         /// For a times-per-period habit: "done of target" this period, else nil.
         var periodProgress: (done: Int, target: Int)?
+        /// Checked in today (for a period habit this is today's tick, not the period target).
+        var doneToday: Bool = false
 
         /// The flame look for this card's small icon.
         var flame: FlameState {
@@ -83,7 +88,7 @@ struct TodayViewModel {
             a.id == b.id && a.emoji == b.emoji && a.name == b.name && a.streak == b.streak && a.unit == b.unit
             && a.completion == b.completion && a.dueToday == b.dueToday && a.atRisk == b.atRisk && a.isSleep == b.isSleep
             && a.exceptionTag == b.exceptionTag && a.periodProgress?.done == b.periodProgress?.done
-            && a.periodProgress?.target == b.periodProgress?.target
+            && a.periodProgress?.target == b.periodProgress?.target && a.best == b.best && a.doneToday == b.doneToday
         }
     }
 
@@ -148,10 +153,11 @@ struct TodayViewModel {
         let atRisk = !excused && AtRiskPolicy.isAtRisk(due: due, completedToday: completed, currentStreak: streak,
                                                        now: model.todayNow, calendar: model.todayCalendar)
         return HabitCard(id: habit.id, emoji: habit.emoji, name: habit.name, streak: streak,
-                         unit: Unit(model.streakPeriod(habit: habit.id)), completion: completion,
+                         best: model.best(habit: habit.id), unit: Unit(model.streakPeriod(habit: habit.id)), completion: completion,
                          dueToday: due, atRisk: atRisk, isSleep: isSleep,
                          exceptionTag: model.exceptionTag(habit: habit.id),
-                         periodProgress: progress.map { ($0.done, $0.target) })
+                         periodProgress: progress.map { ($0.done, $0.target) },
+                         doneToday: model.isCompletedToday(habit: habit.id))
     }
 
     private func completion(_ habit: Habit, due: Bool, isSleep: Bool,
@@ -182,6 +188,50 @@ struct TodayViewModel {
     }
 
     var hasNoHabits: Bool { model.todayHabits.isEmpty }
+
+    // MARK: Header and sheet title
+
+    enum DayPart: Equatable { case morning, afternoon, evening, night
+        /// 5-11 morning, 12-16 afternoon, 17-20 evening, otherwise night (local hour).
+        init(hour: Int) {
+            switch hour {
+            case 5..<12: self = .morning
+            case 12..<17: self = .afternoon
+            case 17..<21: self = .evening
+            default: self = .night
+            }
+        }
+    }
+
+    var hour: Int { model.todayCalendar.component(.hour, from: model.todayNow) }
+
+    var greeting: String { Self.greeting(DayPart(hour: hour), name: model.todayDisplayName) }
+
+    static func greeting(_ part: DayPart, name: String?) -> String {
+        let n = name?.trimmingCharacters(in: .whitespaces) ?? ""
+        switch (part, n.isEmpty) {
+        case (.morning, true): return tr("Good morning ✨")
+        case (.afternoon, true): return tr("Good afternoon ✨")
+        case (.evening, true): return tr("Good evening ✨")
+        case (.night, true): return tr("Good night ✨")
+        case (.morning, false): return tr("Good morning, \(n) ✨")
+        case (.afternoon, false): return tr("Good afternoon, \(n) ✨")
+        case (.evening, false): return tr("Good evening, \(n) ✨")
+        case (.night, false): return tr("Good night, \(n) ✨")
+        }
+    }
+
+    /// "3 habits · 2 to go": the habits in today's list, and how many still need something today. A period habit
+    /// needs nothing once its target is met or it was ticked today; an excused habit needs nothing.
+    var todayCounts: (habits: Int, toGo: Int) {
+        let cards = dueCards
+        let toGo = cards.filter { c in
+            if c.exceptionTag == .excused { return false }
+            if c.periodProgress != nil { return c.completion != .complete && !c.doneToday }
+            return c.completion == .incomplete
+        }.count
+        return (cards.count, toGo)
+    }
 
     // MARK: Family
 

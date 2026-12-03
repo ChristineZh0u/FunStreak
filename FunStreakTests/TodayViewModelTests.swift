@@ -37,6 +37,8 @@ private final class FakeToday: TodayModeling {
     var savesAvailable: Int { savesAvailableValue }
     var todayNow: Date { nowValue }
     var todayCalendar: Calendar { cal }
+    var name: String?
+    var todayDisplayName: String? { name }
 }
 
 final class TodayViewModelTests: XCTestCase {
@@ -186,5 +188,64 @@ final class AtRiskPolicyTests: XCTestCase {
         XCTAssertFalse(AtRiskPolicy.isAtRisk(due: false, completedToday: false, currentStreak: 3, now: at(20), calendar: cal))
         XCTAssertFalse(AtRiskPolicy.isAtRisk(due: true, completedToday: true, currentStreak: 3, now: at(20), calendar: cal))
         XCTAssertFalse(AtRiskPolicy.isAtRisk(due: true, completedToday: false, currentStreak: 0, now: at(20), calendar: cal))
+    }
+}
+
+extension TodayViewModelTests {
+    // MARK: Header and sheet title (campfire restyle)
+
+    func testGreetingFollowsTheLocalHour() {
+        XCTAssertEqual(TodayViewModel.DayPart(hour: 5), .morning)
+        XCTAssertEqual(TodayViewModel.DayPart(hour: 11), .morning)
+        XCTAssertEqual(TodayViewModel.DayPart(hour: 12), .afternoon)
+        XCTAssertEqual(TodayViewModel.DayPart(hour: 16), .afternoon)
+        XCTAssertEqual(TodayViewModel.DayPart(hour: 17), .evening)
+        XCTAssertEqual(TodayViewModel.DayPart(hour: 20), .evening)
+        XCTAssertEqual(TodayViewModel.DayPart(hour: 21), .night)
+        XCTAssertEqual(TodayViewModel.DayPart(hour: 0), .night)
+        XCTAssertEqual(TodayViewModel.DayPart(hour: 4), .night)
+
+        f.nowValue = date(8)
+        XCTAssertEqual(vm.greeting, tr("Good morning ✨"), "no name chosen")
+        f.name = "Sam"
+        XCTAssertEqual(vm.greeting, tr("Good morning, \("Sam") ✨"))
+        f.nowValue = date(14)
+        XCTAssertEqual(vm.greeting, tr("Good afternoon, \("Sam") ✨"))
+        f.nowValue = date(19)
+        XCTAssertEqual(vm.greeting, tr("Good evening, \("Sam") ✨"))
+        f.nowValue = date(23)
+        f.name = "  "
+        XCTAssertEqual(vm.greeting, tr("Good night ✨"), "a blank name is no name")
+    }
+
+    func testTodayCountsHabitsAndHowManyToGo() {
+        let read = makeHabit("Read"), gym = makeHabit("Gym"), sleep = makeHabit("Walk"), off = makeHabit("Off day")
+        f.habits = [read, gym, sleep, off]
+        f.due = [read.id, sleep.id]
+        f.completed = [read.id]
+        f.progress = [gym.id: (2, 3, .week)]
+        f.periods = [gym.id: .week]
+        f.nowValue = date(9)
+        // Read done, Gym 2 of 3 and not ticked today, Walk not done; "Off day" is not due and not counted.
+        XCTAssertEqual(vm.todayCounts.habits, 3)
+        XCTAssertEqual(vm.todayCounts.toGo, 2)
+        // Ticking Gym today counts it as done for today even though the week target is not met yet.
+        f.completed.insert(gym.id)
+        XCTAssertEqual(vm.todayCounts.toGo, 1)
+        // An excused habit needs nothing today.
+        f.tags = [sleep.id: .excused]
+        XCTAssertEqual(vm.todayCounts.toGo, 0)
+    }
+
+    func testCardsCarryBestAndTodaysTick() {
+        let gym = makeHabit("Gym")
+        f.habits = [gym]
+        f.bests = [gym.id: 12]
+        f.progress = [gym.id: (1, 3, .week)]
+        f.completed = [gym.id]
+        let card = vm.dueCards.first
+        XCTAssertEqual(card?.best, 12)
+        XCTAssertEqual(card?.doneToday, true)
+        XCTAssertEqual(card?.completion, .incomplete, "the week target is not met yet")
     }
 }

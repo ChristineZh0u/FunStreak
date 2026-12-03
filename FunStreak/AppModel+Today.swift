@@ -14,6 +14,7 @@ extension AppModel: TodayModeling {
     func myMemberID() -> UUID { AppData.meID }
     var todayNow: Date { currentTime }
     var todayCalendar: Calendar { calendar }
+    var todayDisplayName: String? { hasChosenName ? displayName : nil }
 
     /// Due today: the schedule says the day (or night, for sleep) is due. Times-per-period is always "due".
     func isDueToday(habit: Habit.ID) -> Bool {

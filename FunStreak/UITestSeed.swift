@@ -40,6 +40,41 @@ enum UITestSeed {
             data.saveBalance = 2
             data.savesInitialized = true
             return data
+        case "campfire":
+            // Screenshot seed like the mockup: Read done today (24, best 37), Gym 2 of 3 this week, Water not done yet,
+            // and a pretend family group with two pretend people.
+            let read = Habit(name: "Read", emoji: "📖")
+            let gym = Habit(name: "Gym", emoji: "🏋️", schedule: .timesPerPeriod(.week, 3))
+            let water = Habit(name: "Water", emoji: "💧")
+            var r = results(read.id, days: 24)
+            r += (30..<67).map { DayResult(memberID: AppData.meID, habitID: read.id, day: today.adding(-$0), status: .done,
+                                           updatedAt: Date(), timeZoneID: cal.timeZone.identifier) }
+            r += results(water.id, days: 8).filter { $0.day < today }
+            var weekStart = today
+            while weekStart.weekday != cal.firstWeekday { weekStart = weekStart.adding(-1) }
+            // Three times in each of the 8 weeks before this one (an 8 week streak).
+            let gymDays = (1...8).flatMap { k in [0, 2, 4].map { weekStart.adding(-7 * k + $0) } }
+            r += gymDays.map { DayResult(memberID: AppData.meID, habitID: gym.id, day: $0, status: .done, updatedAt: Date(),
+                                         timeZoneID: cal.timeZone.identifier) }
+            r += [weekStart, weekStart.adding(1)].filter { $0 < today }.map {
+                DayResult(memberID: AppData.meID, habitID: gym.id, day: $0, status: .done, updatedAt: Date(), timeZoneID: cal.timeZone.identifier)
+            }
+            let tz = cal.timeZone.identifier
+            let people = [Membership(memberID: AppData.meID, name: AppData.me.name, joinedAt: Date(), joinDay: today.adding(-20),
+                                     timeZoneID: tz, heartbeatDays: [today]),
+                          Membership(memberID: UUID(), name: "Sam", joinedAt: Date(), joinDay: today.adding(-20), isDemo: true,
+                                     timeZoneID: tz, heartbeatDays: [today])]
+            let links = people.map { GroupLink(memberID: $0.memberID, habitID: read.id, isSleep: false, linkedDay: today.adding(-20)) }
+            for p in people where p.memberID != AppData.meID {
+                r += (0..<20).map { DayResult(memberID: p.memberID, habitID: read.id, day: today.adding(-$0), status: .done,
+                                              updatedAt: Date(), timeZoneID: tz) }
+            }
+            let family = FriendGroup(name: "Family", emoji: "🏡", createdAt: Date(), createdDay: today.adding(-20),
+                                     members: people, links: links, isDemo: true)
+            var data = AppData(habits: [read, gym, water], groups: [family], results: r)
+            data.saveBalance = 2
+            data.savesInitialized = true
+            return data
         case "save":
             // Done on 7 consecutive days ending the day before yesterday (streak 7 -> 1 save), yesterday MISSED.
             // On open, the missed-day sheet offers "Use a streak save".

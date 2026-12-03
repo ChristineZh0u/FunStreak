@@ -81,6 +81,22 @@
         }
       }
     },
+    "%lld / %lld checked in today": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld checked in today"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天 %1$lld / %2$lld 人已打卡"
+          }
+        }
+      }
+    },
     "%lld / %lld completed today": {
       "localizations": {
         "en": {
@@ -93,6 +109,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "今天已完成 %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "%lld / %lld this month": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld this month"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本月 %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "%lld / %lld this week": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld this week"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本周 %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "%lld / %lld this year": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld this year"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今年 %1$lld / %2$lld"
           }
         }
       }
@@ -242,6 +306,40 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "还剩 %lld 天请假"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld habits": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld habit"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld habits"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld 个习惯"
                 }
               }
             }
@@ -667,6 +765,22 @@
         }
       }
     },
+    "%lld to go": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld to go"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还剩 %lld 个"
+          }
+        }
+      }
+    },
     "%lld week streak": {
       "localizations": {
         "en": {
@@ -795,6 +909,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "一个小组最多 20 人。"
+          }
+        }
+      }
+    },
+    "A missed day is waiting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A missed day is waiting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有一个漏打卡的日子待处理"
           }
         }
       }
@@ -955,6 +1085,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "14 天全部可用。"
+          }
+        }
+      }
+    },
+    "All done today": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All done today"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天全部完成"
           }
         }
       }
@@ -2115,6 +2261,22 @@
         }
       }
     },
+    "Excused": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excused"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已请假"
+          }
+        }
+      }
+    },
     "Excused days keep your streak safe on vacation, emergencies or sick days. Each one comes back 90 days after you used it.": {
       "localizations": {
         "en": {
@@ -2339,6 +2501,134 @@
         }
       }
     },
+    "Good afternoon ✨": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Good afternoon ✨"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下午好 ✨"
+          }
+        }
+      }
+    },
+    "Good afternoon, %@ ✨": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Good afternoon, %@ ✨"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下午好，%@ ✨"
+          }
+        }
+      }
+    },
+    "Good evening ✨": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Good evening ✨"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "晚上好 ✨"
+          }
+        }
+      }
+    },
+    "Good evening, %@ ✨": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Good evening, %@ ✨"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "晚上好，%@ ✨"
+          }
+        }
+      }
+    },
+    "Good morning ✨": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Good morning ✨"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "早上好 ✨"
+          }
+        }
+      }
+    },
+    "Good morning, %@ ✨": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Good morning, %@ ✨"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "早上好，%@ ✨"
+          }
+        }
+      }
+    },
+    "Good night ✨": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Good night ✨"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "夜深了 ✨"
+          }
+        }
+      }
+    },
+    "Good night, %@ ✨": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Good night, %@ ✨"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "夜深了，%@ ✨"
+          }
+        }
+      }
+    },
     "Goodnight!": {
       "localizations": {
         "en": {
@@ -2479,6 +2769,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "健康与运动"
+          }
+        }
+      }
+    },
+    "History": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记录"
           }
         }
       }
@@ -2787,6 +3093,22 @@
         }
       }
     },
+    "Light your first campfire": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light your first campfire"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点燃你的第一堆篝火"
+          }
+        }
+      }
+    },
     "Link my habits": {
       "localizations": {
         "en": {
@@ -3023,6 +3345,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "下一天将于 %@ 退回"
+          }
+        }
+      }
+    },
+    "Next month": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next month"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下个月"
           }
         }
       }
@@ -3429,6 +3767,142 @@
         }
       }
     },
+    "Personal Best: %lld days": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Personal Best: %lld day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Personal Best: %lld days"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "个人最佳：%lld 天"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Personal Best: %lld months": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Personal Best: %lld month"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Personal Best: %lld months"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "个人最佳：%lld 个月"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Personal Best: %lld weeks": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Personal Best: %lld week"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Personal Best: %lld weeks"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "个人最佳：%lld 周"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Personal Best: %lld years": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Personal Best: %lld year"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Personal Best: %lld years"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "个人最佳：%lld 年"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Phone use allowed after bedtime": {
       "localizations": {
         "en": {
@@ -3521,6 +3995,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "假想成员（用来试一试）"
+          }
+        }
+      }
+    },
+    "Previous month": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous month"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上个月"
           }
         }
       }
@@ -3745,6 +4235,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "保存"
+          }
+        }
+      }
+    },
+    "Saved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保护"
           }
         }
       }
@@ -5437,6 +5943,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "年连续打卡"
+          }
+        }
+      }
+    },
+    "⚠️ Streak at risk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⚠️ Streak at risk"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⚠️ 连续记录有危险"
           }
         }
       }
