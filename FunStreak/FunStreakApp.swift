@@ -50,6 +50,7 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await model.onBecameActive(); showMissedIfAny() } } }
         .task { await model.onBecameActive(); showMissedIfAny() }
         .onAppear { if tab != 0 && tab != 2 { tab = 0 } }       // an old Groups / History tab choice
+        .sheet(item: $model.pendingSharedJoin) { p in SharedJoinSheet(pending: p).environmentObject(model) }
         .sheet(isPresented: Binding(get: { !missed.isEmpty }, set: { if !$0 { missed = [] } })) {
             MissedDaySheet(prompts: missed).environmentObject(model)
         }

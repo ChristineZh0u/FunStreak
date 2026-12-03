@@ -31,6 +31,8 @@ extension AppModel {
         guard let backend else { return }
         sharing = GroupSharing(backend: backend, store: self, now: { [weak self] in self?.currentTime ?? Date() },
                                timeZone: Calendar.current.timeZone, displayName: { [weak self] in self?.displayName ?? "Friend" })
+        sharedSharing = SharedStreakSharing(backend: backend, store: self, now: { [weak self] in self?.currentTime ?? Date() },
+                                            timeZone: Calendar.current.timeZone, displayName: { [weak self] in self?.displayName ?? "Friend" })
         updatesTask = Task { [weak self] in
             for await update in backend.updates { await self?.handle(update) }
         }
@@ -74,13 +76,15 @@ extension AppModel {
     /// Fetches, acts on what others wrote, publishes mine. Skips quickly if it just ran, so our own writes do not loop.
     @MainActor
     func syncGroups(force: Bool = false) async {
-        guard let sharing, data.groups.contains(where: { $0.remote != nil }) else { return }
+        let hasShared = data.sharedStreaks.contains { $0.cloud != nil }
+        guard sharing != nil, data.groups.contains(where: { $0.remote != nil }) || hasShared else { return }
         if sharingBusy { return }
         if !force, let last = lastSyncAt, currentTime.timeIntervalSince(last) < 2 { return }
         sharingBusy = true
         defer { sharingBusy = false; lastSyncAt = currentTime }
         do {
-            let failures = try await sharing.reconcile()
+            var failures = data.groups.contains(where: { $0.remote != nil }) ? (try await sharing!.reconcile()) : [:]
+            if hasShared, let shared = sharedSharing { failures.merge(try await shared.reconcileAll()) { a, _ in a } }
             // A transient failure (network, rate limit) is not shown: it clears on its own (review point 24).
             let real = failures.values.first { ($0 as? BackendError)?.isTransient != true }
             sharingError = real.map(Self.message(for:))
@@ -94,7 +98,7 @@ extension AppModel {
 
     /// After a local change, send it soon (not on every tap).
     func scheduleSharingSync() {
-        guard sharing != nil, data.groups.contains(where: { $0.remote != nil }) else { return }
+        guard sharing != nil, data.groups.contains(where: { $0.remote != nil }) || data.sharedStreaks.contains(where: { $0.cloud != nil }) else { return }
         syncTask?.cancel()
         syncTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(1.5))
@@ -170,6 +174,11 @@ extension AppModel {
     @MainActor
     @discardableResult
     func acceptInvite(url: URL) async -> UUID? {
+        // A shared-streak invitation opens the join sheet; a group invitation joins the group.
+        if let backend, let zone = try? await backend.peekShare(url), SharedZones.isHub(zone.name) {
+            await acceptSharedInvite(url: url)
+            return nil
+        }
         let id = await perform { try await $0.acceptInvite(url) }
         if id != nil { await syncGroups(force: true) }
         openGroupID = id                   // Today opens it (there is no Groups tab)

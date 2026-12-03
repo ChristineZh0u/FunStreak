@@ -67,5 +67,50 @@ extension AppModel {
         if sharedCompletion?.streakID == id { sharedCompletion = nil }
     }
 
+    // MARK: iCloud (M3b)
+
+    /// Puts a shared streak I created into iCloud, so I can invite people.
+    @MainActor
+    func shareSharedStreak(_ id: UUID) async {
+        guard let shared = sharedSharing else { return }
+        do { try await shared.share(id); sharingError = nil } catch { sharingError = Self.message(for: error) }
+    }
+
+    @MainActor
+    @discardableResult
+    func inviteToSharedStreak(_ id: UUID, lookup: String) async -> UserID? {
+        guard let shared = sharedSharing else { return nil }
+        do {
+            let user = try await shared.invite(id, lookup: lookup.trimmingCharacters(in: .whitespacesAndNewlines))
+            sharingError = nil
+            return user
+        } catch {
+            sharingError = Self.message(for: error)
+            return nil
+        }
+    }
+
+    /// A tapped shared-streak invitation: accept the hub, then show the join sheet.
+    @MainActor
+    func acceptSharedInvite(url: URL) async {
+        guard let shared = sharedSharing else { return }
+        do { pendingSharedJoin = try await shared.accept(url); sharingError = nil } catch { sharingError = Self.message(for: error) }
+    }
+
+    /// The join sheet's answer: link this habit (or a new one made from the goal, when `habit` is nil).
+    @MainActor
+    func finishSharedJoin(linking habit: Habit.ID?) async {
+        guard let p = pendingSharedJoin, let shared = sharedSharing else { return }
+        let id: Habit.ID
+        if let habit { id = habit } else {
+            let h = Habit(name: p.goal.name, emoji: p.goal.emoji, schedule: p.goal.schedule)
+            upsertHabit(h)
+            id = h.id
+        }
+        pendingSharedJoin = nil
+        do { try await shared.join(p, habit: id); sharingError = nil } catch { sharingError = Self.message(for: error) }
+        await syncGroups(force: true)
+    }
+
     private var inactiveWindow: Int { ResultIndex.inactiveAfterDays }
 }

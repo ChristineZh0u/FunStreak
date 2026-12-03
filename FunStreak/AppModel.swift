@@ -15,6 +15,10 @@ final class AppModel: ObservableObject, LocalStore {
     // Sharing (M6). `backend` is nil in tests that do not need iCloud and in a build without it.
     let backend: SharingBackend?
     var sharing: GroupSharing?
+    /// The iCloud side of shared streaks (nil without a backend).
+    var sharedSharing: SharedStreakSharing?
+    /// An accepted shared-streak invitation waiting for the join sheet (pick or create the habit to link).
+    @Published var pendingSharedJoin: PendingSharedJoin?
     @Published var cloudStatus: CloudStatus = .unknown
     @Published var sharingBusy = false
     @Published var sharingError: String?

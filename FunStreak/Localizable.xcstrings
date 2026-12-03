@@ -1097,6 +1097,22 @@
         }
       }
     },
+    "A new habit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A new habit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一个新习惯"
+          }
+        }
+      }
+    },
     "A save keeps a streak alive when you miss a day.": {
       "localizations": {
         "en": {
@@ -1959,6 +1975,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "已打卡"
+          }
+        }
+      }
+    },
+    "Count my check-ins from": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Count my check-ins from"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "计算我的打卡，来自"
           }
         }
       }
@@ -3309,6 +3341,22 @@
         }
       }
     },
+    "Invited, not joined yet: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invited, not joined yet: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已邀请，还没加入：%@"
+          }
+        }
+      }
+    },
     "Inviting people needs iCloud. Sign in to iCloud in Settings.": {
       "localizations": {
         "en": {
@@ -3321,6 +3369,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "邀请别人需要 iCloud。请在“设置”里登录 iCloud。"
+          }
+        }
+      }
+    },
+    "Join": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入"
+          }
+        }
+      }
+    },
+    "Join?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入？"
           }
         }
       }

@@ -18,6 +18,7 @@ struct SharedStreakDetailView: View {
     @Environment(\.locale) private var locale
     let streakID: UUID
     @State private var confirmDelete = false
+    @State private var sharingSheet: SharingContext?
 
     var body: some View {
         Group {
@@ -101,6 +102,15 @@ struct SharedStreakDetailView: View {
                         }
                     }
                 }
+                // The owner (or the creator before it is shared) invites with Apple's sharing sheet.
+                if model.cloudEnabled && (s.cloud?.isOwner ?? s.members.contains { $0.memberID == AppData.meID && $0.isCreator }) {
+                    Button(tr("Invite people")) { Task { sharingSheet = await model.sharingContext(sharedStreak: streakID) } }
+                        .buttonStyle(.campfireSecondary)
+                        .disabled(!model.canShare || model.sharingBusy)
+                    if let names = s.cloud?.invitedNames, !names.isEmpty {
+                        Text(tr("Invited, not joined yet: \(names.joined(separator: ", "))")).font(.caption).foregroundStyle(Theme.textSecondary)
+                    }
+                }
                 if s.members.allSatisfy({ $0.memberID == AppData.meID }) {
                     Button(tr("Delete shared streak"), role: .destructive) { confirmDelete = true }
                         .buttonStyle(.campfireDestructive)
@@ -109,6 +119,9 @@ struct SharedStreakDetailView: View {
             .padding(Theme.Space.l)
         }
         .navigationTitle(s.goal.name)
+        .sheet(item: $sharingSheet, onDismiss: { Task { await model.syncGroups(force: true) } }) { ctx in
+            CloudSharingSheet(share: ctx.share, container: ctx.container, title: ctx.title) { }.ignoresSafeArea()
+        }
         .alert(SharingTexts.deleteQuestion(s.goal.name), isPresented: $confirmDelete) {
             Button(SharingTexts.yes, role: .destructive) { model.deleteSharedStreak(streakID); dismiss() }
             Button(SharingTexts.no, role: .cancel) {}

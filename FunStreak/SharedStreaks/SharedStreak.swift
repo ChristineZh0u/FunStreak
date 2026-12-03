@@ -93,6 +93,30 @@ struct SharedStreak: Codable, Hashable, Identifiable {
     var endedDay: LocalDay? = nil
     /// Set when a newer phone wrote a rule or schema this build cannot read.
     var unsupported: Bool = false
+    /// iCloud bookkeeping once the streak is shared (nil while it lives only on this phone).
+    var cloud: SharedCloud? = nil
+}
+
+/// What this phone remembers about a shared streak's iCloud side. Same model as groups (§19 of SHARING_PLAN): the hub is
+/// the owner's (goal, roster, judged periods), each person has their own read-only zone (link, results, heartbeat).
+struct SharedCloud: Codable, Hashable {
+    enum JoinState: String, Codable { case joining, joined, removed }
+    var myUserID: UserID
+    var ownerUserID: UserID
+    var hubZone: ZoneRef
+    var hubShareURL: String?
+    var myZone: ZoneRef
+    var myShareURL: String
+    var joinState: JoinState = .joined
+    var roster: [RosterEntry] = []
+    var acceptedZones: [ZoneRef] = []
+    var myParticipants: [UserID] = []
+    /// Owner: invitees' private inboxes. Invitee: mine at the owner.
+    var inboxes: [ZoneRef] = []
+    var inbox: ZoneRef? = nil
+    /// Invited on the hub but not in yet (names or the email/phone), for "Invited, not joined yet".
+    var invitedNames: [String] = []
+    var isOwner: Bool { myUserID == ownerUserID }
 }
 
 /// Decodes one element of a list on its own, so one bad entry does not lose the whole list.
