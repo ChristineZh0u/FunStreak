@@ -34,6 +34,7 @@ struct MissedDaySheet: View {
                     row(p)
                 }
             }
+            .campfireScreen()
             .navigationTitle(Text(verbatim: "🔥"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -54,15 +55,15 @@ struct MissedDaySheet: View {
                 VStack(alignment: .leading) {
                     Text(verbatim: p.name).font(.headline)
                     // Plural-aware, unit follows the schedule's period.
-                    Text(verbatim: lostStreakLine(p)).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: lostStreakLine(p)).font(.caption).foregroundStyle(Theme.textSecondary)
                 }
             }
             if p.awayDays > 1 {
                 Text(tr("You were away \(p.awayDays) days. Your streak started over."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
             }
             if p.lockedInGroup {
-                Text(tr("This day is already locked in the group.")).font(.caption).foregroundStyle(.secondary)
+                Text(tr("This day is already locked in the group.")).font(.caption).foregroundStyle(Theme.textSecondary)
                 Button(tr("OK")) { model.recordMissedDayLoss(habit: p.habitID, day: p.day); answered.insert(p.id) }
                     .buttonStyle(.bordered)
             } else {
@@ -111,7 +112,7 @@ struct MissedDaySheet: View {
             .tint(.cyan)
         } else {
             Button(tr("Use a streak save")) {}.font(.callout).buttonStyle(.bordered).disabled(true)
-            Text(tr("Keep a 7 day streak to earn one")).font(.caption2).foregroundStyle(.secondary)
+            Text(tr("Keep a 7 day streak to earn one")).font(.caption2).foregroundStyle(Theme.textSecondary)
         }
     }
 }
@@ -161,8 +162,9 @@ struct ExceptionChooserSheet: View {
                         if isShared { Text(tr("The group sees only the reason unless you share the note.")) }
                     }
                 }
-                if let message { Section { Text(verbatim: message).foregroundStyle(.secondary) } }
+                if let message { Section { Text(verbatim: message).foregroundStyle(Theme.textSecondary) } }
             }
+            .campfireScreen()
             .navigationTitle(Text(tr("Request an exception")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

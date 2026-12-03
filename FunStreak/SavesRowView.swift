@@ -15,7 +15,7 @@ struct SavesRowView: View {
                         FlameImage(state: .ice, size: 22).opacity(i < available ? 1 : 0.25)
                     }
                 }
-                Text(tr("\(available) streak saves")).font(.subheadline).foregroundStyle(.secondary)
+                Text(tr("\(available) streak saves")).font(.subheadline).foregroundStyle(Theme.textSecondary)
             }
         }
         .buttonStyle(.plain)
@@ -39,7 +39,7 @@ struct SavesExplainerSheet: View {
                         FlameImage(state: .ice, size: 44)
                         VStack(alignment: .leading) {
                             Text(tr("Streak saves")).font(.headline)
-                            Text(tr("\(available) of \(cap) ready")).font(.subheadline).foregroundStyle(.secondary)
+                            Text(tr("\(available) of \(cap) ready")).font(.subheadline).foregroundStyle(Theme.textSecondary)
                         }
                     }
                 }
@@ -50,6 +50,7 @@ struct SavesExplainerSheet: View {
                     Label(tr("A saved day keeps your streak but doesn’t add to it."), systemImage: "equal.circle")
                 }
             }
+            .campfireScreen()
             .navigationTitle(tr("Streak saves"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("OK")) { dismiss() } } }
