@@ -114,7 +114,7 @@ struct HistoryMonthView: View {
             Text(verbatim: text).font(.caption2).foregroundStyle(mark == .done ? .white : Color("WarmBrown"))
         }
         .frame(maxWidth: .infinity, minHeight: 38)
-        .background(RoundedRectangle(cornerRadius: 8).fill(fill))
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.chip).fill(fill))
         .opacity(mark == .none ? 0.45 : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(day.day), \(label(mark))"))
