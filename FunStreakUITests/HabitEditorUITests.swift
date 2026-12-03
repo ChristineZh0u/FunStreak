@@ -188,6 +188,25 @@ final class SharedStreakUITests: XCTestCase {
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch.exists)
     }
 
+    /// Without iCloud, "Invite people" shows why instead of doing nothing.
+    func testInviteWithoutICloudShowsTheSignInAlert() throws {
+        app.terminate()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "shared"]
+        app.launch()
+        let row = card("Read")
+        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+        let invite = app.buttons["shared-invite"]
+        XCTAssertTrue(row.tapUntil { invite.exists }, "the detail did not open")
+        for _ in 0..<6 where !invite.isHittable { app.swipeUp() }
+        let alert = app.alerts["Could not invite"]
+        XCTAssertTrue(invite.tapUntil { alert.exists }, "tapping Invite did nothing")
+        XCTAssertTrue(alert.staticTexts["Sign in to iCloud in Settings to invite people."].exists)
+        if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
+            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/invite-no-icloud.png"))
+        }
+        XCTAssertTrue(alert.buttons["OK"].tapUntil { !alert.exists })
+    }
+
     /// The detail screen's last button scrolls fully clear of the floating tab bar.
     func testTheLastDetailButtonClearsTheTabBar() throws {
         app.terminate()

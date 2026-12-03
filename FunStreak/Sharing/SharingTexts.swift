@@ -37,6 +37,8 @@ enum SharingTexts {
     static func forgetQuestion(_ name: String) -> String { tr("Remove “\(name)” from this phone?") }
     static var yes: String { tr("Yes") }
     static var no: String { tr("No") }
+    static var inviteNeedsICloud: String { tr("Sign in to iCloud in Settings to invite people.") }
+    static var inviteFailedTitle: String { tr("Could not invite") }
     static var migrationPendingNote: String {
         tr("It finishes when you are online. A group you started also waits until its oldest member takes it over.")
     }

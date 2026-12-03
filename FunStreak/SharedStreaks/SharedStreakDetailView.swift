@@ -22,7 +22,8 @@ struct SharedStreakDetailView: View {
     @State private var confirmEnd = false
     @State private var confirmForget = false
     @State private var removing: SharedStreakMember?
-    @State private var sharingSheet: SharingContext?
+    @State private var inviting = false
+    @State private var inviteProblem: String?
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 44
 
     var body: some View {
@@ -121,10 +122,12 @@ struct SharedStreakDetailView: View {
                     }
                 }
                 // The owner (or the creator before it is shared) invites with Apple's sharing sheet.
-                if model.cloudEnabled && (s.cloud?.isOwner ?? s.members.contains { $0.memberID == AppData.meID && $0.isCreator }) {
-                    Button(tr("Invite people")) { Task { sharingSheet = await model.sharingContext(sharedStreak: streakID) } }
+                // It is never greyed out for iCloud: a tap always does something (the sheet, or why not).
+                if s.endedDay == nil && (s.cloud?.isOwner ?? s.members.contains { $0.memberID == AppData.meID && $0.isCreator }) {
+                    Button(tr("Invite people")) { invite() }
                         .buttonStyle(.campfireSecondary)
-                        .disabled(!model.canShare || model.sharingBusy)
+                        .disabled(inviting || model.sharingBusy)
+                        .accessibilityIdentifier("shared-invite")
                     if let names = s.cloud?.invitedNames, !names.isEmpty {
                         Text(tr("Invited, not joined yet: \(names.joined(separator: ", "))")).font(.caption).foregroundStyle(Theme.textSecondary)
                     }
@@ -145,8 +148,10 @@ struct SharedStreakDetailView: View {
         // Room below the last button, so it scrolls fully clear of the floating tab bar.
         .contentMargins(.bottom, 72, for: .scrollContent)
         .navigationTitle(s.goal.name)
-        .sheet(item: $sharingSheet, onDismiss: { Task { await model.syncGroups(force: true) } }) { ctx in
-            CloudSharingSheet(share: ctx.share, container: ctx.container, title: ctx.title) { }.ignoresSafeArea()
+        .alert(SharingTexts.inviteFailedTitle, isPresented: Binding(get: { inviteProblem != nil }, set: { if !$0 { inviteProblem = nil } })) {
+            Button(tr("OK"), role: .cancel) { inviteProblem = nil }
+        } message: {
+            Text(verbatim: inviteProblem ?? "")
         }
         .alert(SharingTexts.deleteQuestion(s.goal.name), isPresented: $confirmDelete) {
             Button(SharingTexts.yes, role: .destructive) { Task { await model.leaveSharedStreak(streakID); dismiss() } }
@@ -174,6 +179,23 @@ struct SharedStreakDetailView: View {
                 removing = nil
             }
             Button(SharingTexts.no, role: .cancel) { removing = nil }
+        }
+    }
+
+    /// Apple's sharing sheet, or an alert saying why it cannot open (no iCloud, or the share failed).
+    private func invite() {
+        inviting = true
+        Task {
+            defer { inviting = false }
+            switch await model.startInvite(sharedStreak: streakID) {
+            case .problem(let text): inviteProblem = text
+            case .sheet(let ctx):
+                let shown = CloudSharingPresenter.present(ctx) { error in
+                    if let error { inviteProblem = AppModel.message(for: error) }
+                    Task { await model.syncGroups(force: true) }
+                }
+                if !shown { inviteProblem = AppModel.message(for: BackendError.other("no screen")) }
+            }
         }
     }
 

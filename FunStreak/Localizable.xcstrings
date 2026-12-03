@@ -1995,6 +1995,22 @@
         }
       }
     },
+    "Could not invite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not invite"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法邀请"
+          }
+        }
+      }
+    },
     "Count my check-ins from": {
       "localizations": {
         "en": {
@@ -5411,6 +5427,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "生病"
+          }
+        }
+      }
+    },
+    "Sign in to iCloud in Settings to invite people.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to iCloud in Settings to invite people."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在“设置”中登录 iCloud 后再邀请别人。"
           }
         }
       }

@@ -60,6 +60,18 @@ struct SharedJoinSheet: View {
 }
 
 extension AppModel {
+    enum InviteStart { case sheet(SharingContext), problem(String) }
+
+    /// What "Invite people" does: Apple's sheet when iCloud works, else a message to show. Never nothing.
+    @MainActor
+    func startInvite(sharedStreak id: UUID) async -> InviteStart {
+        await refreshCloudStatus()
+        guard canShare else { return .problem(SharingTexts.inviteNeedsICloud) }
+        sharingError = nil
+        if let ctx = await sharingContext(sharedStreak: id) { return .sheet(ctx) }
+        return .problem(sharingError ?? Self.message(for: BackendError.other("no share")))
+    }
+
     /// The hub's share for Apple's sharing sheet. Nil without real iCloud.
     @MainActor
     func sharingContext(sharedStreak id: UUID) async -> SharingContext? {
