@@ -149,7 +149,7 @@ struct SharedStreakRules {
         }()
         let allSettled = !counted.isEmpty && counted.allSatisfy(\.settled)
         let isFinal = timedOut || allSettled
-        let allMet = !counted.isEmpty && counted.allSatisfy(\.met)
+        let allMet = !counted.isEmpty && Self.isMet(rule: s.goal.rule, counted: counted)
         let outcome: PeriodOutcome
         if belonging.count < SharedStreakRules.minCounted { outcome = .waiting }
         else if counted.count < SharedStreakRules.minCounted { outcome = .paused }
@@ -158,7 +158,40 @@ struct SharedStreakRules {
         return PeriodEvaluation(period: p, outcome: outcome, isFinal: isFinal, allMet: allMet, progress: shown)
     }
 
+    /// The one place a rule is applied (§3.5). Later rules ("at least N", "group total") are new cases here; progress
+    /// already carries `done` and `target`.
+    static func isMet(rule: SharedStreakRule, counted: [SharedStreakProgress]) -> Bool {
+        switch rule {
+        case .allActive: return counted.allSatisfy(\.met)
+        }
+    }
+
     // MARK: Ledger (runs) and fold
+
+    /// The ledger this phone uses: the owner's published runs are the authority for every period they cover; local
+    /// runs only fill in the periods after them (§15 #2).
+    func effectiveLedger(_ s: SharedStreak) -> [SharedPeriodRun] {
+        guard let owner = s.ownerLedger, let ownerLast = owner.last?.last else { return s.ledger }
+        var runs = owner
+        for r in s.ledger where r.last > ownerLast {
+            // Keep only the part of a local run that lies after the owner's last period.
+            var start = r.first
+            var skipped = 0
+            while start <= ownerLast, skipped < r.count {
+                guard let real = SharedStreakPeriods.period(containing: start, goal: s.goal) else { break }
+                start = SharedStreakPeriods.next(after: real, goal: s.goal).start
+                skipped += 1
+            }
+            guard skipped < r.count else { continue }
+            if let i = runs.indices.last, runs[i].outcome == r.outcome {
+                runs[i].last = r.last
+                runs[i].count += r.count - skipped
+            } else {
+                runs.append(SharedPeriodRun(first: start, last: r.last, count: r.count - skipped, outcome: r.outcome))
+            }
+        }
+        return runs
+    }
 
     /// The first period the streak judges: the creator's first period.
     func firstPeriod(_ s: SharedStreak) -> SharedStreakPeriod {
@@ -168,7 +201,7 @@ struct SharedStreakRules {
     /// Appends every finished period after the last one in `ledger`, up to the first unfinished one. Runs of the same
     /// outcome merge (§15 #12). Periods after the end day are not judged.
     func extendLedger(_ s: SharedStreak, results: Results, now: Date, today: LocalDay) -> [SharedPeriodRun] {
-        var runs = s.ledger
+        var runs = effectiveLedger(s)
         var p = period(after: runs, s)
         while p.start <= today, s.endedDay.map({ p.start <= $0 }) ?? true {
             let e = evaluate(s, period: p, results: results, now: now)

@@ -8,6 +8,10 @@ import Foundation
 /// branch in `SharedStreakRules.isMet`.
 enum SharedStreakRule: String, Codable, Hashable {
     case allActive
+
+    /// A rule this build does not know (written by a newer phone). The streak is then shown as "Update the app" and not
+    /// judged, never counted as a success.
+    static func decode(_ raw: String) -> SharedStreakRule? { SharedStreakRule(rawValue: raw) }
 }
 
 /// What the group does. The schedule is frozen after creation (§15 #6); the owner may change name, emoji and the target,
