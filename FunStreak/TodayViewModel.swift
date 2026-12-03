@@ -32,6 +32,10 @@ protocol TodayModeling {
     var todayCalendar: Calendar { get }
     /// The name the person typed for the greeting, or nil when they have not chosen one.
     var todayDisplayName: String? { get }
+
+    /// Shared streaks, and their numbers from `SharedStreakRules` (the presenter never judges a period itself).
+    var todaySharedStreaks: [SharedStreak] { get }
+    func sharedStatus(_ s: SharedStreak) -> SharedStreakStatus
 }
 
 /// Pure presenter for the Today screen. Produces plain value types the views render without any streak maths.
@@ -241,4 +245,71 @@ struct TodayViewModel {
     }
 
     var hasGroups: Bool { !model.todayGroups.isEmpty }
+
+    // MARK: Shared streaks
+
+    /// One person's line on a shared card. No rank: me first, then join order.
+    struct SharedLine: Identifiable, Equatable {
+        enum Kind: Equatable { case progress(done: Int, target: Int), joining, excused, away }
+        var id: UUID
+        var name: String
+        var isMe: Bool
+        var kind: Kind
+        var met: Bool
+    }
+
+    struct SharedCard: Identifiable, Equatable {
+        var id: UUID
+        var emoji: String
+        var name: String
+        var current: Int
+        var best: Int
+        var unit: Unit
+        var state: SharedStreakState
+        /// Every counted person has met the current period.
+        var metTogether: Bool
+        var lines: [SharedLine]
+        /// The group total for times-per-period goals ("5 / 6"), clamped per person. Nil for day goals.
+        var total: (done: Int, target: Int)?
+
+        static func == (a: SharedCard, b: SharedCard) -> Bool {
+            a.id == b.id && a.emoji == b.emoji && a.name == b.name && a.current == b.current && a.best == b.best
+                && a.unit == b.unit && a.state == b.state && a.metTogether == b.metTogether && a.lines == b.lines
+                && a.total?.done == b.total?.done && a.total?.target == b.total?.target
+        }
+    }
+
+    static func sharedCard(_ s: SharedStreak, _ st: SharedStreakStatus) -> SharedCard {
+        let rows = st.currentPeriod?.progress ?? []
+        // A rejoin is a new row: show each person once (the newest row for the same user).
+        var seen = Set<String>()
+        var unique: [SharedStreakProgress] = []
+        for r in rows.reversed() {
+            let key = r.userID ?? r.memberID.uuidString
+            if seen.insert(key).inserted { unique.insert(r, at: 0) }
+        }
+        let lines = unique.map { r -> SharedLine in
+            let kind: SharedLine.Kind = switch r.state {
+            case .joining: .joining
+            case .excused: .excused
+            case .inactive: .away
+            default: .progress(done: r.done, target: r.target)
+            }
+            return SharedLine(id: r.memberID, name: r.name, isMe: r.memberID == AppData.meID, kind: kind, met: r.met)
+        }
+        let ordered = lines.filter(\.isMe) + lines.filter { !$0.isMe }
+        var total: (Int, Int)?
+        if case .timesPerPeriod = s.goal.schedule {
+            let counted = unique.filter { $0.state == .active }
+            total = (counted.reduce(0) { $0 + $1.done }, counted.reduce(0) { $0 + $1.target })
+        }
+        return SharedCard(id: s.id, emoji: s.goal.emoji, name: s.goal.name, current: st.current, best: st.best,
+                          unit: Unit(s.goal.schedule.period), state: st.state, metTogether: st.currentPeriod?.allMet ?? false,
+                          lines: ordered, total: total)
+    }
+
+    /// Every shared streak, as cards in the user's order (the caller shows 3 and "See all").
+    var sharedCards: [SharedCard] {
+        model.todaySharedStreaks.filter { $0.endedDay == nil }.map { Self.sharedCard($0, model.sharedStatus($0)) }
+    }
 }

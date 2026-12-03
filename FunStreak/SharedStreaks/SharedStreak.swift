@@ -94,3 +94,9 @@ struct SharedStreak: Codable, Hashable, Identifiable {
     /// Set when a newer phone wrote a rule or schema this build cannot read.
     var unsupported: Bool = false
 }
+
+/// Decodes one element of a list on its own, so one bad entry does not lose the whole list.
+struct Lenient<T: Decodable>: Decodable {
+    let value: T?
+    init(from decoder: Decoder) throws { value = try? T(from: decoder) }
+}

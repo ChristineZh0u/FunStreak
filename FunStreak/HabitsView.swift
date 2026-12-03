@@ -192,9 +192,11 @@ struct HabitEditor: View {
     /// Owned by this page, created once, so going to the Screen Time page and back keeps the draft.
     @StateObject private var draft: HabitEditorState
 
-    init(habit: Habit?) {
+    init(habit: Habit?, shared: Bool = false) {
         self.habit = habit
-        _draft = StateObject(wrappedValue: HabitEditorState(habit: habit))
+        let state = HabitEditorState(habit: habit)
+        state.sharedOn = shared && habit == nil
+        _draft = StateObject(wrappedValue: state)
     }
 
     var body: some View {
@@ -214,6 +216,7 @@ struct HabitEditor: View {
                 .accessibilityIdentifier("repeat-row")
             }
             SleepSection(draft: draft)
+            if habit == nil { sharedSection }
             if let problem = draft.problem {
                 Section { Text(problem).foregroundStyle(.orange) }
             }
@@ -225,6 +228,26 @@ struct HabitEditor: View {
             ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button(tr("Save")) { save() }.disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+    }
+
+    /// "Do this with others": turns the new habit into a shared streak on Save. Invites come from its screen.
+    @ViewBuilder private var sharedSection: some View {
+        Section {
+            Toggle(tr("Create Shared Streak"), isOn: $draft.sharedOn)
+                .disabled(!draft.canShare)
+                .accessibilityIdentifier("shared-toggle")
+            if draft.sharedOn && draft.canShare {
+                DatePicker(tr("Start"), selection: $draft.sharedStart, in: Date()..., displayedComponents: .date)
+            }
+        } header: {
+            Text(tr("Do this with others"))
+        } footer: {
+            if !draft.canShare {
+                Text(tr("Shared streaks work with daily, weekday, every-few-days or weekly habits, not sleep habits."))
+            } else if draft.sharedOn {
+                Text(tr("Everyone keeps their own streak. Together starts at 0 and counts the periods you all complete."))
             }
         }
     }

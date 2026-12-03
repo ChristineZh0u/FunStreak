@@ -1,0 +1,97 @@
+import XCTest
+@testable import FunStreak
+
+/// Shared streaks M2b: creating one from a habit on this phone, the editor switch, and old files.
+@MainActor
+final class SharedStreakModelTests: XCTestCase {
+    private var now = Date(timeIntervalSince1970: 1_800_000_000)
+    private var calendar: Calendar {
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/Los_Angeles")!; return c
+    }
+
+    private func model(_ data: AppData = AppData()) -> AppModel {
+        let repo = InMemoryRepository()
+        try? repo.save(data)
+        return AppModel(repository: repo, calculator: StreakCalculator(calendar: calendar), nightStore: InMemoryNightStore(),
+                        screenTime: NoScreenTime(), now: { self.now }, backend: nil)
+    }
+
+    /// A "Read" habit done on each of the 37 days before today.
+    private func readerWith37Days() -> (AppModel, Habit) {
+        let read = Habit(name: "Read", emoji: "📖")
+        let today = LocalDay(now, in: calendar.timeZone)
+        let results = (1...37).map { DayResult(memberID: AppData.meID, habitID: read.id, day: today.adding(-$0), status: .done,
+                                               updatedAt: now, timeZoneID: calendar.timeZone.identifier) }
+        return (model(AppData(habits: [read], groups: [], results: results)), read)
+    }
+
+    func testCreatingFromAHabitWithALongStreakStartsTogetherAtZero() throws {
+        let (m, read) = readerWith37Days()
+        XCTAssertEqual(m.current(habit: read.id), 37)
+        let bestBefore = m.best(habit: read.id)
+        let s = try XCTUnwrap(m.createSharedStreak(habit: read.id, startDay: m.todayKey))
+        XCTAssertEqual(s.goal.name, "Read")
+        XCTAssertEqual(s.goal.schedule, .daily)
+        XCTAssertEqual(s.members.map(\.habitID), [read.id], "my existing habit is linked")
+        let st = m.sharedStatus(s)
+        XCTAssertEqual(st.current, 0)
+        XCTAssertEqual(st.state, .waiting(needed: 1), "alone: waiting for others")
+        // Checking in today grows my personal streak only.
+        m.toggleToday(habit: read.id)
+        XCTAssertEqual(m.current(habit: read.id), 38)
+        XCTAssertEqual(m.sharedStatus(m.sharedStreak(s.id)!).current, 0)
+        XCTAssertGreaterThanOrEqual(m.best(habit: read.id), bestBefore)
+    }
+
+    func testOnlySupportedHabitsCanBeShared() {
+        let m = model()
+        let sleep = m.addHabit(name: "Sleep", emoji: "😴", sleep: SleepSettings())
+        XCTAssertNil(m.createSharedStreak(habit: sleep.id, startDay: m.todayKey), "no sleep habits")
+        let monthly = Habit(name: "Hike", emoji: "🥾", schedule: .timesPerPeriod(.month, 2))
+        m.upsertHabit(monthly)
+        XCTAssertNil(m.createSharedStreak(habit: monthly.id, startDay: m.todayKey), "month goals are not offered in v1")
+        let weekly = Habit(name: "Gym", emoji: "🏋️", schedule: .timesPerPeriod(.week, 3))
+        m.upsertHabit(weekly)
+        XCTAssertNotNil(m.createSharedStreak(habit: weekly.id, startDay: m.todayKey))
+        XCTAssertNil(m.createSharedStreak(habit: weekly.id, startDay: m.todayKey), "one shared streak per habit")
+    }
+
+    func testTheEditorSwitchCreatesALinkedSharedStreak() {
+        let m = model()
+        let draft = HabitEditorState(habit: nil)
+        draft.name = "Gym Together"
+        draft.emoji = "🏋️"
+        draft.schedule = .timesPerPeriod(.week, 3)
+        draft.sharedOn = true
+        XCTAssertTrue(draft.canShare)
+        XCTAssertTrue(draft.save(into: m))
+        XCTAssertEqual(m.data.sharedStreaks.count, 1)
+        XCTAssertEqual(m.data.sharedStreaks.first?.members.first?.habitID, draft.habitID)
+        // A second Save does not make another one.
+        XCTAssertTrue(draft.save(into: m))
+        XCTAssertEqual(m.data.sharedStreaks.count, 1)
+        // A sleep draft cannot share.
+        let sleepy = HabitEditorState(habit: nil)
+        sleepy.sleepOn = true
+        XCTAssertFalse(sleepy.canShare)
+    }
+
+    func testAnOldFileWithoutSharedStreaksLoads() throws {
+        var data = AppData(habits: [Habit(name: "Read", emoji: "📖")], groups: [], results: [])
+        data.sharedStreaks = []
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(data)) as! [String: Any]
+        json.removeValue(forKey: "sharedStreaks")
+        let decoded = try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(decoded.habits.count, 1)
+        XCTAssertTrue(decoded.sharedStreaks.isEmpty)
+        // One broken entry does not lose the others.
+        let m = model()
+        let h = m.addHabit(name: "Run", emoji: "🏃")
+        m.createSharedStreak(habit: h.id, startDay: m.todayKey)
+        var full = try JSONSerialization.jsonObject(with: JSONEncoder().encode(m.data)) as! [String: Any]
+        var list = full["sharedStreaks"] as! [Any]
+        list.append(["id": "not-a-streak"])
+        full["sharedStreaks"] = list
+        XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: full)).sharedStreaks.count, 1)
+    }
+}

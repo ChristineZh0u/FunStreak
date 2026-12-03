@@ -221,6 +221,8 @@ struct AppData: Codable, Equatable {
     var saveBalance = 0
     /// False for data from before streak saves: the first open marks existing streaks as already earned (no backfill).
     var savesInitialized = false
+    /// Shared streaks: one goal done together, each person with their own habit (docs/SHARED_STREAKS_PLAN.md).
+    var sharedStreaks: [SharedStreak] = []
 
     /// The device owner. A fixed id so the owner is the same person in every group.
     static let meID = UUID(uuidString: "00000000-0000-0000-0000-00000000000E")!
@@ -228,7 +230,7 @@ struct AppData: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case version, habits, groups, results, askedMissedDays, exceptions
-        case earnedMilestones, earnedRunStart, savedDays, saveBalance, savesInitialized
+        case earnedMilestones, earnedRunStart, savedDays, saveBalance, savesInitialized, sharedStreaks
     }
     init() {}
     init(habits: [Habit] = [], groups: [FriendGroup] = [], results: [DayResult] = []) {
@@ -248,6 +250,8 @@ struct AppData: Codable, Equatable {
         savedDays = try c.decodeIfPresent([String: [LocalDay]].self, forKey: .savedDays) ?? [:]
         saveBalance = min(StreakSaves.cap, max(0, try c.decodeIfPresent(Int.self, forKey: .saveBalance) ?? 0))
         savesInitialized = try c.decodeIfPresent(Bool.self, forKey: .savesInitialized) ?? false
+        // Absent in files from before shared streaks. One bad entry does not lose the others.
+        sharedStreaks = (try? c.decodeIfPresent([Lenient<SharedStreak>].self, forKey: .sharedStreaks))?.compactMap(\.value) ?? []
     }
 }
 

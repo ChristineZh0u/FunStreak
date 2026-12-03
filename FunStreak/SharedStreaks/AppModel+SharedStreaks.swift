@@ -1,0 +1,65 @@
+import Foundation
+
+/// The app side of shared streaks: create one from a habit, and judge it with `SharedStreakRules` from the same data the
+/// personal streaks use. Nothing here writes a check-in, a personal streak or a personal best.
+extension AppModel {
+    /// Breaks and saves reach the shared rules only through these two closures (plan §4.4).
+    var sharedRules: SharedStreakRules {
+        var r = SharedStreakRules()
+        let exceptions = data.exceptions
+        let savedDays = data.savedDays
+        let results = data.results
+        r.onBreak = { member, habit, day in
+            if member == AppData.meID { return ExceptionRules.excusedDays(exceptions, habit: habit).contains(day) }
+            return exceptions.contains { $0.ownerID == member && $0.habitID == habit && $0.state == .approved && $0.covers(day) }
+        }
+        r.saved = { member, habit, day in
+            if member == AppData.meID { return (savedDays[habit.uuidString] ?? []).contains(day) }
+            return results.contains { $0.memberID == member && $0.habitID == habit && $0.day == day && $0.saved }
+        }
+        return r
+    }
+
+    /// Whether this habit setup can be a shared streak in v1: no sleep habits (Q5), and daily, weekdays, every-N or
+    /// weekly (month and year stay in the model but are not offered, §15 #19).
+    static func canShare(_ schedule: Schedule, sleep: Bool) -> Bool {
+        guard !sleep else { return false }
+        if case .timesPerPeriod(let p, _) = schedule { return p == .week }
+        return true
+    }
+
+    func sharedStreak(_ id: UUID) -> SharedStreak? { data.sharedStreaks.first { $0.id == id } }
+
+    /// The shared streak a habit is linked to (one per habit in v1).
+    func sharedStreak(linkedTo habit: Habit.ID) -> SharedStreak? {
+        data.sharedStreaks.first { s in s.members.contains { $0.memberID == AppData.meID && $0.habitID == habit && $0.leftDay == nil } }
+    }
+
+    /// Makes a shared streak from one of my habits: the goal copies its name, emoji and schedule. I am the creator.
+    /// Starts at 0 whatever my personal streak is. Returns nil when the habit cannot be shared or is already linked.
+    @discardableResult
+    func createSharedStreak(habit id: Habit.ID, startDay: LocalDay) -> SharedStreak? {
+        guard let h = habit(id), Self.canShare(h.schedule, sleep: h.sleep != nil), sharedStreak(linkedTo: id) == nil else { return nil }
+        let today = todayKey
+        let goal = SharedStreakGoal(name: Limits.clean(h.name, max: 40), emoji: h.emoji, schedule: h.schedule.validated(),
+                                    startDay: max(startDay, today), firstWeekday: calendar.firstWeekday)
+        let me = SharedStreakMember(memberID: AppData.meID, userID: nil, name: displayName, habitID: id, joinDay: today,
+                                    isCreator: true, timeZoneID: timeZone.identifier, heartbeatDays: [today])
+        let s = SharedStreak(id: UUID(), goal: goal, members: [me], createdDay: today)
+        commit { $0.sharedStreaks.append(s) }
+        return s
+    }
+
+    /// The streak's numbers right now. My own row is always "present" on my phone (my heartbeat is this app open).
+    func sharedStatus(_ s: SharedStreak) -> SharedStreakStatus {
+        var copy = s
+        let today = todayKey
+        for i in copy.members.indices where copy.members[i].memberID == AppData.meID {
+            let from = copy.members[i].joinDay.adding(-inactiveWindow)
+            if from <= today { copy.members[i].heartbeatDays.formUnion((0...from.days(to: today)).map { from.adding($0) }) }
+        }
+        return sharedRules.status(copy, results: ResultIndex.index(effectiveResults), now: currentTime, today: today)
+    }
+
+    private var inactiveWindow: Int { ResultIndex.inactiveAfterDays }
+}

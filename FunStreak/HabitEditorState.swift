@@ -16,6 +16,12 @@ final class HabitEditorState: ObservableObject {
     @Published var selection = FamilyActivitySelection()
     /// Shown inside the editor and the Screen Time page when something could not be done.
     @Published var problem: String?
+    /// "Do this with others": on Save, also create a shared streak from this habit (new habits only).
+    @Published var sharedOn = false
+    @Published var sharedStart = Date()
+
+    /// Whether the current draft can be a shared streak (no sleep, daily / weekdays / every-N / weekly).
+    var canShare: Bool { AppModel.canShare(schedule, sleep: sleepOn) }
 
     init(habit: Habit?) {
         habitID = habit?.id ?? UUID()
@@ -43,6 +49,9 @@ final class HabitEditorState: ObservableObject {
                           sleep: sleepOn ? sleep : nil,
                           schedule: schedule)
         model.upsertHabit(habit)
+        if sharedOn && canShare && model.sharedStreak(linkedTo: habit.id) == nil {
+            model.createSharedStreak(habit: habit.id, startDay: LocalDay(sharedStart, in: model.timeZone))
+        }
         problem = model.syncMonitoring(for: habit, selection: selection)
         return problem == nil
     }

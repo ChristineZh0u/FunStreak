@@ -39,6 +39,12 @@ private final class FakeToday: TodayModeling {
     var todayCalendar: Calendar { cal }
     var name: String?
     var todayDisplayName: String? { name }
+    var shared: [SharedStreak] = []
+    var statuses: [UUID: SharedStreakStatus] = [:]
+    var todaySharedStreaks: [SharedStreak] { shared }
+    func sharedStatus(_ s: SharedStreak) -> SharedStreakStatus {
+        statuses[s.id] ?? SharedStreakStatus(state: .active, current: 0, best: 0, currentPeriod: nil, waitingOn: [])
+    }
 }
 
 final class TodayViewModelTests: XCTestCase {
@@ -249,3 +255,58 @@ extension TodayViewModelTests {
         XCTAssertEqual(card?.completion, .incomplete, "the week target is not met yet")
     }
 }
+
+extension TodayViewModelTests {
+    // MARK: Shared streak cards (M2b)
+
+    private func row(_ id: UUID, _ name: String, _ state: MemberPeriodState, done: Int, target: Int, user: String? = nil) -> SharedStreakProgress {
+        SharedStreakProgress(memberID: id, userID: user ?? name, name: name, done: done, target: target, state: state,
+                             met: done >= target, settled: false)
+    }
+
+    private func streak(_ schedule: Schedule) -> SharedStreak {
+        let day = LocalDay(year: 2026, month: 12, day: 1)
+        return SharedStreak(id: UUID(), goal: SharedStreakGoal(name: "Gym Together", emoji: "🏋️", schedule: schedule, startDay: day,
+                                                               firstWeekday: 2),
+                            members: [], createdDay: day)
+    }
+
+    func testSharedCardPutsMeFirstThenJoinOrderWithoutRanking() {
+        let s = streak(.timesPerPeriod(.week, 3))
+        let sam = UUID(), kai = UUID()
+        let period = SharedStreakPeriod(start: LocalDay(year: 2026, month: 11, day: 30), end: LocalDay(year: 2026, month: 12, day: 6))
+        let eval = PeriodEvaluation(period: period, outcome: .open, isFinal: false, allMet: false,
+                                    progress: [row(sam, "Sam", .active, done: 3, target: 3),
+                                               row(AppData.meID, "Alex", .active, done: 2, target: 3),
+                                               row(kai, "Kai", .joining, done: 0, target: 3)])
+        let card = TodayViewModel.sharedCard(s, SharedStreakStatus(state: .active, current: 8, best: 9, currentPeriod: eval, waitingOn: []))
+        XCTAssertEqual(card.lines.map(\.name), ["Alex", "Sam", "Kai"], "me first, then join order (not by progress)")
+        XCTAssertEqual(card.lines.map(\.kind), [.progress(done: 2, target: 3), .progress(done: 3, target: 3), .joining])
+        XCTAssertEqual(card.total?.done, 5)
+        XCTAssertEqual(card.total?.target, 6, "a joining person is not in the total")
+        XCTAssertEqual(card.unit, .week)
+        XCTAssertEqual(card.current, 8)
+    }
+
+    func testSharedCardShowsAPersonOnceAfterARejoinAndHasNoTotalForDayGoals() {
+        let s = streak(.daily)
+        let old = UUID(), new = UUID()
+        let p = SharedStreakPeriod(start: LocalDay(year: 2026, month: 12, day: 2), end: LocalDay(year: 2026, month: 12, day: 2))
+        let eval = PeriodEvaluation(period: p, outcome: .waiting, isFinal: false, allMet: false,
+                                    progress: [row(AppData.meID, "Alex", .active, done: 1, target: 1),
+                                               row(old, "Sam", .excused, done: 0, target: 1, user: "u-sam"),
+                                               row(new, "Sam", .joining, done: 0, target: 1, user: "u-sam")])
+        let card = TodayViewModel.sharedCard(s, SharedStreakStatus(state: .waiting(needed: 1), current: 0, best: 0, currentPeriod: eval, waitingOn: []))
+        XCTAssertEqual(card.lines.map(\.id), [AppData.meID, new])
+        XCTAssertNil(card.total)
+        XCTAssertEqual(card.state, .waiting(needed: 1))
+    }
+
+    func testEndedSharedStreaksAreNotOnToday() {
+        var ended = streak(.daily)
+        ended.endedDay = LocalDay(year: 2026, month: 12, day: 2)
+        f.shared = [streak(.daily), ended]
+        XCTAssertEqual(vm.sharedCards.count, 1)
+    }
+}
+

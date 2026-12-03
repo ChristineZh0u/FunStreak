@@ -5,6 +5,9 @@ enum TodayRoute: Hashable {
     case group(UUID)
     case allGroups
     case newGroup
+    case shared(UUID)
+    case allShared
+    case newShared
 }
 
 /// The default screen, "campfire" style: a pixel scene header with the greeting, the date and the hero streak by the
@@ -31,6 +34,7 @@ struct TodayView: View {
                             sheet
                             let saves = vm.savesRow
                             SavesRowView(available: saves.available, cap: saves.cap)
+                            sharedSection
                             familySection
                         }
                         .padding(.horizontal, 12)
@@ -64,6 +68,9 @@ struct TodayView: View {
                 case .group(let id): GroupDetailView(groupID: id)
                 case .allGroups: GroupsListView()
                 case .newGroup: GroupEditor()
+                case .shared(let id): SharedStreakDetailView(streakID: id)
+                case .allShared: SharedStreaksListView()
+                case .newShared: HabitEditor(habit: nil, shared: true)
                 }
             }
             // An accepted invitation (also on a cold launch) opens its group here.
@@ -178,6 +185,51 @@ struct TodayView: View {
         guard model.group(id) != nil else { return }
         path = NavigationPath()
         path.append(TodayRoute.group(id))
+    }
+
+    // MARK: Shared streaks
+
+    /// SHARED STREAKS: one card per shared streak (3, then "See all"). Below the personal hero and today's habits.
+    @ViewBuilder private var sharedSection: some View {
+        let cards = vm.sharedCards
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(tr("Shared Streaks")).font(.headline).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { path.append(TodayRoute.newShared) } label: {
+                    Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(Color("WarmBrown"))
+                        .frame(width: 32, height: 32)
+                        .background(Circle().fill(Color("CreamRow")))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tr("New shared streak"))
+            }
+            if cards.isEmpty {
+                Button { path.append(TodayRoute.newShared) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tr("Do it together")).font(.headline).foregroundStyle(.primary)
+                        Text(tr("Invite a friend to a habit. You each keep your own streak.")).font(.subheadline)
+                            .foregroundStyle(Color("WarmSecondary"))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .background(RoundedRectangle(cornerRadius: 18).fill(Color("CreamRow")))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("shared-empty")
+            } else {
+                ForEach(cards.prefix(3)) { card in
+                    Button { path.append(TodayRoute.shared(card.id)) } label: { SharedStreakCardView(card: card) }
+                        .buttonStyle(.plain)
+                }
+                if cards.count > 3 {
+                    Button(tr("See all shared streaks")) { path.append(TodayRoute.allShared) }
+                        .font(.callout.weight(.semibold)).tint(Color("WarmGreenText"))
+                }
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 24).fill(Color("Cream")))
     }
 
     // MARK: Family
