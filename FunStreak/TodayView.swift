@@ -225,7 +225,7 @@ struct TodayView: View {
                     }
                         .buttonStyle(.plain)
                 }
-                if cards.count > 3 {
+                if cards.count > 3 || vm.hasEndedShared {
                     Button(tr("See all shared streaks")) { path.append(TodayRoute.allShared) }
                         .font(.callout.weight(.semibold)).tint(Theme.accent)
                 }

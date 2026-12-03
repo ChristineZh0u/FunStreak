@@ -310,6 +310,11 @@ struct TodayViewModel {
     }
 
     /// Every shared streak, as cards in the user's order (the caller shows 3 and "See all").
+    /// Including ended ones (read-only history), for the "See all" list.
+    var allSharedCards: [SharedCard] { model.todaySharedStreaks.map { Self.sharedCard($0, model.sharedStatus($0)) } }
+
+    var hasEndedShared: Bool { model.todaySharedStreaks.contains { $0.endedDay != nil } }
+
     var sharedCards: [SharedCard] {
         model.todaySharedStreaks.filter { $0.endedDay == nil }.map { Self.sharedCard($0, model.sharedStatus($0)) }
     }

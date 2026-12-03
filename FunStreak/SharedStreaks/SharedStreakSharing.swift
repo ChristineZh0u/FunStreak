@@ -137,7 +137,11 @@ final class SharedStreakSharing {
     func reconcile(_ id: UUID) async throws {
         guard let s = streak(id), let c = s.cloud else { return }
         let visible = Set(await backend.visibleZones())
-        guard visible.contains(c.hubZone) else { return }               // not synced yet, or removed (M4 handles that)
+        guard visible.contains(c.hubZone) else {
+            if c.joinState == .joined { try await handleHubGone(id) }    // the owner left, or I was removed
+            return
+        }
+        if c.hubMissingStreak != 0 { edit(id) { $0.cloud?.hubMissingStreak = 0 } }
         let hubRecords = await backend.records(in: c.hubZone)
         var roster: [UserID: RosterEntry] = [:]
         for rec in hubRecords where rec.kind == Kind.roster && rec.lastModifiedBy == c.hubZone.owner && rec.creator == c.hubZone.owner {
@@ -148,10 +152,28 @@ final class SharedStreakSharing {
         // The goal and the owner's judged periods (owner's own records only).
         let goal = hubRecords.lazy.compactMap { SharedRecordRules.goal($0, hub: c.hubZone) }.first
         let ownerRuns = hubRecords.lazy.compactMap { SharedRecordRules.runs($0, hub: c.hubZone, streakID: id) }.first
+        if !c.isOwner, goal?.endedDay != nil {
+            edit(id) { $0.endedDay = goal?.endedDay }
+            await ended(id)
+            return
+        }
         var changed = Set<UserID>()
+        // Someone whose zone vanished on two syncs in a row has left (the owner records it).
+        let missingNow = c.acceptedZones.filter { !visible.contains($0) }
+        let confirmedGone = Set(missingNow.filter { c.zonesMissingOnce.contains($0) })
+        if c.isOwner {
+            for z in confirmedGone {
+                if var e = roster[z.owner], e.state == .approved {
+                    e.state = .left
+                    e.leftDay = today
+                    roster[z.owner] = e
+                    changed.insert(z.owner)
+                }
+            }
+        }
         let hubParticipants = try? await backend.participants(of: c.hubZone)
         if c.isOwner, let hubParticipants {
-            try await processInvitees(id, c, hubParticipants: hubParticipants, roster: &roster, changed: &changed)
+            try await processInvitees(id, c, hubParticipants: hubParticipants, roster: &roster, changed: &changed, visible: visible)
         }
         if c.isOwner, !changed.isEmpty {
             try await backend.save(changed.compactMap { roster[$0] }.map {
@@ -160,7 +182,7 @@ final class SharedStreakSharing {
         }
 
         // Accept the zones of the others who are in. A pointer to a zone that is not that person's is refused.
-        var accepted = Set(c.acceptedZones)
+        var accepted = Set(c.acceptedZones).subtracting(confirmedGone)
         for e in roster.values where e.state == .approved && e.userID != c.myUserID {
             let expected = memberZone(id, e.userID)
             if accepted.contains(expected) && visible.contains(expected) { continue }
@@ -182,6 +204,11 @@ final class SharedStreakSharing {
                 myParticipants.insert(user)
             }
         }
+        // People who left or were removed lose access to my zone.
+        for e in roster.values where (e.state == .removed || e.state == .left) && myParticipants.contains(e.userID) {
+            try? await backend.removeParticipant(e.userID, from: c.myZone)
+            myParticipants.remove(e.userID)
+        }
         let invited = (hubParticipants ?? []).filter { p in p.invited && p.userID != c.myUserID && roster[p.userID]?.state != .approved }
             .map { Limits.clean($0.displayName ?? roster[$0.userID]?.name ?? "", max: 40) }.sorted()
 
@@ -189,6 +216,7 @@ final class SharedStreakSharing {
             st.cloud?.roster = roster.values.sorted { ($0.joinedAt, $0.userID) < ($1.joinedAt, $1.userID) }
             st.cloud?.acceptedZones = Array(accepted)
             st.cloud?.myParticipants = Array(myParticipants)
+            st.cloud?.zonesMissingOnce = missingNow.filter { !confirmedGone.contains($0) }
             if hubParticipants != nil { st.cloud?.invitedNames = invited }
             if let goal, !c.isOwner {
                 st.goal.name = goal.goal.name
@@ -207,7 +235,7 @@ final class SharedStreakSharing {
     /// Owner: an invitee who accepted gets a private inbox and a pending roster entry; their hello approves them with
     /// the join day they wrote; someone no longer on the hub is removed.
     private func processInvitees(_ id: UUID, _ c: SharedCloud, hubParticipants: [ParticipantInfo],
-                                 roster: inout [UserID: RosterEntry], changed: inout Set<UserID>) async throws {
+                                 roster: inout [UserID: RosterEntry], changed: inout Set<UserID>, visible: Set<ZoneRef>) async throws {
         let me = c.myUserID
         for p in hubParticipants where p.invited && p.accepted && p.userID != me && roster[p.userID] == nil {
             let inbox = try await backend.ensureZone(SharedZones.inbox(id, user: p.userID))
@@ -245,6 +273,8 @@ final class SharedStreakSharing {
         }
         let onHub = Set(hubParticipants.map(\.userID))
         for var e in roster.values where (e.state == .approved || e.state == .pending) && e.userID != me && !onHub.contains(e.userID) {
+            // A member who LEFT also drops off the hub, but deletes their zone: the two-sync "left" rule handles them.
+            if e.state == .approved && !visible.contains(memberZone(id, e.userID)) { continue }
             e.state = .removed
             e.leftDay = today
             roster[e.userID] = e
@@ -341,9 +371,11 @@ final class SharedStreakSharing {
         for e in c.roster where e.userID != c.myUserID && (e.state == .approved || e.state == .left || e.state == .removed) {
             let mid = Self.memberID(e.userID, joinDay: e.joinDay)
             let zone = memberZone(id, e.userID)
-            var habitID = Self.noHabit
-            var heartbeats: Set<LocalDay> = [e.joinDay]
-            var tz = e.timeZoneID
+            // Keep what this phone already knew when their zone is gone (they left): their past days still count as theirs.
+            let known = s.members.first { $0.memberID == mid }
+            var habitID = known?.habitID ?? Self.noHabit
+            var heartbeats: Set<LocalDay> = known?.heartbeatDays.union([e.joinDay]) ?? [e.joinDay]
+            var tz = known?.timeZoneID ?? e.timeZoneID
             if visible.contains(zone) {
                 let records = await backend.records(in: zone).filter { $0.creator == e.userID && $0.lastModifiedBy == e.userID }
                 if let link = records.lazy.compactMap({ SharedRecordRules.link($0, memberZone: zone, streakID: id, createdDay: s.createdDay, today: self.today) }).first {

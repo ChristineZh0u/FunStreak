@@ -154,5 +154,41 @@ extension AppModel {
         await syncGroups(force: true)
     }
 
+    // MARK: Leaving (M4)
+
+    /// Which leave / delete / end buttons the detail shows: the same pure rule as groups.
+    func sharedActions(_ s: SharedStreak) -> [GroupAction] {
+        let others = s.members.filter { $0.memberID != AppData.meID && $0.leftDay == nil }.count
+        let role: RemoteGroup.Role? = s.cloud.map { $0.isOwner ? .owner : .member }
+        return GroupActions.buttons(role: role, acceptedOthers: others, pendingInvites: s.cloud?.invitedNames.count ?? 0,
+                                    ended: s.endedDay != nil)
+    }
+
+    @MainActor
+    func leaveSharedStreak(_ id: UUID) async {
+        if let shared = sharedSharing, sharedStreak(id)?.cloud != nil {
+            do { try await shared.leave(id); sharingError = nil } catch { sharingError = Self.message(for: error) }
+        } else {
+            deleteSharedStreak(id)
+        }
+    }
+
+    @MainActor
+    func endSharedStreak(_ id: UUID) async {
+        guard let shared = sharedSharing else { return }
+        do { try await shared.end(id); sharingError = nil } catch { sharingError = Self.message(for: error) }
+    }
+
+    @MainActor
+    func removeFromSharedStreak(_ id: UUID, user: UserID) async {
+        guard let shared = sharedSharing else { return }
+        do { try await shared.remove(id, user: user); sharingError = nil } catch { sharingError = Self.message(for: error) }
+    }
+
+    @MainActor
+    func forgetSharedStreak(_ id: UUID) async {
+        if let shared = sharedSharing { await shared.forget(id) } else { deleteSharedStreak(id) }
+    }
+
     private var inactiveWindow: Int { ResultIndex.inactiveAfterDays }
 }

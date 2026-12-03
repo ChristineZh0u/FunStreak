@@ -18,6 +18,10 @@ struct SharedStreakDetailView: View {
     @Environment(\.locale) private var locale
     let streakID: UUID
     @State private var confirmDelete = false
+    @State private var confirmLeave = false
+    @State private var confirmEnd = false
+    @State private var confirmForget = false
+    @State private var removing: SharedStreakMember?
     @State private var sharingSheet: SharingContext?
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 44
 
@@ -93,6 +97,11 @@ struct SharedStreakDetailView: View {
                                 .foregroundStyle(line.met ? Theme.good : Theme.textSecondary)
                         }
                         .accessibilityElement(children: .combine)
+                        .contextMenu {
+                            if s.cloud?.isOwner == true, !line.isMe, let m = s.members.first(where: { $0.memberID == line.id }), m.userID != nil {
+                                Button(SharingTexts.removeButton, role: .destructive) { removing = m }
+                            }
+                        }
                     }
                     if let total = card.total {
                         Text(tr("\(total.done) / \(total.target) check-ins")).font(.caption).foregroundStyle(Theme.textSecondary)
@@ -120,9 +129,15 @@ struct SharedStreakDetailView: View {
                         Text(tr("Invited, not joined yet: \(names.joined(separator: ", "))")).font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
-                if SharedStreakRules.canDelete(s, me: AppData.meID) {
-                    Button(tr("Delete shared streak"), role: .destructive) { confirmDelete = true }
-                        .buttonStyle(.campfireDestructive)
+                // The same rule as groups: Delete when alone, Leave (and End for the owner) with others, Remove from this
+                // phone once it ended. Every one asks Yes/No.
+                ForEach(model.sharedActions(s), id: \.self) { action in
+                    switch action {
+                    case .delete: Button(tr("Delete shared streak"), role: .destructive) { confirmDelete = true }.buttonStyle(.campfireDestructive)
+                    case .leave: Button(tr("Leave shared streak"), role: .destructive) { confirmLeave = true }.buttonStyle(.campfireDestructive)
+                    case .end: Button(tr("End for everyone"), role: .destructive) { confirmEnd = true }.buttonStyle(.campfireDestructive)
+                    case .removeFromPhone: Button(SharingTexts.forgetButton, role: .destructive) { confirmForget = true }.buttonStyle(.campfireDestructive)
+                    }
                 }
             }
             .padding(Theme.Space.l)
@@ -132,10 +147,31 @@ struct SharedStreakDetailView: View {
             CloudSharingSheet(share: ctx.share, container: ctx.container, title: ctx.title) { }.ignoresSafeArea()
         }
         .alert(SharingTexts.deleteQuestion(s.goal.name), isPresented: $confirmDelete) {
-            Button(SharingTexts.yes, role: .destructive) { model.deleteSharedStreak(streakID); dismiss() }
+            Button(SharingTexts.yes, role: .destructive) { Task { await model.leaveSharedStreak(streakID); dismiss() } }
             Button(SharingTexts.no, role: .cancel) {}
         } message: {
             Text(tr("Your own habit and streak stay."))
+        }
+        .alert(SharingTexts.leaveQuestion(s.goal.name), isPresented: $confirmLeave) {
+            Button(SharingTexts.yes, role: .destructive) { Task { await model.leaveSharedStreak(streakID); dismiss() } }
+            Button(SharingTexts.no, role: .cancel) {}
+        } message: {
+            Text(tr("Your own habit and streak stay."))
+        }
+        .alert(SharingTexts.endQuestion(s.goal.name), isPresented: $confirmEnd) {
+            Button(SharingTexts.yes, role: .destructive) { Task { await model.endSharedStreak(streakID) } }
+            Button(SharingTexts.no, role: .cancel) {}
+        }
+        .alert(SharingTexts.forgetQuestion(s.goal.name), isPresented: $confirmForget) {
+            Button(SharingTexts.yes, role: .destructive) { Task { await model.forgetSharedStreak(streakID); dismiss() } }
+            Button(SharingTexts.no, role: .cancel) {}
+        }
+        .alert(removing.map { SharingTexts.removeTitle($0.name) } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+            Button(SharingTexts.yes, role: .destructive) {
+                if let user = removing?.userID { Task { await model.removeFromSharedStreak(streakID, user: user) } }
+                removing = nil
+            }
+            Button(SharingTexts.no, role: .cancel) { removing = nil }
         }
     }
 

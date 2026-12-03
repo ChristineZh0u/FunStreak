@@ -2507,6 +2507,22 @@
         }
       }
     },
+    "End for everyone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End for everyone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为所有人结束"
+          }
+        }
+      }
+    },
     "End group": {
       "localizations": {
         "en": {
@@ -3625,6 +3641,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "要离开小组吗？"
+          }
+        }
+      }
+    },
+    "Leave shared streak": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave shared streak"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出共同打卡"
           }
         }
       }

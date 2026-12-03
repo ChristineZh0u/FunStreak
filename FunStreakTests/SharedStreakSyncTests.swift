@@ -4,11 +4,11 @@ import XCTest
 /// Shared streaks M3b: invite, accept, join with a linked habit, and two phones agreeing, on the fake iCloud.
 /// Placeholder people: A (creator) and B.
 final class SharedStreakSyncTests: XCTestCase {
-    private let clock = TestClock(Date(timeIntervalSince1970: 1_800_000_000))
-    private var cloud: InMemoryCloud!
+    let clock = TestClock(Date(timeIntervalSince1970: 1_800_000_000))
+    var cloud: InMemoryCloud!
     override func setUp() { cloud = InMemoryCloud(now: { self.clock.date }) }
 
-    private final class SPhone {
+    final class SPhone {
         let phone: Phone
         let shared: SharedStreakSharing
         init(_ user: UserID, cloud: InMemoryCloud, clock: TestClock) {
@@ -40,7 +40,7 @@ final class SharedStreakSyncTests: XCTestCase {
         }
     }
 
-    private func converge(_ phones: [SPhone], rounds: Int = 6) async {
+    func converge(_ phones: [SPhone], rounds: Int = 6) async {
         for _ in 0..<rounds {
             for p in phones {
                 do {
@@ -52,7 +52,7 @@ final class SharedStreakSyncTests: XCTestCase {
     }
 
     /// A creates "Read Together" from a habit with a 37-day streak, shares it and invites B; B links their own habit.
-    private func pair() async throws -> (SPhone, SPhone, UUID, Habit, Habit) {
+    func pair() async throws -> (SPhone, SPhone, UUID, Habit, Habit) {
         let a = SPhone("A", cloud: cloud, clock: clock), b = SPhone("B", cloud: cloud, clock: clock)
         let readA = a.habit("Read", doneDaysBefore: 37)
         let readB = b.habit("Read", doneDaysBefore: 3)

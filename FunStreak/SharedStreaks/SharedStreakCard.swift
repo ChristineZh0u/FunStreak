@@ -90,7 +90,7 @@ struct SharedStreaksListView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                ForEach(TodayViewModel(model).sharedCards) { card in
+                ForEach(TodayViewModel(model).allSharedCards) { card in
                     NavigationLink(value: TodayRoute.shared(card.id)) { SharedStreakCardView(card: card) }.buttonStyle(.plain)
                 }
             }

@@ -208,7 +208,41 @@ struct SharedCloud: Codable, Hashable {
     var inbox: ZoneRef? = nil
     /// Invited on the hub but not in yet (names or the email/phone), for "Invited, not joined yet".
     var invitedNames: [String] = []
+    /// Syncs in a row without the hub, and zones missing on the last sync: destructive inferences need two (D11).
+    var hubMissingStreak: Int = 0
+    var zonesMissingOnce: [ZoneRef] = []
     var isOwner: Bool { myUserID == ownerUserID }
+
+    init(myUserID: UserID, ownerUserID: UserID, hubZone: ZoneRef, hubShareURL: String?, myZone: ZoneRef, myShareURL: String,
+         joinState: JoinState = .joined, roster: [RosterEntry] = []) {
+        self.myUserID = myUserID; self.ownerUserID = ownerUserID; self.hubZone = hubZone; self.hubShareURL = hubShareURL
+        self.myZone = myZone; self.myShareURL = myShareURL; self.joinState = joinState; self.roster = roster
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case myUserID, ownerUserID, hubZone, hubShareURL, myZone, myShareURL, joinState, roster, acceptedZones, myParticipants
+        case inboxes, inbox, invitedNames, hubMissingStreak, zonesMissingOnce
+    }
+
+    /// Fields added later are optional in the file, so an update never loses the cloud link.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        myUserID = try c.decode(UserID.self, forKey: .myUserID)
+        ownerUserID = try c.decode(UserID.self, forKey: .ownerUserID)
+        hubZone = try c.decode(ZoneRef.self, forKey: .hubZone)
+        hubShareURL = try c.decodeIfPresent(String.self, forKey: .hubShareURL)
+        myZone = try c.decode(ZoneRef.self, forKey: .myZone)
+        myShareURL = try c.decodeIfPresent(String.self, forKey: .myShareURL) ?? ""
+        joinState = (try? c.decodeIfPresent(JoinState.self, forKey: .joinState)) ?? .joined
+        roster = (try? c.decodeIfPresent([Lenient<RosterEntry>].self, forKey: .roster))?.compactMap(\.value) ?? []
+        acceptedZones = (try? c.decodeIfPresent([ZoneRef].self, forKey: .acceptedZones)) ?? []
+        myParticipants = (try? c.decodeIfPresent([UserID].self, forKey: .myParticipants)) ?? []
+        inboxes = (try? c.decodeIfPresent([ZoneRef].self, forKey: .inboxes)) ?? []
+        inbox = try? c.decodeIfPresent(ZoneRef.self, forKey: .inbox)
+        invitedNames = (try? c.decodeIfPresent([String].self, forKey: .invitedNames)) ?? []
+        hubMissingStreak = (try? c.decodeIfPresent(Int.self, forKey: .hubMissingStreak)) ?? 0
+        zonesMissingOnce = (try? c.decodeIfPresent([ZoneRef].self, forKey: .zonesMissingOnce)) ?? []
+    }
 }
 
 /// Decodes one element of a list on its own, so one bad entry does not lose the whole list.
