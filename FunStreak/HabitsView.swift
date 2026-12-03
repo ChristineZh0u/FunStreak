@@ -221,7 +221,7 @@ struct HabitEditor: View {
             }
             .campfireRow()
             SleepSection(draft: draft)
-            if habit == nil { sharedSection }
+            if habit == nil || model.sharedStreak(linkedTo: draft.habitID) == nil { sharedSection }
             if let problem = draft.problem {
                 Section { Text(problem).foregroundStyle(Theme.warn) }
                 .campfireRow()
@@ -247,6 +247,12 @@ struct HabitEditor: View {
                 .accessibilityIdentifier("shared-toggle")
             if draft.sharedOn && draft.canShare {
                 DatePicker(tr("Start"), selection: $draft.sharedStart, in: Date()..., displayedComponents: .date)
+                let goal = SharedStreakGoal(name: draft.name, emoji: draft.emoji, schedule: draft.schedule,
+                                            startDay: LocalDay(draft.sharedStart, in: model.timeZone), firstWeekday: model.calendar.firstWeekday)
+                let startText = SharedStreakPeriods.resolvedStart(goal).start(in: model.timeZone)
+                    .formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+                Text(tr("Starts \(startText)"))
+                    .font(.footnote).foregroundStyle(Theme.textSecondary)
             }
         } header: {
             Text(tr("Do this with others"))

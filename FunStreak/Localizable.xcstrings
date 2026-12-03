@@ -49,6 +49,22 @@
         }
       }
     },
+    "%@/%@ → %@/%@ ✓   🔥 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@/%@ → %@/%@ ✓   🔥 %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@/%2$@ → %3$@/%4$@ ✓   🔥 %5$@"
+          }
+        }
+      }
+    },
     "%@: invited, not joined yet": {
       "localizations": {
         "en": {
@@ -2363,6 +2379,22 @@
         }
       }
     },
+    "Double-tap to close.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double-tap to close."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点两下关闭。"
+          }
+        }
+      }
+    },
     "Earn one for every 7 in a row, up to 3.": {
       "localizations": {
         "en": {
@@ -3625,6 +3657,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "点燃你的第一堆篝火"
+          }
+        }
+      }
+    },
+    "Link %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用“%@”"
           }
         }
       }
@@ -5399,6 +5447,22 @@
         }
       }
     },
+    "Starts %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始于 %@"
+          }
+        }
+      }
+    },
     "Streak saves": {
       "localizations": {
         "en": {
@@ -6297,6 +6361,22 @@
         }
       }
     },
+    "You did %@ of %@. %@: %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You did %@ of %@. %@: %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你完成了 %1$@ / %2$@。%3$@：%4$@。"
+          }
+        }
+      }
+    },
     "You earned a streak save": {
       "localizations": {
         "en": {
@@ -6543,6 +6623,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "睡觉打卡会在早上、起床时间之后结算。"
+          }
+        }
+      }
+    },
+    "Your habit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your habit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的习惯"
+          }
+        }
+      }
+    },
+    "Your habit for this was deleted. Link another one or leave.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your habit for this was deleted. Link another one or leave."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你用于这个共同打卡的习惯已删除。请换一个习惯，或退出。"
           }
         }
       }

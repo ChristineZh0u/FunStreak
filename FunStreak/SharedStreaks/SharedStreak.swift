@@ -34,11 +34,58 @@ struct SharedStreakGoal: Codable, Hashable {
         var target: Int
     }
 
-    /// The per-person target for the period starting at `periodStart`.
+    /// The rule as written (kept as text, so a rule from a newer phone survives a save on this one).
+    var ruleRaw: String? = nil
+    /// False when a newer phone wrote a rule this build cannot judge.
+    var isRuleKnown: Bool { ruleRaw.map { SharedStreakRule(rawValue: $0) != nil } ?? true }
+
+    init(name: String, emoji: String, schedule: Schedule, rule: SharedStreakRule = .allActive, startDay: LocalDay,
+         firstWeekday: Int, targetChanges: [TargetChange] = []) {
+        self.name = name; self.emoji = emoji; self.schedule = schedule; self.rule = rule; self.startDay = startDay
+        self.firstWeekday = firstWeekday; self.targetChanges = targetChanges
+    }
+
+    /// The per-person target for the period starting at `periodStart`: the latest change from on or before it.
     func target(at periodStart: LocalDay) -> Int {
         let base: Int
         if case .timesPerPeriod(_, let n) = schedule { base = n } else { base = 1 }
-        return targetChanges.last { $0.from <= periodStart }?.target ?? base
+        return targetChanges.filter { $0.from <= periodStart }.max { $0.from < $1.from }?.target ?? base
+    }
+
+    /// The owner changes the target from the NEXT period start after `today` (never the current or a past period).
+    mutating func changeTarget(to target: Int, today: LocalDay) {
+        let max: Int = { if case .timesPerPeriod(let p, _) = schedule { return Schedule.maxTimes(p) } else { return 1 } }()
+        let from = SharedStreakPeriods.next(after: SharedStreakPeriods.period(containing: today, goal: self)
+                                            ?? SharedStreakPeriods.firstPeriod(startingOnOrAfter: today, goal: self), goal: self).start
+        targetChanges.removeAll { $0.from >= from }
+        targetChanges.append(TargetChange(from: from, target: Swift.min(Swift.max(target, 1), max)))
+        targetChanges.sort { $0.from < $1.from }
+    }
+
+    private enum CodingKeys: String, CodingKey { case name, emoji, schedule, rule, startDay, firstWeekday, targetChanges }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        emoji = try c.decodeIfPresent(String.self, forKey: .emoji) ?? "🔥"
+        schedule = (try c.decodeIfPresent(Schedule.self, forKey: .schedule) ?? .daily).validated()
+        let raw = try c.decodeIfPresent(String.self, forKey: .rule) ?? SharedStreakRule.allActive.rawValue
+        rule = SharedStreakRule(rawValue: raw) ?? .allActive
+        ruleRaw = raw == rule.rawValue ? nil : raw
+        startDay = try c.decode(LocalDay.self, forKey: .startDay)
+        firstWeekday = Swift.min(Swift.max(try c.decodeIfPresent(Int.self, forKey: .firstWeekday) ?? 1, 1), 7)
+        targetChanges = (try c.decodeIfPresent([TargetChange].self, forKey: .targetChanges) ?? []).sorted { $0.from < $1.from }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(name, forKey: .name)
+        try c.encode(emoji, forKey: .emoji)
+        try c.encode(schedule, forKey: .schedule)
+        try c.encode(ruleRaw ?? rule.rawValue, forKey: .rule)
+        try c.encode(startDay, forKey: .startDay)
+        try c.encode(firstWeekday, forKey: .firstWeekday)
+        try c.encode(targetChanges, forKey: .targetChanges)
     }
 }
 
@@ -57,6 +104,27 @@ struct SharedStreakMember: Codable, Hashable, Identifiable {
     var timeZoneID: String
     var heartbeatDays: Set<LocalDay> = []
     var id: UUID { memberID }
+
+    init(memberID: UUID, userID: String?, name: String, habitID: UUID, joinDay: LocalDay, isCreator: Bool = false,
+         leftDay: LocalDay? = nil, timeZoneID: String, heartbeatDays: Set<LocalDay> = []) {
+        self.memberID = memberID; self.userID = userID; self.name = name; self.habitID = habitID; self.joinDay = joinDay
+        self.isCreator = isCreator; self.leftDay = leftDay; self.timeZoneID = timeZoneID; self.heartbeatDays = heartbeatDays
+    }
+
+    private enum CodingKeys: String, CodingKey { case memberID, userID, name, habitID, joinDay, isCreator, leftDay, timeZoneID, heartbeatDays }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        memberID = try c.decode(UUID.self, forKey: .memberID)
+        userID = try c.decodeIfPresent(String.self, forKey: .userID)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        habitID = try c.decode(UUID.self, forKey: .habitID)
+        joinDay = try c.decode(LocalDay.self, forKey: .joinDay)
+        isCreator = try c.decodeIfPresent(Bool.self, forKey: .isCreator) ?? false
+        leftDay = try c.decodeIfPresent(LocalDay.self, forKey: .leftDay)
+        timeZoneID = try c.decodeIfPresent(String.self, forKey: .timeZoneID) ?? "UTC"
+        heartbeatDays = try c.decodeIfPresent(Set<LocalDay>.self, forKey: .heartbeatDays) ?? []
+    }
 }
 
 /// One slot the group is judged on: a single day, or a calendar week/month/year.
@@ -95,6 +163,30 @@ struct SharedStreak: Codable, Hashable, Identifiable {
     var unsupported: Bool = false
     /// iCloud bookkeeping once the streak is shared (nil while it lives only on this phone).
     var cloud: SharedCloud? = nil
+
+    init(id: UUID, goal: SharedStreakGoal, members: [SharedStreakMember], ledger: [SharedPeriodRun] = [],
+         ownerLedger: [SharedPeriodRun]? = nil, createdDay: LocalDay, endedDay: LocalDay? = nil, unsupported: Bool = false,
+         cloud: SharedCloud? = nil) {
+        self.id = id; self.goal = goal; self.members = members; self.ledger = ledger; self.ownerLedger = ownerLedger
+        self.createdDay = createdDay; self.endedDay = endedDay; self.unsupported = unsupported; self.cloud = cloud
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, goal, members, ledger, ownerLedger, createdDay, endedDay, unsupported, cloud }
+
+    /// Every field that has a default is optional in the file, and a bad member, run or cloud part does not drop the
+    /// whole streak (review M2d #4): the next save would erase it.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        goal = try c.decode(SharedStreakGoal.self, forKey: .goal)
+        members = (try? c.decodeIfPresent([Lenient<SharedStreakMember>].self, forKey: .members))?.compactMap(\.value) ?? []
+        ledger = (try? c.decodeIfPresent([SharedPeriodRun].self, forKey: .ledger)) ?? []
+        ownerLedger = try? c.decodeIfPresent([SharedPeriodRun].self, forKey: .ownerLedger)
+        createdDay = try c.decodeIfPresent(LocalDay.self, forKey: .createdDay) ?? goal.startDay
+        endedDay = try? c.decodeIfPresent(LocalDay.self, forKey: .endedDay)
+        unsupported = (try? c.decodeIfPresent(Bool.self, forKey: .unsupported)) ?? false
+        cloud = try? c.decodeIfPresent(SharedCloud.self, forKey: .cloud)
+    }
 }
 
 /// What this phone remembers about a shared streak's iCloud side. Same model as groups (§19 of SHARING_PLAN): the hub is

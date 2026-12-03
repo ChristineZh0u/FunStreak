@@ -304,7 +304,8 @@ struct TodayViewModel {
             total = (counted.reduce(0) { $0 + $1.done }, counted.reduce(0) { $0 + $1.target })
         }
         return SharedCard(id: s.id, emoji: s.goal.emoji, name: s.goal.name, current: st.current, best: st.best,
-                          unit: Unit(s.goal.schedule.period), state: st.state, metTogether: st.currentPeriod?.allMet ?? false,
+                          unit: Unit(s.goal.schedule.period), state: st.state,
+                          metTogether: st.currentPeriod.map { $0.allMet && ($0.outcome == .open || $0.outcome == .succeeded) } ?? false,
                           lines: ordered, total: total)
     }
 

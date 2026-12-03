@@ -208,7 +208,7 @@ struct TodayView: View {
             if cards.isEmpty {
                 Button { path.append(TodayRoute.newShared) } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(tr("Do it together")).font(.headline).foregroundStyle(.primary)
+                        Text(tr("Do it together")).font(.headline).foregroundStyle(Theme.text)
                         Text(tr("Invite a friend to a habit. You each keep your own streak.")).font(.subheadline)
                             .foregroundStyle(Theme.textSecondary)
                     }
@@ -220,7 +220,9 @@ struct TodayView: View {
                 .accessibilityIdentifier("shared-empty")
             } else {
                 ForEach(cards.prefix(3)) { card in
-                    Button { path.append(TodayRoute.shared(card.id)) } label: { SharedStreakCardView(card: card) }
+                    Button { path.append(TodayRoute.shared(card.id)) } label: {
+                        SharedStreakCardView(card: card, myHabitMissing: model.sharedStreak(card.id).map(model.isMyHabitMissing) ?? false)
+                    }
                         .buttonStyle(.plain)
                 }
                 if cards.count > 3 {

@@ -19,6 +19,7 @@ struct SharedStreakDetailView: View {
     let streakID: UUID
     @State private var confirmDelete = false
     @State private var sharingSheet: SharingContext?
+    @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 44
 
     var body: some View {
         Group {
@@ -40,12 +41,10 @@ struct SharedStreakDetailView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 block(tr("Together")) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(verbatim: "\(s.goal.emoji) \(st.current)").font(.system(size: 44, weight: .heavy, design: .rounded))
-                            .foregroundStyle(Theme.text)
-                        Text(verbatim: togetherPhrase(st.current, card.unit).replacingOccurrences(of: "\(st.current) ", with: ""))
-                            .font(.headline).foregroundStyle(Theme.text)
-                    }
+                    Text(verbatim: "\(s.goal.emoji) \(togetherPhrase(st.current, card.unit))")
+                        .font(.system(size: heroSize, weight: .heavy, design: .rounded))
+                        .minimumScaleFactor(0.6).lineLimit(2)
+                        .foregroundStyle(Theme.text)
                     Text(tr("Best together: \(st.best)")).font(.subheadline).foregroundStyle(Theme.textSecondary)
                     Text(tr("Goal: \(s.goal.schedule.summary)")).font(.subheadline).foregroundStyle(Theme.textSecondary)
                     if let p = st.currentPeriod?.period, p.start != p.end {
@@ -55,7 +54,15 @@ struct SharedStreakDetailView: View {
                         Text(verbatim: note).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     }
                 }
-                if let mine {
+                if model.isMyHabitMissing(s) {
+                    block(tr("Your habit")) {
+                        Text(tr("Your habit for this was deleted. Link another one or leave.")).foregroundStyle(Theme.warn)
+                        let options = model.data.habits.filter { SharedStreakPeriods.isCompatible($0, s.goal) && model.sharedStreak(linkedTo: $0.id) == nil }
+                        ForEach(options) { h in
+                            Button(tr("Link \(h.name)")) { model.relinkSharedStreak(streakID, habit: h.id) }.buttonStyle(.campfireSecondary)
+                        }
+                    }
+                } else if let mine {
                     block(tr("Your own streak")) {
                         Text(verbatim: streakPhrase(model.current(habit: mine.habitID), card.unit)).font(.headline)
                         Text(verbatim: bestPhrase(model.best(habit: mine.habitID), card.unit)).font(.subheadline)
@@ -72,6 +79,7 @@ struct SharedStreakDetailView: View {
                             Button(doneToday ? tr("Completed") : tr("Complete")) { model.toggleToday(habit: mine.habitID) }
                                 .buttonStyle(doneToday ? .campfireSecondary : .campfirePrimary)
                                 .fixedSize()
+                                .accessibilityLabel(Text(verbatim: "\(doneToday ? tr("Completed") : tr("Complete")), \(model.habit(mine.habitID)?.name ?? s.goal.name)"))
                                 .accessibilityIdentifier("shared-checkin")
                         }
                     }
@@ -79,11 +87,12 @@ struct SharedStreakDetailView: View {
                 block(tr("Everyone")) {
                     ForEach(card.lines) { line in
                         HStack {
-                            Text(verbatim: line.isMe ? tr("Me") : line.name)
+                            Text(verbatim: line.isMe ? tr("Me") : line.name).foregroundStyle(Theme.text)
                             Spacer()
                             Text(verbatim: lineText(line.kind)).monospacedDigit()
                                 .foregroundStyle(line.met ? Theme.good : Theme.textSecondary)
                         }
+                        .accessibilityElement(children: .combine)
                     }
                     if let total = card.total {
                         Text(tr("\(total.done) / \(total.target) check-ins")).font(.caption).foregroundStyle(Theme.textSecondary)
@@ -111,7 +120,7 @@ struct SharedStreakDetailView: View {
                         Text(tr("Invited, not joined yet: \(names.joined(separator: ", "))")).font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
-                if s.members.allSatisfy({ $0.memberID == AppData.meID }) {
+                if SharedStreakRules.canDelete(s, me: AppData.meID) {
                     Button(tr("Delete shared streak"), role: .destructive) { confirmDelete = true }
                         .buttonStyle(.campfireDestructive)
                 }
@@ -175,28 +184,46 @@ struct SharedStreakDetailView: View {
     }
 }
 
-/// "2/3 -> 3/3 ✓  🔥 Week 9 Together", shown briefly after my check-in completes a shared goal.
+/// "2/3 → 3/3 ✓  🔥 Week 9 Together", shown after my check-in completes a shared goal. VoiceOver hears a sentence (and
+/// an announcement); with VoiceOver on it stays until tapped.
 struct SharedCompletionBanner: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    private func spoken(_ c: SharedCompletion) -> String {
+        let moment = togetherMoment(c.count, c.unit)
+        let after = String(c.myAfter), target = String(c.target)
+        let base = tr("You did \(after) of \(target). \(c.name): \(moment).")
+        return c.newBest ? base + " " + tr("New best together!") : base
+    }
 
     var body: some View {
         Group {
             if let c = model.sharedCompletion {
-                VStack(spacing: 2) {
-                    Text(verbatim: "\(c.myBefore)/\(c.target) → \(c.myAfter)/\(c.target) ✓   🔥 \(togetherMoment(c.count, c.unit))")
-                        .font(c.newBest ? .headline : .subheadline.weight(.semibold))
-                    if c.newBest { Text(tr("New best together!")).font(.subheadline.weight(.heavy)) }
+                Button { withAnimation(reduceMotion ? nil : .easeOut) { model.sharedCompletion = nil } } label: {
+                    VStack(spacing: 2) {
+                        let (b, a, t, moment) = (String(c.myBefore), String(c.myAfter), String(c.target), togetherMoment(c.count, c.unit))
+                        Text(tr("\(b)/\(t) → \(a)/\(t) ✓   🔥 \(moment)"))
+                            .font(c.newBest ? .headline : .subheadline.weight(.semibold))
+                        if c.newBest { Text(tr("New best together!")).font(.subheadline.weight(.heavy)) }
+                    }
+                    .foregroundStyle(Theme.text)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(Capsule().fill(Theme.done))
+                    .overlay(Capsule().stroke(Theme.warn, lineWidth: c.newBest ? 2 : 0))
                 }
-                .foregroundStyle(Theme.text)
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(Capsule().fill(Theme.done))
-                .overlay(Capsule().stroke(Theme.warn, lineWidth: c.newBest ? 2 : 0))
+                .buttonStyle(.plain)
                 .padding(.top, 6)
                 .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                 .sensoryFeedback(c.newBest ? .impact(weight: .heavy) : .success, trigger: c.id)
-                .accessibilityAddTraits(.updatesFrequently)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: spoken(c)))
+                .accessibilityHint(Text(tr("Double-tap to close.")))
+                .accessibilityAddTraits(.isStaticText)
+                .onAppear { AccessibilityNotification.Announcement(spoken(c)).post() }
                 .task(id: c.count) {
+                    guard !voiceOver else { return }                 // VoiceOver users close it themselves
                     try? await Task.sleep(nanoseconds: 3_000_000_000)
                     withAnimation(reduceMotion ? nil : .easeOut) { model.sharedCompletion = nil }
                 }

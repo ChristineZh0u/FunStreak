@@ -3,20 +3,27 @@ import Foundation
 /// The app side of shared streaks: create one from a habit, and judge it with `SharedStreakRules` from the same data the
 /// personal streaks use. Nothing here writes a check-in, a personal streak or a personal best.
 extension AppModel {
-    /// Breaks and saves reach the shared rules only through these two closures (plan §4.4).
+    /// Breaks and saves reach the shared rules only through these two closures (plan §4.4). The lookups are built once
+    /// per call into sets, so judging does not copy or scan the data for every day (review M2d #3).
     var sharedRules: SharedStreakRules {
         var r = SharedStreakRules()
-        let exceptions = data.exceptions
-        let savedDays = data.savedDays
-        let results = data.results
+        var myExcused: [UUID: Set<LocalDay>] = [:]
+        for h in data.habits { myExcused[h.id] = ExceptionRules.excusedDays(data.exceptions, habit: h.id) }
+        let mySaved = data.savedDays.mapValues(Set.init)
+        let others = data.exceptions.filter { $0.ownerID != nil && $0.state == .approved }
+        let otherSaved = Set(data.results.filter(\.saved).map { ResultIndex.Key(memberID: $0.memberID, habitID: $0.habitID, day: $0.day) })
+        let habits = Set(data.habits.map(\.id))
         r.onBreak = { member, habit, day in
-            if member == AppData.meID { return ExceptionRules.excusedDays(exceptions, habit: habit).contains(day) }
-            return exceptions.contains { $0.ownerID == member && $0.habitID == habit && $0.state == .approved && $0.covers(day) }
+            if member == AppData.meID { return myExcused[habit]?.contains(day) ?? false }
+            return others.contains { $0.ownerID == member && $0.habitID == habit && $0.covers(day) }
         }
         r.saved = { member, habit, day in
-            if member == AppData.meID { return (savedDays[habit.uuidString] ?? []).contains(day) }
-            return results.contains { $0.memberID == member && $0.habitID == habit && $0.day == day && $0.saved }
+            if member == AppData.meID { return mySaved[habit.uuidString]?.contains(day) ?? false }
+            return otherSaved.contains(ResultIndex.Key(memberID: member, habitID: habit, day: day))
         }
+        // My row needs a habit that still exists; another person's needs a published link.
+        r.isUnlinked = { m in m.memberID == AppData.meID ? !habits.contains(m.habitID) : m.habitID == SharedStreakSharing.noHabit }
+        r.fallbackZone = timeZone
         return r
     }
 
@@ -50,15 +57,50 @@ extension AppModel {
         return s
     }
 
-    /// The streak's numbers right now. My own row is always "present" on my phone (my heartbeat is this app open).
-    func sharedStatus(_ s: SharedStreak) -> SharedStreakStatus {
+    /// My own row is always "present" on my phone (my heartbeat is this app open).
+    private func withMyPresence(_ s: SharedStreak) -> SharedStreak {
         var copy = s
         let today = todayKey
         for i in copy.members.indices where copy.members[i].memberID == AppData.meID {
-            let from = copy.members[i].joinDay.adding(-inactiveWindow)
+            let from = max(copy.members[i].joinDay.adding(-inactiveWindow), today.adding(-Limits.heartbeatDays))
             if from <= today { copy.members[i].heartbeatDays.formUnion((0...from.days(to: today)).map { from.adding($0) }) }
         }
-        return sharedRules.status(copy, results: ResultIndex.index(effectiveResults), now: currentTime, today: today)
+        return copy
+    }
+
+    /// The streak's numbers right now, from the saved ledger plus the unfinished periods since.
+    func sharedStatus(_ s: SharedStreak) -> SharedStreakStatus {
+        sharedRules.status(withMyPresence(s), results: ResultIndex.index(effectiveResults), now: currentTime, today: todayKey)
+    }
+
+    /// Writes every newly finished period into the saved ledger (write-once), so a later undo or save never rewrites
+    /// history (review M2d #1). Called on refresh and after a check-in.
+    func settleSharedLedgers() {
+        guard !data.sharedStreaks.isEmpty else { return }
+        let rules = sharedRules
+        let index = ResultIndex.index(effectiveResults)
+        let ledgers = data.sharedStreaks.map { rules.extendLedger(withMyPresence($0), results: index, now: currentTime, today: todayKey) }
+        guard ledgers != data.sharedStreaks.map(\.ledger) else { return }
+        commit { d in
+            for (i, l) in ledgers.enumerated() where i < d.sharedStreaks.count { d.sharedStreaks[i].ledger = l }
+        }
+    }
+
+    /// My habit for this shared streak was deleted (or I want another): link a compatible one instead.
+    func relinkSharedStreak(_ id: UUID, habit: Habit.ID) {
+        guard let s = sharedStreak(id), let h = self.habit(habit), SharedStreakPeriods.isCompatible(h, s.goal),
+              sharedStreak(linkedTo: habit) == nil else { return }
+        commit { d in
+            guard let i = d.sharedStreaks.firstIndex(where: { $0.id == id }),
+                  let m = d.sharedStreaks[i].members.lastIndex(where: { $0.memberID == AppData.meID && $0.leftDay == nil }) else { return }
+            d.sharedStreaks[i].members[m].habitID = habit
+        }
+        scheduleSharingSync()
+    }
+
+    /// My linked habit is gone (the card and detail say so and offer to relink or leave).
+    func isMyHabitMissing(_ s: SharedStreak) -> Bool {
+        s.members.contains { $0.memberID == AppData.meID && $0.leftDay == nil && habit($0.habitID) == nil }
     }
 
     /// Removes a shared streak I am alone in from this phone. My habit, its check-ins and its streak stay.

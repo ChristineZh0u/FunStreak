@@ -13,13 +13,15 @@ func togetherPhrase(_ value: Int, _ unit: TodayViewModel.Unit) -> String {
 /// One shared streak on Today: something we are building together. No ranking, no medals.
 struct SharedStreakCardView: View {
     let card: TodayViewModel.SharedCard
+    /// My linked habit was deleted: say so (relink or leave on the detail screen).
+    var myHabitMissing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 HabitTile(emoji: card.emoji, name: card.name, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: card.name).font(.headline).foregroundStyle(.primary)
+                    Text(verbatim: card.name).font(.headline).foregroundStyle(Theme.text)
                     HStack(spacing: 4) {
                         FlameImage(state: card.metTogether ? .done : .normal, size: 18)
                         Text(verbatim: togetherPhrase(card.current, card.unit)).font(.subheadline.weight(.semibold))
@@ -31,12 +33,16 @@ struct SharedStreakCardView: View {
                     Text(tr("\(total.done) / \(total.target) check-ins")).font(.caption).foregroundStyle(Theme.textSecondary)
                 }
             }
+            if myHabitMissing {
+                Text(tr("Your habit for this was deleted. Link another one or leave.")).font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.warn)
+            }
             if let note = stateNote {
                 Text(verbatim: note).font(.caption.weight(.semibold)).foregroundStyle(Theme.text)
             }
             ForEach(card.lines) { line in
                 HStack {
-                    Text(verbatim: line.isMe ? tr("Me") : line.name).font(.subheadline)
+                    Text(verbatim: line.isMe ? tr("Me") : line.name).font(.subheadline).foregroundStyle(Theme.text)
                     Spacer()
                     Text(verbatim: lineText(line.kind)).font(.subheadline.monospacedDigit())
                         .foregroundStyle(line.met ? Theme.good : Theme.textSecondary)

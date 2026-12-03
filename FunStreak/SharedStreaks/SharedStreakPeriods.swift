@@ -8,6 +8,8 @@ enum SharedStreakPeriods {
         switch goal.schedule {
         case .daily:
             return SharedStreakPeriod(start: day, end: day)
+        case .weekdays(let set) where !set.contains(where: { (1...7).contains($0) }):
+            return SharedStreakPeriod(start: day, end: day)
         case .weekdays, .everyNDays:
             return goal.schedule.isDue(day) ? SharedStreakPeriod(start: day, end: day) : nil
         case .timesPerPeriod(let p, _):
@@ -22,10 +24,11 @@ enum SharedStreakPeriods {
         case .daily:
             return SharedStreakPeriod(start: day, end: day)
         case .weekdays(let set):
-            guard !set.isEmpty else { return SharedStreakPeriod(start: day, end: day) }
-            var d = day
-            while !set.contains(d.weekday) { d = d.adding(1) }       // at most 6 steps
-            return SharedStreakPeriod(start: d, end: d)
+            // Bounded: a set with no real weekday (1...7) behaves like every day instead of looping forever.
+            for step in 0..<7 where set.contains(day.adding(step).weekday) {
+                return SharedStreakPeriod(start: day.adding(step), end: day.adding(step))
+            }
+            return SharedStreakPeriod(start: day, end: day)
         case .everyNDays(let n, let start):
             let step = max(n, 1)
             if day <= start { return SharedStreakPeriod(start: start, end: start) }
@@ -60,6 +63,11 @@ enum SharedStreakPeriods {
     static func activeFrom(_ m: SharedStreakMember, goal: SharedStreakGoal) -> LocalDay {
         let earliest = m.isCreator ? goal.startDay : max(m.joinDay.adding(1), goal.startDay)
         return firstPeriod(startingOnOrAfter: earliest, goal: goal).start
+    }
+
+    /// The first day the creator counts from, shown in the editor instead of the raw date ("Starts Mon, Dec 7").
+    static func resolvedStart(_ goal: SharedStreakGoal) -> LocalDay {
+        firstPeriod(startingOnOrAfter: goal.startDay, goal: goal).start
     }
 
     /// Whether one of my habits can be linked to this goal (§15 #10). Sleep habits never match (Q5). Every-N needs the

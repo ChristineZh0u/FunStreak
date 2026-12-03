@@ -75,6 +75,10 @@ struct SharedStreakRules {
     var onBreak: (_ member: UUID, _ habit: UUID, _ day: LocalDay) -> Bool = { _, _, _ in false }
     /// A streak save covers this member's day.
     var saved: (_ member: UUID, _ habit: UUID, _ day: LocalDay) -> Bool = { _, _, _ in false }
+    /// The member's linked habit is gone (deleted, or never published): they cannot take part until they relink.
+    var isUnlinked: (_ member: SharedStreakMember) -> Bool = { _ in false }
+    /// The zone used when a member's own time zone is unknown: the app's, not the device's.
+    var fallbackZone: TimeZone = .current
 
     typealias Results = [ResultIndex.Key: DayResult]
 
@@ -86,7 +90,7 @@ struct SharedStreakRules {
         onBreak(m.memberID, m.habitID, day) || saved(m.memberID, m.habitID, day)
     }
 
-    private func zone(_ m: SharedStreakMember) -> TimeZone { TimeZone(identifier: m.timeZoneID) ?? .current }
+    private func zone(_ m: SharedStreakMember) -> TimeZone { TimeZone(identifier: m.timeZoneID) ?? fallbackZone }
 
     /// When this member's part of the period times out: its end in their zone plus the grace.
     private func deadline(_ m: SharedStreakMember, _ p: SharedStreakPeriod) -> Date {
@@ -100,9 +104,14 @@ struct SharedStreakRules {
     private func isQuiet(_ m: SharedStreakMember, _ p: SharedStreakPeriod, _ results: Results, now: Date) -> Bool {
         if p.start == p.end {
             // A day: no heartbeat on the 3 days before it, counted from the join day on (as the old group rule).
+            // A check-in is a sign of life too, even without a heartbeat record.
             let first = p.start.adding(-inactiveAfterDays)
             guard first >= m.joinDay else { return false }
-            return (1...inactiveAfterDays).allSatisfy { !m.heartbeatDays.contains(p.start.adding(-$0)) }
+            return (1...inactiveAfterDays).allSatisfy { back in
+                let day = p.start.adding(-back)
+                return !m.heartbeatDays.contains(day)
+                    && results[ResultIndex.Key(memberID: m.memberID, habitID: m.habitID, day: day)]?.isSuccess != true
+            }
         }
         // Longer periods: only once the period is over, and only if there was no sign of life in the whole period.
         guard now >= deadline(m, p) else { return false }
@@ -114,6 +123,7 @@ struct SharedStreakRules {
         if let left = m.leftDay, left <= p.end { return .left }
         let activeFrom = SharedStreakPeriods.activeFrom(m, goal: s.goal)
         if activeFrom > p.start { return m.joinDay <= p.end ? .joining : .notMember }
+        if isUnlinked(m) { return .inactive }
         if days(p).allSatisfy({ isExcused(m, $0) }) { return .excused }
         if isQuiet(m, p, results, now: now) { return .inactive }
         return .active
@@ -164,6 +174,11 @@ struct SharedStreakRules {
         switch rule {
         case .allActive: return counted.allSatisfy(\.met)
         }
+    }
+
+    /// Delete is offered only when nobody else is in (left members do not count).
+    static func canDelete(_ s: SharedStreak, me: UUID) -> Bool {
+        s.members.filter { $0.leftDay == nil }.allSatisfy { $0.memberID == me }
     }
 
     // MARK: Ledger (runs) and fold
@@ -244,7 +259,7 @@ struct SharedStreakRules {
                 best = max(best, current)
                 lost = nil
             case .broken:
-                lost = current
+                if current > 0 { lost = current }          // a second break in a row keeps the note about the lost run
                 current = 0
             case .paused, .waiting:
                 continue
@@ -258,10 +273,11 @@ struct SharedStreakRules {
     func status(_ s: SharedStreak, results: Results, now: Date, today: LocalDay) -> SharedStreakStatus {
         let runs = extendLedger(s, results: results, now: now, today: today)
         let (finished, bestFinished, lost) = Self.fold(runs)
-        if s.unsupported { return SharedStreakStatus(state: .unsupported, current: finished, best: bestFinished, currentPeriod: nil, waitingOn: []) }
+        if s.unsupported || !s.goal.isRuleKnown { return SharedStreakStatus(state: .unsupported, current: finished, best: bestFinished, currentPeriod: nil, waitingOn: []) }
 
         // Unfinished periods since the ledger: a met one adds a provisional +1 (it can still be undone).
         var provisional = 0
+        var earlierOpenMet = true
         var waitingOn: [UUID] = []
         var latest: PeriodEvaluation?
         var p: SharedStreakPeriod? = period(after: runs, s)
@@ -270,15 +286,19 @@ struct SharedStreakRules {
             if waitingOn.isEmpty, e.outcome == .open {
                 waitingOn = e.progress.filter { $0.state == .active && !$0.met }.map(\.memberID)
             }
-            if e.outcome == .open && e.allMet { provisional += 1 }
+            // A provisional +1 only while every earlier unfinished period is met too.
+            if e.outcome == .open {
+                if e.allMet && earlierOpenMet { provisional += 1 } else { earlierOpenMet = false }
+            }
             latest = e
             p = SharedStreakPeriods.next(after: cur, goal: s.goal)
         }
         let current = finished + provisional
         let best = max(bestFinished, current)
-        let shownPeriod = latest ?? SharedStreakPeriods.period(containing: today, goal: s.goal).map {
-            evaluate(s, period: $0, results: results, now: now)
-        }
+        // Before the first period, show the coming one, so the people are listed.
+        let shownPeriod: PeriodEvaluation? = latest ?? evaluate(s, period: SharedStreakPeriods.period(containing: today, goal: s.goal)
+                                                 ?? SharedStreakPeriods.firstPeriod(startingOnOrAfter: today, goal: s.goal),
+                                             results: results, now: now)
 
         let state: SharedStreakState
         if s.endedDay != nil { state = .ended }

@@ -31,6 +31,8 @@ final class SharedStreakSharing {
     let now: () -> Date
     let timeZone: TimeZone
     let displayName: () -> String
+    /// The habit ID of a person who has not published a link yet (they count as not taking part).
+    static let noHabit = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
     /// Cap for NEW invites only; people already in stay (§15 #22, Q6).
     static let inviteCap = 8
 
@@ -339,7 +341,7 @@ final class SharedStreakSharing {
         for e in c.roster where e.userID != c.myUserID && (e.state == .approved || e.state == .left || e.state == .removed) {
             let mid = Self.memberID(e.userID, joinDay: e.joinDay)
             let zone = memberZone(id, e.userID)
-            var habitID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+            var habitID = Self.noHabit
             var heartbeats: Set<LocalDay> = [e.joinDay]
             var tz = e.timeZoneID
             if visible.contains(zone) {

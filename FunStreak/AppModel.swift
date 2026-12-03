@@ -117,6 +117,7 @@ final class AppModel: ObservableObject, LocalStore {
         // Streak saves: mark pre-feature streaks as earned once (no backfill), then settle each habit's ledger.
         initializeSavesIfNeeded()
         for habit in data.habits { recomputeEarnedSaves(habit: habit.id) }
+        settleSharedLedgers()
     }
 
     // MARK: Habits
@@ -374,6 +375,7 @@ final class AppModel: ObservableObject, LocalStore {
             }
         }
         if member == AppData.meID { recomputeEarnedSaves(habit: habit, isUndo: isUndo) }
+        settleSharedLedgers()
         if let shared, let sharedBefore, let now = sharedStreak(shared.id) {
             let after = sharedStatus(now)
             if let done = SharedCompletion.detect(streak: now, before: sharedBefore, after: after, me: AppData.meID) {
