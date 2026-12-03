@@ -4,25 +4,19 @@ import Foundation
 /// the flame, the anonymous ledger, shown streaks and result merging.
 struct GroupStreakRules {
     /// D1: a member's day is final at their local end of day plus this.
-    var finalGrace: TimeInterval = 36 * 3600
+    var finalGrace: TimeInterval = ResultIndex.finalGrace
     /// D1: this many local days without a heartbeat makes a member inactive.
-    var inactiveAfterDays = 3
+    var inactiveAfterDays = ResultIndex.inactiveAfterDays
     /// First weekday (1=Sun ... 7=Sat) for times-per-week week boundaries. The group judges all members by one calendar.
     var firstWeekday = Calendar.current.firstWeekday
     /// Returns true when a member's habit day is excused or kept by a streak save, so that day is "not counted" for
     /// them (like an inactive member) and does not break the group flame. Default: nothing is excused.
     var notCounted: (_ member: UUID, _ habit: UUID, _ day: LocalDay) -> Bool = { _, _, _ in false }
 
-    struct Key: Hashable {
-        var memberID: UUID
-        var habitID: UUID
-        var day: LocalDay
-    }
+    // shortcut: aliases to the neutral ResultIndex so old callers keep compiling; removed with this file (plan M5b).
+    typealias Key = ResultIndex.Key
 
-    static func index(_ results: [DayResult]) -> [Key: DayResult] {
-        Dictionary(results.map { (Key(memberID: $0.memberID, habitID: $0.habitID, day: $0.day), $0) },
-                   uniquingKeysWith: { a, b in ResultMerge.merge(a, b) })
-    }
+    static func index(_ results: [DayResult]) -> [Key: DayResult] { ResultIndex.index(results) }
 
     // MARK: Who counts
 
@@ -175,26 +169,5 @@ struct GroupStreakRules {
                                           firstDay: days.min())
         }
         return ScheduleStreak.dayBased(schedule, success: days, today: today, firstDay: days.min(), skipped: skipped)
-    }
-}
-
-/// How two copies of the same result combine (plan §3.7, review 11-12).
-enum ResultMerge {
-    /// Before settling, the latest write wins (an un-check can win). Once either copy is settled, a fail always wins,
-    /// then a settled copy beats an unsettled one.
-    static func merge(_ a: DayResult, _ b: DayResult) -> DayResult {
-        if a.settled || b.settled {
-            if a.settled && a.status == .failed { return a }
-            if b.settled && b.status == .failed { return b }
-            if a.settled != b.settled { return a.settled ? a : b }
-        }
-        return a.updatedAt >= b.updatedAt ? a : b
-    }
-
-    /// What a reader keeps when a new copy arrives. Once the owner's day is final, the stored copy never changes.
-    static func accept(incoming: DayResult, existing: DayResult?, dayIsFinal: Bool) -> DayResult {
-        guard let existing else { return incoming }
-        if dayIsFinal { return existing }
-        return merge(existing, incoming)
     }
 }
