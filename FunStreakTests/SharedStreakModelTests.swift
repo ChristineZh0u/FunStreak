@@ -94,4 +94,28 @@ final class SharedStreakModelTests: XCTestCase {
         full["sharedStreaks"] = list
         XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: full)).sharedStreaks.count, 1)
     }
+
+    func testMyCheckInThatCompletesTheDayShowsTheMomentAndAnUndoTakesItBack() throws {
+        let m = model()
+        let read = m.addHabit(name: "Read", emoji: "📖")
+        let s = try XCTUnwrap(m.createSharedStreak(habit: read.id, startDay: m.todayKey))
+        let today = m.todayKey
+        let sam = SharedStreakMember(memberID: UUID(), userID: "sam", name: "Sam", habitID: UUID(), joinDay: today.adding(-5),
+                                     timeZoneID: calendar.timeZone.identifier, heartbeatDays: Set((0...5).map { today.adding(-$0) }))
+        m.commit { d in
+            d.sharedStreaks[0].members.append(sam)
+            d.results.append(DayResult(memberID: sam.memberID, habitID: sam.habitID, day: today, status: .done, updatedAt: self.now,
+                                       timeZoneID: self.calendar.timeZone.identifier))
+        }
+        m.toggleToday(habit: read.id)
+        let moment = try XCTUnwrap(m.sharedCompletion)
+        XCTAssertEqual(moment.streakID, s.id)
+        XCTAssertEqual(moment.count, 1, "Day 1 Together")
+        XCTAssertTrue(moment.newBest)
+        m.toggleToday(habit: read.id)
+        XCTAssertNil(m.sharedCompletion, "an undo takes it back")
+        m.deleteSharedStreak(s.id)
+        XCTAssertTrue(m.data.sharedStreaks.isEmpty)
+        XCTAssertNotNil(m.habit(read.id), "my habit stays")
+    }
 }

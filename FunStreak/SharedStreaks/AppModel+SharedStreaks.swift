@@ -61,5 +61,11 @@ extension AppModel {
         return sharedRules.status(copy, results: ResultIndex.index(effectiveResults), now: currentTime, today: today)
     }
 
+    /// Removes a shared streak I am alone in from this phone. My habit, its check-ins and its streak stay.
+    func deleteSharedStreak(_ id: UUID) {
+        commit { $0.sharedStreaks.removeAll { $0.id == id } }
+        if sharedCompletion?.streakID == id { sharedCompletion = nil }
+    }
+
     private var inactiveWindow: Int { ResultIndex.inactiveAfterDays }
 }

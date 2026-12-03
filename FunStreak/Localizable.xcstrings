@@ -1571,6 +1571,22 @@
         }
       }
     },
+    "Best together: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best together: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起的最佳：%lld"
+          }
+        }
+      }
+    },
     "Best: %lld days": {
       "localizations": {
         "en": {
@@ -2011,6 +2027,22 @@
         }
       }
     },
+    "Day %lld Together": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Day %lld Together"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起第 %lld 天"
+          }
+        }
+      }
+    },
     "Days that already passed can’t be changed.": {
       "localizations": {
         "en": {
@@ -2103,6 +2135,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除小组"
+          }
+        }
+      }
+    },
+    "Delete shared streak": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete shared streak"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除共同打卡"
           }
         }
       }
@@ -2263,6 +2311,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "今天完成啦！"
+          }
+        }
+      }
+    },
+    "Done together": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done together"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起完成"
           }
         }
       }
@@ -2489,6 +2553,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "每天"
+          }
+        }
+      }
+    },
+    "Everyone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有人"
           }
         }
       }
@@ -2777,6 +2857,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "目标名称"
+          }
+        }
+      }
+    },
+    "Goal: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标：%@"
           }
         }
       }
@@ -3613,6 +3709,22 @@
         }
       }
     },
+    "Month %lld Together": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Month %lld Together"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起第 %lld 个月"
+          }
+        }
+      }
+    },
     "My habits in this group": {
       "localizations": {
         "en": {
@@ -3657,6 +3769,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "自然与户外"
+          }
+        }
+      }
+    },
+    "New best together!": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New best together!"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起创造了新纪录！"
           }
         }
       }
@@ -3967,6 +4095,22 @@
         }
       }
     },
+    "Not found": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not found"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到"
+          }
+        }
+      }
+    },
     "Not now": {
       "localizations": {
         "en": {
@@ -4139,6 +4283,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "其他"
+          }
+        }
+      }
+    },
+    "Past periods": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Past periods"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "过去的周期"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停"
           }
         }
       }
@@ -5639,6 +5815,22 @@
         }
       }
     },
+    "Together": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Together"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起"
+          }
+        }
+      }
+    },
     "Type one emoji, not letters or numbers.": {
       "localizations": {
         "en": {
@@ -5897,6 +6089,22 @@
         }
       }
     },
+    "Week %lld Together": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Week %lld Together"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起第 %lld 周"
+          }
+        }
+      }
+    },
     "We’re protecting this together.": {
       "localizations": {
         "en": {
@@ -5925,6 +6133,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "年连续打卡"
+          }
+        }
+      }
+    },
+    "Year %lld Together": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Year %lld Together"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起第 %lld 年"
           }
         }
       }
@@ -6271,6 +6495,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "你在小组里的名字"
+          }
+        }
+      }
+    },
+    "Your own habit and streak stay.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your own habit and streak stay."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你自己的习惯和连续记录会保留。"
+          }
+        }
+      }
+    },
+    "Your own streak": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your own streak"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你自己的连续记录"
+          }
+        }
+      }
+    },
+    "Your progress": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的进度"
           }
         }
       }

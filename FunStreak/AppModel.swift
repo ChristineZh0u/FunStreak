@@ -349,6 +349,8 @@ final class AppModel: ObservableObject, LocalStore {
         let tz = timeZone.identifier
         // An undo turns a done day back to none; it may take back a save the check-in earned.
         let isUndo = (data.results.first { $0.habitID == habit && $0.memberID == member && $0.day == day }?.status ?? .none) != .none
+        let shared = member == AppData.meID ? sharedStreak(linkedTo: habit) : nil
+        let sharedBefore = shared.map(sharedStatus)
         commit { d in
             if let i = d.results.firstIndex(where: { $0.habitID == habit && $0.memberID == member && $0.day == day }) {
                 guard !d.results[i].settled else { return }   // a settled night can't be changed by a tap
@@ -368,6 +370,14 @@ final class AppModel: ObservableObject, LocalStore {
             }
         }
         if member == AppData.meID { recomputeEarnedSaves(habit: habit, isUndo: isUndo) }
+        if let shared, let sharedBefore, let now = sharedStreak(shared.id) {
+            let after = sharedStatus(now)
+            if let done = SharedCompletion.detect(streak: now, before: sharedBefore, after: after, me: AppData.meID) {
+                sharedCompletion = done
+            } else if sharedCompletion?.streakID == shared.id, !(after.currentPeriod?.allMet ?? false) {
+                sharedCompletion = nil                     // an undo takes the moment back
+            }
+        }
         scheduleSharingSync()
     }
 
@@ -375,6 +385,9 @@ final class AppModel: ObservableObject, LocalStore {
 
     /// Set when a check-in just earned a save, so the view can show a short toast. Cleared when read.
     @Published var justEarnedSave = false
+    /// Set when my check-in just completed a shared goal for the period; Today shows a short banner.
+    /// Stored here because extensions cannot hold state.
+    @Published var sharedCompletion: SharedCompletion?
 
     /// Saves ready to spend right now (0...3).
     var savesAvailable: Int { data.saveBalance }
