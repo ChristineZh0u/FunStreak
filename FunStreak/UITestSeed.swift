@@ -12,6 +12,17 @@ enum UITestSeed {
         return repo
     }
 
+    /// `-uiTestJoin`: open the join sheet for a pretend invitation (nothing reaches iCloud: UI tests run without it).
+    static func pendingJoinIfRequested() -> PendingSharedJoin? {
+        guard ProcessInfo.processInfo.arguments.contains("-uiTestJoin") else { return nil }
+        let today = LocalDay(Date(), in: .current)
+        let goal = SharedStreakGoal(name: "Walk", emoji: "🚶", schedule: .daily, startDay: today.adding(-5),
+                                    firstWeekday: Calendar.current.firstWeekday)
+        return PendingSharedJoin(streakID: UUID(), goal: goal, createdDay: today.adding(-5),
+                                 hub: ZoneRef(name: "ss-hub-preview", owner: "owner"), hubURL: URL(string: "https://example.com/share")!,
+                                 creatorUserID: nil)
+    }
+
     private static func data(for name: String) -> AppData {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = .current
         let today = LocalDay(Date(), in: cal.timeZone)
@@ -61,6 +72,27 @@ enum UITestSeed {
             }
             var data = AppData(habits: [read, gym, water], groups: [], results: r)
             data.saveBalance = 2
+            data.savesInitialized = true
+            return data
+        case "shared":
+            // A shared streak with one pretend friend (placeholder name) who already did today: completing Read on
+            // Today completes it for everyone and shows the banner.
+            let read = Habit(name: "Read", emoji: "📖")
+            let water = Habit(name: "Water", emoji: "💧")
+            let samHabit = UUID()
+            let started = today.adding(-12)
+            let tz = cal.timeZone.identifier
+            let sam = SharedStreakMember(memberID: UUID(), userID: nil, name: "Sam", habitID: samHabit, joinDay: started,
+                                         timeZoneID: tz, heartbeatDays: Set((0...12).map { today.adding(-$0) }))
+            let me = SharedStreakMember(memberID: AppData.meID, userID: nil, name: "Me", habitID: read.id, joinDay: started,
+                                        isCreator: true, timeZoneID: tz)
+            let goal = SharedStreakGoal(name: "Read", emoji: "📖", schedule: .daily, startDay: started, firstWeekday: cal.firstWeekday)
+            var r = results(read.id, days: 13).filter { $0.day < today }
+            r += (0...12).map { DayResult(memberID: sam.memberID, habitID: samHabit, day: today.adding(-$0), status: .done,
+                                          updatedAt: Date(), timeZoneID: tz) }
+            r += results(water.id, days: 4)
+            var data = AppData(habits: [read, water], groups: [], results: r)
+            data.sharedStreaks = [SharedStreak(id: UUID(), goal: goal, members: [me, sam], createdDay: started)]
             data.savesInitialized = true
             return data
         case "save":

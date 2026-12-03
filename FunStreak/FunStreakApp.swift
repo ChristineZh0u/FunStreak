@@ -14,7 +14,11 @@ struct FunStreakApp: App {
 
     /// A UI-test seed uses an in-memory repository; otherwise the normal on-disk one.
     private static func makeModel() -> AppModel {
-        if let repo = UITestSeed.repositoryIfRequested() { return AppModel(repository: repo, backend: nil) }
+        if let repo = UITestSeed.repositoryIfRequested() {
+            let model = AppModel(repository: repo, backend: nil)
+            model.pendingSharedJoin = UITestSeed.pendingJoinIfRequested()
+            return model
+        }
         return AppModel(backend: AppBackend.make())
     }
 
