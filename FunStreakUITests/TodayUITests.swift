@@ -31,9 +31,9 @@ final class TodayUITests: XCTestCase {
         XCTAssertTrue(complete.waitForExistence(timeout: 5))
         complete.tap()
         XCTAssertTrue(streakText(5).waitForExistence(timeout: 5))
-        // Solo user: the Invite family card is shown (no fake family, no leaderboard).
-        for _ in 0..<4 where !app.buttons["Invite family"].isHittable { app.swipeUp() }
-        XCTAssertTrue(app.buttons["Invite family"].waitForExistence(timeout: 5))
+        // No shared streak yet: the Shared Streaks section offers "Do it together" (no fake people, no leaderboard).
+        for _ in 0..<4 where !app.buttons["shared-empty"].isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["shared-empty"].waitForExistence(timeout: 5))
     }
 
     func testManyHabitsHeroPicksLongest() {
@@ -137,9 +137,9 @@ final class TodayUITests: XCTestCase {
     func testLastCardScrollsFullyAboveTheFloatingTabBar() {
         let app = launch(seed: "many")
         XCTAssertTrue(app.staticTexts["DAY STREAK"].waitForExistence(timeout: 10))
-        // Scroll to the bottom; the last card (solo user -> Invite family) must be fully hittable, not hidden
+        // Scroll to the bottom; the last card (no shared streak -> Do it together) must be fully hittable, not hidden
         // behind the floating tab bar.
-        let last = app.buttons["Invite family"]
+        let last = app.buttons["shared-empty"]
         var tries = 0
         while !last.isHittable && tries < 8 { app.swipeUp(); tries += 1 }
         XCTAssertTrue(last.waitForExistence(timeout: 5))

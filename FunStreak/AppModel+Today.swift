@@ -4,7 +4,6 @@ import Foundation
 /// existing calls to the `TodayModeling` protocol and adds a few thin queries.
 extension AppModel: TodayModeling {
     var todayHabits: [Habit] { data.habits }
-    var todayGroups: [FriendGroup] { data.groups }
 
     func current(habit: Habit.ID) -> Int { current(habit: habit, member: AppData.meID, sleep: nil) }
     func best(habit: Habit.ID) -> Int { best(habit: habit, member: AppData.meID, sleep: nil) }
@@ -37,20 +36,5 @@ extension AppModel: TodayModeling {
         if ExceptionRules.excusedDays(data.exceptions, habit: habit).contains(day) { return .excused }
         if data.exceptions.contains(where: { $0.habitID == habit && $0.state == .pending && $0.covers(day) }) { return .pending }
         return nil
-    }
-
-    /// The group's flame plus how many counted members have completed today, out of the members counted today.
-    /// Members not counted (nothing due, inactive, pending, left) are in neither number, per the group rules.
-    func family(group: FriendGroup) -> TodayViewModel.FamilyNumbers {
-        let index = GroupStreakRules.index(effectiveResults)
-        let today = todayKey
-        var completed = 0, total = 0
-        for m in group.members {
-            let md = rules.memberDay(m, in: group, day: today, results: index, now: currentTime)
-            guard md.counted else { continue }
-            total += 1
-            if md.complete { completed += 1 }
-        }
-        return TodayViewModel.FamilyNumbers(flame: flameStatus(group).flame, completed: completed, total: total)
     }
 }

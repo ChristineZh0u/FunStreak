@@ -142,8 +142,8 @@ final class HabitEditorUITests: XCTestCase {
     }
 }
 
-/// Groups are reached from Today now (no Groups tab): create one from the family section, open it from its row.
-final class GroupScreenUITests: XCTestCase {
+/// Shared streaks from Today: create one with the section's "+", open it from its card, delete it (Yes/No).
+final class SharedStreakUITests: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUpWithError() throws {
@@ -154,90 +154,37 @@ final class GroupScreenUITests: XCTestCase {
         app.launch()
     }
 
-    /// Today → family "+" → New group → Create → back on Today → open it from its family row.
-    private func createGroupFromToday() -> String {
-        let plus = app.buttons["New group"]
+    private func card(_ name: String) -> XCUIElement {
+        // The shared card (its label says "... together"), not the habit's own row with the same name.
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS[c] 'together'", name)).firstMatch
+    }
+
+    func testCreateOpenAndDeleteASharedStreak() throws {
+        let plus = app.buttons["New shared streak"]
         for _ in 0..<6 where !plus.isHittable { app.swipeUp() }
-        let name = app.textFields["Family"]
-        XCTAssertTrue(plus.tapUntil { name.exists }, "New group did not open")
+        let name = app.textFields["Sleep before 11pm"]
+        XCTAssertTrue(plus.tapUntil { name.exists }, "the editor did not open")
         XCTAssertTrue(name.waitUntilHittable())
         name.tap()
-        let groupName = "UITest \(Int.random(in: 1000...9999))"
-        name.typeText(groupName)
-        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", groupName)).firstMatch
-        XCTAssertTrue(app.buttons["Create"].tapUntil { row.exists }, "the new group is not on Today")
+        let title = "Walk \(Int.random(in: 100...999))"
+        name.typeText(title)
+        let toggle = app.switches["shared-toggle"]
+        for _ in 0..<4 where !toggle.exists { app.swipeUp() }
+        XCTAssertEqual(toggle.value as? String, "1", "the section's + starts with Create Shared Streak on")
+        let row = card(title)
+        XCTAssertTrue(app.buttons["Save"].tapUntil { row.exists }, "the card is not on Today")
         for _ in 0..<6 where !row.isHittable { app.swipeUp() }
-        XCTAssertTrue(row.tapUntil { self.app.staticTexts["Group flame"].exists }, "the group did not open")
-        return groupName
-    }
-
-    func testCreateGroupAndAllowAJoinRequest() throws {
-        _ = createGroupFromToday()
-        let pretend = app.textFields["Name"]
-        for _ in 0..<4 where !pretend.isHittable { app.swipeUp() }
-        pretend.tap()
-        pretend.typeText("Ana")
-        app.buttons["Add a pretend join request"].tap()
-        for _ in 0..<4 where !app.buttons["Allow"].isHittable { app.swipeDown() }
-        XCTAssertTrue(app.staticTexts["Ana wants to join"].waitForExistence(timeout: 5))
-        app.buttons["Allow"].tap()
-        XCTAssertFalse(app.staticTexts["Ana wants to join"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.staticTexts["Ana"].waitForExistence(timeout: 5))
-    }
-
-    private func row(_ name: String) -> XCUIElement {
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-    }
-
-    func testDeleteALocalGroupFromItsScreen() throws {
-        let groupName = createGroupFromToday()
-        // Alone in a local group: one destructive button, Delete group (no Leave).
-        let delete = app.buttons["Delete group"]
+        let delete = app.buttons["Delete shared streak"]
+        XCTAssertTrue(row.tapUntil { app.staticTexts["TOGETHER"].exists || delete.exists }, "the detail did not open")
         for _ in 0..<6 where !delete.isHittable { app.swipeUp() }
-        XCTAssertFalse(app.buttons["Leave group"].exists)
-        let dialog = app.alerts["Delete “\(groupName)”?"]
-        // No first: nothing happens, the group screen stays.
-        XCTAssertTrue(delete.tapUntil { dialog.exists }, "no confirmation")
+        let dialog = app.alerts["Delete “\(title)”?"]
+        XCTAssertTrue(delete.tapUntil { dialog.exists })
         XCTAssertTrue(dialog.buttons["No"].tapUntil { !dialog.exists })
-        XCTAssertTrue(app.staticTexts["Group flame"].exists, "No must keep the group")
-        // Then Yes: it is deleted and we are back on Today.
+        XCTAssertTrue(delete.exists, "No keeps it")
         XCTAssertTrue(delete.tapUntil { dialog.exists })
         XCTAssertTrue(dialog.buttons["Yes"].tapUntil { !dialog.exists })
-        XCTAssertTrue(row(groupName).waitUntilGone(timeout: 10))
-        let start = app.buttons["Invite family"]
-        for _ in 0..<6 where !start.isHittable { app.swipeUp() }
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-    }
-
-    func testSwipeToDeleteAsksFirst() throws {
-        let groupName = createGroupFromToday()
-        // Back to Today, then the whole list.
-        let back = app.navigationBars.buttons["BackButton"].firstMatch
-        let seeAll = app.buttons["See all groups"]
-        XCTAssertTrue(back.tapUntil { seeAll.exists })
-        for _ in 0..<6 where !seeAll.isHittable { app.swipeUp() }
-        let listBar = app.navigationBars["Groups"]
-        XCTAssertTrue(seeAll.tapUntil { listBar.exists }, "the groups list did not open")
-        let cell = app.cells.containing(NSPredicate(format: "label CONTAINS %@", groupName)).firstMatch
-        let target = cell.exists ? cell : row(groupName)
-        XCTAssertTrue(target.waitUntilHittable())
-        let dialog = app.alerts["Delete “\(groupName)”?"]
-        func swipeDelete() {
-            for _ in 0..<3 where !dialog.exists {
-                target.swipeLeft()
-                let swipeButton = app.buttons["Delete"].firstMatch
-                if swipeButton.waitUntilHittable(timeout: 4) { swipeButton.tap() }
-                if dialog.waitForExistence(timeout: 5) { break }
-            }
-        }
-        // The swipe only asks. No keeps the group.
-        swipeDelete()
-        XCTAssertTrue(dialog.exists, "the swipe did not ask first")
-        XCTAssertTrue(dialog.buttons["No"].tapUntil { !dialog.exists })
-        XCTAssertTrue(row(groupName).waitForExistence(timeout: 5), "No must keep the group")
-        // Swipe again and say Yes: it is gone.
-        swipeDelete()
-        XCTAssertTrue(dialog.buttons["Yes"].tapUntil { !dialog.exists })
-        XCTAssertTrue(row(groupName).waitUntilGone(timeout: 10))
+        XCTAssertTrue(row.waitUntilGone(timeout: 10))
+        // My habit stays on Today.
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch.exists)
     }
 }

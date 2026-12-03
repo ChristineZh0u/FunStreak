@@ -4,7 +4,6 @@ import Foundation
 /// streaks itself — it asks the model, which owns StreakCalculator / GroupStreakRules.
 protocol TodayModeling {
     var todayHabits: [Habit] { get }
-    var todayGroups: [FriendGroup] { get }
 
     func current(habit: Habit.ID) -> Int
     func best(habit: Habit.ID) -> Int
@@ -20,8 +19,6 @@ protocol TodayModeling {
     /// A one-word exception tag for today ("excused" / "pending"), else nil.
     func exceptionTag(habit: Habit.ID) -> TodayViewModel.ExceptionTag?
 
-    /// The group's current flame, how many members counted today, and the total counted-eligible members today.
-    func family(group: FriendGroup) -> TodayViewModel.FamilyNumbers
     /// Whether the signed-in user already did everything due today (for member dots / "you" state).
     func myMemberID() -> UUID
     /// Streak saves available to spend right now (earned, capped, minus spent).
@@ -104,18 +101,6 @@ struct TodayViewModel {
     /// Saves available to spend, and the cap, for the slots row next to the hero.
     var savesRow: (available: Int, cap: Int) { (model.savesAvailable, StreakSaves.cap) }
 
-    struct FamilyNumbers: Equatable {
-        var flame: Int
-        var completed: Int
-        var total: Int
-        var allDone: Bool { total > 0 && completed >= total }
-    }
-
-    struct FamilyCard: Identifiable, Equatable {
-        var id: FriendGroup.ID
-        var name: String
-        var numbers: FamilyNumbers
-    }
 
     // MARK: Hero
 
@@ -237,14 +222,7 @@ struct TodayViewModel {
         return (cards.count, toGo)
     }
 
-    // MARK: Family
 
-    /// One card per group (the caller caps at 3 and adds a "See all" link). Empty when the user is in no group.
-    var familyCards: [FamilyCard] {
-        model.todayGroups.map { g in FamilyCard(id: g.id, name: g.name, numbers: model.family(group: g)) }
-    }
-
-    var hasGroups: Bool { !model.todayGroups.isEmpty }
 
     // MARK: Shared streaks
 

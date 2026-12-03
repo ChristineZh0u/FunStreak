@@ -162,6 +162,7 @@ extension AppModel {
         do {
             try await withSharingGate { try await shared.join(p, habit: id) }
             pendingSharedJoin = nil                               // only once the join worked (review M4b #6)
+            openSharedID = p.streakID                             // Today opens it
             sharingError = nil
         } catch { sharingError = Self.message(for: error); return }
         await syncGroups(force: true)

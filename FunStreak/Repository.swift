@@ -101,11 +101,11 @@ enum Migration {
         let today = LocalDay(now, in: timeZone)
 
         // Each check-in becomes a "done" result. Sleep pass/fail is settled later from the night store.
-        var seen = Set<GroupStreakRules.Key>()
+        var seen = Set<ResultIndex.Key>()
         var results: [DayResult] = []
         for c in checkIns {
             let day = LocalDay(c.day, in: timeZone)
-            let key = GroupStreakRules.Key(memberID: c.memberID, habitID: c.habitID, day: day)
+            let key = ResultIndex.Key(memberID: c.memberID, habitID: c.habitID, day: day)
             guard seen.insert(key).inserted else { continue }
             results.append(DayResult(memberID: c.memberID, habitID: c.habitID, day: day, status: .done,
                                      updatedAt: now, timeZoneID: tz))

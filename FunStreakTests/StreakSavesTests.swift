@@ -159,23 +159,6 @@ final class StreakSavesModelTests: XCTestCase {
         XCTAssertEqual(model.savesAvailable, 1)
     }
 
-    func testNotAllowedForFinalGroupDay() {
-        // A day already final in a group cannot be saved.
-        clock = date(1)
-        let model = makeModel()
-        let h = model.addHabit(name: "Run", emoji: "🏃")
-        checkIn(model, h.id, days: Array(1...7))
-        let g = model.addGroup(name: "Fam", habitIDs: [h.id], demoMembers: [])
-        model.commit { d in
-            if let i = d.groups.firstIndex(where: { $0.id == g.id }) {
-                d.groups[i].remote = RemoteGroup(myUserID: "me", ownerUserID: "me", role: .owner,
-                                                 myZone: ZoneRef(name: "z", owner: "me"), myShareURL: "u")
-            }
-        }
-        // Far in the future so the 8th is long past its 36h final time.
-        clock = date(20)
-        XCTAssertFalse(model.canUseSaveForDay(habit: h.id, day: local(8)))
-    }
 
     func testNotAllowedForNonDueDay() {
         clock = date(2)
@@ -201,17 +184,4 @@ final class StreakSavesModelTests: XCTestCase {
         XCTAssertFalse(JoinDecisionRules.honorsResult(record: forged, owner: "bob"))
     }
 
-    func testSavedDayMakesMemberNotCountedInGroup() {
-        clock = date(1)
-        let model = makeModel()
-        let h = model.addHabit(name: "Run", emoji: "🏃")
-        checkIn(model, h.id, days: Array(1...7))            // 1 save
-        let g = model.addGroup(name: "Fam", habitIDs: [h.id], demoMembers: [])
-        clock = date(9)
-        XCTAssertTrue(model.useStreakSaves(habit: h.id, missedDays: [local(8)]))
-        // On the saved day (the 8th) I am not counted for the group (the flame does not break for me).
-        let index = GroupStreakRules.index(model.effectiveResults)
-        let me = model.group(g.id)!.members.first(where: \.isMe)!
-        XCTAssertFalse(model.rules.isCounted(me, in: model.group(g.id)!, day: local(8), results: index))
-    }
 }

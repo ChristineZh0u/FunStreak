@@ -37,12 +37,6 @@ final class HabitEditorState: ObservableObject {
     /// Saves the draft and starts or stops the phone check.
     /// Returns true when the editor can close; on false, `problem` says why and the habit is already saved.
     func save(into model: AppModel) -> Bool {
-        // A group's latest-bedtime rule (strictest wins, named so the person knows why).
-        if sleepOn, let rule = model.bedtimeRule(for: habitID),
-           !BedtimeRule.allows(bedtime: sleep.bedtimeMinutes, latest: rule.latest) {
-            problem = tr("Bedtime is later than \(rule.group) allows (\(TimeText.minutes(rule.latest))).")
-            return false
-        }
         let habit = Habit(id: habitID,
                           name: name.trimmingCharacters(in: .whitespaces),
                           emoji: emoji.isEmpty ? "⭐️" : emoji,

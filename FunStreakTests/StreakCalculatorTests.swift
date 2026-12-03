@@ -59,16 +59,4 @@ final class StreakCalculatorTests: XCTestCase {
         XCTAssertFalse(calc.isCheckedIn(checkIns: [date(9)], on: date(10)))
     }
 
-    func testModelToggleAndLeaderboard() {
-        let model = AppModel(repository: InMemoryRepository(), calculator: calc)
-        model.addHabit(name: "Sleep", emoji: "😴")
-        let habit = model.data.habits[0]
-        model.addGroup(name: "Fam", habitIDs: [habit.id], demoMembers: ["Sam"])
-        let group = model.data.groups[0]
-        let sam = group.members[1]
-        model.toggleToday(habit: habit.id, member: sam.memberID)
-        XCTAssertEqual(model.leaderboard(group).first?.member.name, "Sam")
-        model.toggleToday(habit: habit.id, member: sam.memberID)
-        XCTAssertEqual(model.current(habit: habit.id, member: sam.memberID), 0)
-    }
 }

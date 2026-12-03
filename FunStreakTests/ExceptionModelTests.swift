@@ -103,23 +103,6 @@ final class ExceptionModelTests: XCTestCase {
         XCTAssertLessThanOrEqual(model.data.exceptions.first?.note.count ?? 999, 80)
     }
 
-    func testGroupExceptionIsAutoApprovedWhenSolo() {
-        clock = date(8)
-        let model = makeModel()
-        let h = model.addHabit(name: "Run", emoji: "🏃")
-        let g = model.addGroup(name: "Fam", habitIDs: [h.id], demoMembers: [])  // only me, local group
-        // Local groups aren't shared, so this is still a personal grant; make it a shared group via remote stub.
-        model.commit { d in
-            if let i = d.groups.firstIndex(where: { $0.id == g.id }) {
-                d.groups[i].remote = RemoteGroup(myUserID: "me", ownerUserID: "me", role: .owner,
-                                                 myZone: ZoneRef(name: "z", owner: "me"), myShareURL: "u")
-            }
-        }
-        clock = date(12)
-        let result = model.requestException(habit: h.id, day: local(11), reason: .sick, note: "", shareNote: false)
-        XCTAssertEqual(result, .autoApproved)   // solo real member auto-approves
-        XCTAssertEqual(model.data.exceptions.first?.state, .approved)
-    }
 
     func testExpiredPendingExceptionBecomesDeclined() {
         clock = date(10)

@@ -96,15 +96,12 @@ final class SharedStreakRecordsTests: XCTestCase {
                                             memberZone: otherZone, streakID: id, createdDay: d(2), today: d(4)), "not their zone name")
     }
 
-    func testAGroupsBuildRefusesASharedStreakInvite() async throws {
-        // The people-group code (and older builds) only accept "hub-" zones, so a shared streak link is never misread.
-        let cloud = InMemoryCloud()
-        let owner = cloud.backend(for: "owner")
-        let zone = try await owner.ensureZone(SharedZones.hub(id))
-        let url = try await owner.createShare(zone: zone, publicPermission: .none, title: "Gym Together")
-        try await owner.addParticipant("sam", to: zone, permission: .readOnly)
-        let phone = Phone("sam", cloud: cloud, clock: TestClock(Date()))
-        do { _ = try await phone.sharing.acceptInvite(url); XCTFail() } catch let e as SharingError { XCTAssertEqual(e, .notAGroupInvite) }
-        XCTAssertTrue(phone.data.groups.isEmpty)
+}
+
+extension SharedStreakRecordsTests {
+    func testOnlySharedStreakHubsAreInvitations() {
+        XCTAssertTrue(SharedZones.isHub(SharedZones.hub(UUID())))
+        XCTAssertFalse(SharedZones.isHub("hub-\(UUID().uuidString.lowercased())"), "an old people-group hub is not an invitation")
+        XCTAssertFalse(SharedZones.isHub("door-x"))
     }
 }

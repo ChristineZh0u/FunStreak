@@ -21,24 +21,4 @@ final class GroupActionsTests: XCTestCase {
         XCTAssertEqual(buttons(nil, ended: true), [.removeFromPhone])
     }
 
-    func testDeletingAsTheSoleOwnerRevokesInvitesAndRemovesTheHub() async throws {
-        let clock = TestClock(Date(timeIntervalSince1970: 1_800_000_000))
-        let cloud = InMemoryCloud(now: { clock.date })
-        let a = Phone("A", cloud: cloud, clock: clock), b = Phone("B", cloud: cloud, clock: clock)
-        let (gid, _) = a.makeGroup()
-        try await a.sharing.shareGroup(gid)
-        cloud.directory[email("B")] = "B"
-        try await a.sharing.invite(gid, lookup: email("B"))          // invited, not joined yet
-        let hub = try XCTUnwrap(a.group(gid)?.remote?.hubZone)
-        let link = try XCTUnwrap(a.group(gid)?.remote?.hubShareURL.flatMap(URL.init(string:)))
-
-        try await a.sharing.deleteGroup(gid)
-
-        XCTAssertTrue(cloud.removedParticipants.contains { $0.zone == hub && $0.user == "B" }, "the pending invite was cancelled")
-        XCTAssertNil(cloud.zones[hub], "the hub is gone")
-        XCTAssertNil(cloud.zones.keys.first { $0.owner == "A" }, "every zone A made for the group is gone")
-        XCTAssertNil(a.group(gid), "gone from the phone")
-        do { _ = try await b.sharing.acceptInvite(link); XCTFail("the invitation still worked") } catch {}
-        XCTAssertTrue(b.data.groups.isEmpty)
-    }
 }

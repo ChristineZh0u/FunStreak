@@ -159,49 +159,6 @@ final class BreakModelTests: XCTestCase {
         XCTAssertTrue(model.upcomingBreaks(h.id).isEmpty)
     }
 
-    private func sharedTwoPersonHabit(_ model: AppModel) -> Habit {
-        let h = model.addHabit(name: "Run", emoji: "🏃")
-        let g = model.addGroup(name: "Fam", habitIDs: [h.id], demoMembers: [])
-        model.commit { d in
-            guard let i = d.groups.firstIndex(where: { $0.id == g.id }) else { return }
-            d.groups[i].remote = RemoteGroup(myUserID: "me", ownerUserID: "me", role: .owner,
-                                             myZone: ZoneRef(name: "z", owner: "me"), myShareURL: "u")
-            d.groups[i].members.append(Membership(memberID: UUID(), name: "B", joinedAt: .now, joinDay: local(1),
-                                                  timeZoneID: self.tz.identifier))
-        }
-        return h
-    }
-
-    func testGroupExtendMakesANewRequestOnlyForAddedDays() {
-        clock = date(10)
-        let model = makeModel()
-        let h = sharedTwoPersonHabit(model)
-        XCTAssertEqual(model.planBreak(habit: h.id, start: local(12), end: local(13)), .requested)
-        // The group approves it.
-        let id = model.upcomingBreaks(h.id)[0].id
-        model.answerException(id, approve: true)
-        // Extending asks again only for the new days; the approved days stay approved.
-        XCTAssertEqual(model.editBreak(id, start: local(12), end: local(15), reason: .vacation), .requested)
-        let breaks = model.upcomingBreaks(h.id)
-        XCTAssertEqual(breaks.count, 2)
-        XCTAssertEqual(breaks.first { $0.state == .approved }.map { [$0.startDay, $0.endDay] }, [local(12), local(13)])
-        XCTAssertEqual(breaks.first { $0.state == .pending }.map { [$0.startDay, $0.endDay] }, [local(14), local(15)])
-    }
-
-    func testGroupShortenWithdrawsAtOnce() {
-        clock = date(10)
-        let model = makeModel()
-        let h = sharedTwoPersonHabit(model)
-        _ = model.planBreak(habit: h.id, start: local(12), end: local(16))
-        let id = model.upcomingBreaks(h.id)[0].id
-        model.answerException(id, approve: true)
-        XCTAssertEqual(model.editBreak(id, start: local(12), end: local(13), reason: .vacation), .granted)
-        let b = model.upcomingBreaks(h.id)
-        XCTAssertEqual(b.count, 1)
-        XCTAssertEqual(b[0].state, .approved)                     // no new approval needed to shorten
-        XCTAssertEqual(b[0].endDay, local(13))
-    }
-
     /// The user's check: a 20-day streak, a 5-day break, then 1 done day gives 21. Break days never add.
     func testBreakDaysNeverCountTowardTheStreak() {
         clock = date(1)

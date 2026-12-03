@@ -45,19 +45,3 @@ struct SharingContext: Identifiable {
     let container: CKContainer
     let title: String
 }
-
-extension AppModel {
-    /// The hub's share for Apple's sharing sheet. Nil without real iCloud (tests, previews, `-noCloud`).
-    @MainActor
-    func sharingContext(group id: UUID) async -> SharingContext? {
-        guard let g = group(id), g.remote?.role == .owner, let hub = g.remote?.hubZone,
-              let ck = backend as? CloudKitBackend else { return nil }
-        do {
-            let (share, container) = try await ck.sharingContext(for: hub)
-            return SharingContext(share: share, container: container, title: g.name)
-        } catch {
-            sharingError = Self.message(for: error)
-            return nil
-        }
-    }
-}

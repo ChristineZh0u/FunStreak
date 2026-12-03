@@ -42,7 +42,7 @@ enum UITestSeed {
             return data
         case "campfire":
             // Screenshot seed like the mockup: Read done today (24, best 37), Gym 2 of 3 this week, Water not done yet,
-            // and a pretend family group with two pretend people.
+            // and no group (people-groups are gone).
             let read = Habit(name: "Read", emoji: "📖")
             let gym = Habit(name: "Gym", emoji: "🏋️", schedule: .timesPerPeriod(.week, 3))
             let water = Habit(name: "Water", emoji: "💧")
@@ -59,19 +59,7 @@ enum UITestSeed {
             r += [weekStart, weekStart.adding(1)].filter { $0 < today }.map {
                 DayResult(memberID: AppData.meID, habitID: gym.id, day: $0, status: .done, updatedAt: Date(), timeZoneID: cal.timeZone.identifier)
             }
-            let tz = cal.timeZone.identifier
-            let people = [Membership(memberID: AppData.meID, name: AppData.me.name, joinedAt: Date(), joinDay: today.adding(-20),
-                                     timeZoneID: tz, heartbeatDays: [today]),
-                          Membership(memberID: UUID(), name: "Sam", joinedAt: Date(), joinDay: today.adding(-20), isDemo: true,
-                                     timeZoneID: tz, heartbeatDays: [today])]
-            let links = people.map { GroupLink(memberID: $0.memberID, habitID: read.id, isSleep: false, linkedDay: today.adding(-20)) }
-            for p in people where p.memberID != AppData.meID {
-                r += (0..<20).map { DayResult(memberID: p.memberID, habitID: read.id, day: today.adding(-$0), status: .done,
-                                              updatedAt: Date(), timeZoneID: tz) }
-            }
-            let family = FriendGroup(name: "Family", emoji: "🏡", createdAt: Date(), createdDay: today.adding(-20),
-                                     members: people, links: links, isDemo: true)
-            var data = AppData(habits: [read, gym, water], groups: [family], results: r)
+            var data = AppData(habits: [read, gym, water], groups: [], results: r)
             data.saveBalance = 2
             data.savesInitialized = true
             return data

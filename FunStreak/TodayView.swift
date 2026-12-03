@@ -2,9 +2,6 @@ import SwiftUI
 
 /// Places Today can push (groups live here now that there is no Groups tab). Habits push their plain ID.
 enum TodayRoute: Hashable {
-    case group(UUID)
-    case allGroups
-    case newGroup
     case shared(UUID)
     case allShared
     case newShared
@@ -35,7 +32,6 @@ struct TodayView: View {
                             let saves = vm.savesRow
                             SavesRowView(available: saves.available, cap: saves.cap)
                             sharedSection
-                            familySection
                         }
                         .padding(.horizontal, 12)
                         .padding(.top, -30)
@@ -66,17 +62,14 @@ struct TodayView: View {
             .navigationDestination(isPresented: $showingNew) { HabitEditor(habit: nil) }
             .navigationDestination(for: TodayRoute.self) { route in
                 switch route {
-                case .group(let id): GroupDetailView(groupID: id)
-                case .allGroups: GroupsListView()
-                case .newGroup: GroupEditor()
                 case .shared(let id): SharedStreakDetailView(streakID: id)
                 case .allShared: SharedStreaksListView()
                 case .newShared: HabitEditor(habit: nil, shared: true)
                 }
             }
             // An accepted invitation (also on a cold launch) opens its group here.
-            .onAppear(perform: openPendingGroup)
-            .onChange(of: model.openGroupID) { _, _ in openPendingGroup() }
+            .onAppear(perform: openPendingShared)
+            .onChange(of: model.openSharedID) { _, _ in openPendingShared() }
             .sheet(isPresented: $showingCalendar) {
                 NavigationStack {
                     HistoryMonthView()
@@ -180,12 +173,13 @@ struct TodayView: View {
         .padding(.top, 4)
     }
 
-    private func openPendingGroup() {
-        guard let id = model.openGroupID else { return }
-        model.openGroupID = nil
-        guard model.group(id) != nil else { return }
+    /// A shared streak I just joined (also on a cold launch) opens here.
+    private func openPendingShared() {
+        guard let id = model.openSharedID else { return }
+        model.openSharedID = nil
+        guard model.sharedStreak(id) != nil else { return }
         path = NavigationPath()
-        path.append(TodayRoute.group(id))
+        path.append(TodayRoute.shared(id))
     }
 
     // MARK: Shared streaks
@@ -234,46 +228,6 @@ struct TodayView: View {
         .padding(14)
         .background(RoundedRectangle(cornerRadius: Theme.Radius.sheet).fill(Theme.card))
     }
-
-    // MARK: Family
-
-    @ViewBuilder private var familySection: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text(tr("Family Streak")).font(.headline).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button { path.append(TodayRoute.newGroup) } label: {
-                    Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(Color("WarmBrown"))
-                        .frame(width: 32, height: 32)
-                        .background(Circle().fill(Color("CreamRow")))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(tr("New group"))
-            }
-            .padding(.horizontal, 14).padding(.top, 12)
-            if vm.hasGroups {
-                let cards = vm.familyCards
-                ForEach(Array(cards.prefix(3).enumerated()), id: \.element.id) { i, card in
-                    if i > 0 { Divider().padding(.leading, 70) }
-                    FamilyStreakCard(card: card) { path.append(TodayRoute.group(card.id)) }
-                }
-                Divider()
-                Button { path.append(TodayRoute.allGroups) } label: {
-                    HStack {
-                        Text(tr("See all groups")).font(.callout.weight(.semibold)).foregroundStyle(Color("WarmGreenText"))
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(Color("WarmSecondary"))
-                    }
-                    .padding(14)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            } else {
-                InviteFamilyCard { path.append(TodayRoute.newGroup) }
-            }
-        }
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.sheet).fill(Color("Cream")))
-    }
 }
 
 /// The no-habits state: a gentle nudge to start.
@@ -287,31 +241,5 @@ struct EmptyTodayView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-    }
-}
-
-/// Shown when the user is in no group: invite family, no fake family.
-struct InviteFamilyCard: View {
-    var open: () -> Void
-    var body: some View {
-        Button(action: open) {
-            HStack(spacing: 12) {
-                Text(verbatim: "👨‍👩‍👧").font(.system(size: 30)).frame(width: 44, height: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(tr("Invite family")).font(.headline).foregroundStyle(.primary)
-                    Text(tr("Protect a streak together with people you care about.")).font(.subheadline)
-                        .foregroundStyle(Color("WarmSecondary"))
-                }
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.right").foregroundStyle(Color("WarmSecondary"))
-            }
-            .padding(14)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tr("Invite family"))
-        .accessibilityHint(tr("Protect a streak together with people you care about."))
-        .accessibilityAddTraits(.isButton)
     }
 }

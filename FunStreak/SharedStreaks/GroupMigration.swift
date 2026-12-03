@@ -104,9 +104,9 @@ extension AppModel {
     func resumeGroupsMigration() async {
         guard let s = data.groupsMigration, s.agreed, !s.done else { return }
         for id in s.pendingCloud {
-            if let g = group(id), let r = g.remote, let backend, let sharing {
-                do { try await backend.sync() } catch { continue }       // offline: try again next time
-                await sharing.leaveCloud(r, deleteHub: r.role == .owner)  // an owner's leave hands over to the oldest member
+            if let g = group(id), let r = g.remote, let backend {
+                // Offline: try again next time. An owner's leave hands over to the oldest member on their phones.
+                do { try await LegacyGroupLeaver.leave(r, backend: backend) } catch { continue }
             }
             let people = Set(group(id)?.members.map(\.memberID) ?? [])
             commit { d in

@@ -9,12 +9,12 @@ final class AppModel: ObservableObject, LocalStore {
     private let calculator: StreakCalculator
     private let nightStore: SleepNightStore
     let screenTime: ScreenTimeMonitoring
-    var rules = GroupStreakRules()
+    /// The 36 h grace after a day ends, for "did you forget?" backfills (same constant shared streaks use).
+    private let finalGrace = ResultIndex.finalGrace
     private let now: () -> Date
 
     // Sharing (M6). `backend` is nil in tests that do not need iCloud and in a build without it.
     let backend: SharingBackend?
-    var sharing: GroupSharing?
     /// The iCloud side of shared streaks (nil without a backend).
     var sharedSharing: SharedStreakSharing?
     /// An accepted shared-streak invitation waiting for the join sheet (pick or create the habit to link).
@@ -22,8 +22,8 @@ final class AppModel: ObservableObject, LocalStore {
     @Published var cloudStatus: CloudStatus = .unknown
     @Published var sharingBusy = false
     @Published var sharingError: String?
-    /// A group the Today screen should open (set after an invitation is accepted, also on a cold launch).
-    @Published var openGroupID: UUID?
+    /// A shared streak the Today screen should open (set after a join, also on a cold launch).
+    @Published var openSharedID: UUID?
     var syncTask: Task<Void, Never>?
     var updatesTask: Task<Void, Never>?
     var lastSyncAt: Date?
@@ -42,30 +42,13 @@ final class AppModel: ObservableObject, LocalStore {
         self.nightStore = nightStore
         self.screenTime = screenTime
         self.now = now
-        self.rules.firstWeekday = calculator.calendar.firstWeekday
         // If the file cannot be read (I/O error, or file protection while the phone is locked), do NOT start from an
         // empty AppData and overwrite the real file. Stay read-only until a later load works (review point 31).
         do {
             self.data = try repository.load()
-            // Invite-only (§19): a request still waiting at an old public door is dropped. Its owner deletes the door.
-            self.data.groups.removeAll { $0.remote?.role == .joiner && $0.remote?.doorZone != nil }
         } catch {
             self.data = AppData()
             self.loadFailed = true
-        }
-        // A member's excused or saved day is "not counted" for the group that day (set after `data` exists).
-        self.rules.notCounted = { [weak self] member, habit, day in
-            guard let self else { return false }
-            if member == AppData.meID {
-                if (self.data.savedDays[habit.uuidString] ?? []).contains(day) { return true }
-                return ExceptionRules.excusedDays(self.data.exceptions, habit: habit).contains(day)
-            }
-            // A peer's day kept by a save, or covered by their approved break (both imported, validated), makes them
-            // not counted that group day.
-            if self.data.results.contains(where: { $0.memberID == member && $0.habitID == habit && $0.day == day && $0.saved }) {
-                return true
-            }
-            return self.data.exceptions.contains { $0.ownerID == member && $0.habitID == habit && $0.state == .approved && $0.covers(day) }
         }
         refresh()
         startSharing()
@@ -100,18 +83,12 @@ final class AppModel: ObservableObject, LocalStore {
         (sleep ?? (self.habit(habit)?.sleep != nil)) ? NightKey.night(for: now(), in: timeZone) : todayKey
     }
 
-    /// Settles sleep nights from the Screen Time store, records today's heartbeat and extends every group's ledger.
+    /// Settles sleep nights from the Screen Time store, the streak-save ledger and the shared streaks' ledgers.
     /// Call on launch and whenever the app comes back.
     func refresh() {
         commit { d in
             for (i, r) in d.results.enumerated() where !r.settled {
                 if let settled = settledSleepResult(r, in: d) { d.results[i] = settled }
-            }
-            let today = LocalDay(now(), in: timeZone)
-            for g in d.groups.indices {
-                if let m = d.groups[g].members.firstIndex(where: \.isMe) { d.groups[g].members[m].heartbeatDays.insert(today) }
-                d.groups[g].ledger = rules.extendLedger(d.groups[g], results: GroupStreakRules.index(d.results),
-                                                       now: now(), today: today)
             }
         }
         // Streak saves: mark pre-feature streaks as earned once (no backfill), then settle each habit's ledger.
@@ -140,20 +117,12 @@ final class AppModel: ObservableObject, LocalStore {
         commit { d in
             if let i = d.habits.firstIndex(where: { $0.id == habit.id }) { d.habits[i] = habit }
             else { d.habits.append(habit) }
-            for g in d.groups.indices {
-                for l in d.groups[g].links.indices where d.groups[g].links[l].habitID == habit.id
-                    && d.groups[g].links[l].memberID == AppData.meID {
-                    d.groups[g].links[l].isSleep = habit.sleep != nil
-                    d.groups[g].links[l].schedule = habit.schedule   // schedule change applies from the next day; past days keep their own
-                }
-            }
         }
     }
 
     func deleteHabit(_ id: Habit.ID) {
         commit { d in
             d.habits.removeAll { $0.id == id }
-            for g in d.groups.indices { d.groups[g].links.removeAll { $0.habitID == id } }
             d.results.removeAll { $0.habitID == id }
         }
         screenTime.stopMonitoring(habitID: id)
@@ -344,11 +313,8 @@ final class AppModel: ObservableObject, LocalStore {
 
     /// Check in for today (tonight for sleep), or undo it. An undo is stored as `none` so it wins a later merge.
     func toggleToday(habit: Habit.ID, member: UUID = AppData.meID) {
-        // A real person checks in on their own phone. Only mine and pretend people's can be changed here.
-        let isRealOther = member != AppData.meID && data.groups.contains { g in
-            g.members.contains { $0.memberID == member && !$0.isDemo }
-        }
-        if isRealOther { return }
+        // Only my own check-ins are made here; other people check in on their own phones.
+        guard member == AppData.meID else { return }
         let day = dayKey(for: habit)
         let stamp = now()
         let tz = timeZone.identifier
@@ -365,13 +331,6 @@ final class AppModel: ObservableObject, LocalStore {
             } else {
                 d.results.append(DayResult(memberID: member, habitID: habit, day: day, status: .done,
                                            updatedAt: stamp, timeZoneID: tz))
-            }
-            // A check-in means that person's app was used today (heartbeat, D1).
-            let today = LocalDay(stamp, in: timeZone)
-            for g in d.groups.indices {
-                if let m = d.groups[g].members.firstIndex(where: { $0.memberID == member }) {
-                    d.groups[g].members[m].heartbeatDays.insert(today)
-                }
             }
         }
         if member == AppData.meID { recomputeEarnedSaves(habit: habit, isUndo: isUndo) }
@@ -474,7 +433,6 @@ final class AppModel: ObservableObject, LocalStore {
         guard schedule(of: habit).isDue(day) else { return false }                 // non-due day
         guard !savedDaysSet(habit).contains(day) else { return false }             // already saved
         guard !ExceptionRules.excusedDays(data.exceptions, habit: habit).contains(day) else { return false }  // already excused
-        guard !dayLockedInGroup(habit: habit, day: day) else { return false }      // final in a group (36h)
         // A sleep night the phone settled as a miss stays a miss (accountability).
         if isSleep {
             let failed = effectiveResults.contains {
@@ -530,18 +488,9 @@ final class AppModel: ObservableObject, LocalStore {
     }
 
     /// Whether a shared group has already locked a given day for this habit (its member-day is final, D1).
-    private func dayLockedInGroup(habit: Habit.ID, day: LocalDay) -> Bool {
-        // A day that has not ended yet can't be final (memberDay reports not-counted future days as "final" for the
-        // ledger, which is not a lock).
-        guard day < todayKey else { return false }
-        let index = GroupStreakRules.index(effectiveResults)
-        for g in data.groups where g.remote != nil {
-            guard let me = g.members.first(where: \.isMe),
-                  g.links(of: AppData.meID).contains(where: { $0.habitID == habit && $0.unlinkedDay == nil }) else { continue }
-            if rules.memberDay(me, in: g, day: day, results: index, now: now()).final { return true }
-        }
-        return false
-    }
+    /// People-groups locked a day once the group judged it. Shared streaks keep finished periods write-once instead, so
+    /// a personal backfill never changes shared history; nothing is locked here any more.
+    private func dayLockedInGroup(habit: Habit.ID, day: LocalDay) -> Bool { false }
 
     /// The rows to show in the "did you forget?" sheet on this open. One entry per missed habit, at most one sheet.
     func missedPrompts() -> [MissedPrompt] {
@@ -637,7 +586,7 @@ final class AppModel: ObservableObject, LocalStore {
 
     /// Whether a habit is linked to at least one shared (real) group. Then an exception is a request, not an instant grant.
     func isHabitShared(_ habit: Habit.ID) -> Bool {
-        data.groups.contains { g in g.remote != nil && g.links(of: AppData.meID).contains { $0.habitID == habit && $0.unlinkedDay == nil } }
+        sharedStreak(linkedTo: habit) != nil
     }
 
     /// The excused-day allowance for a habit: used, left, and when the next day comes back (pure numbers).
@@ -655,12 +604,8 @@ final class AppModel: ObservableObject, LocalStore {
     }
 
     /// A group must approve new excused days unless the habit is personal or I am the only real member everywhere.
-    private func needsGroupApproval(_ habit: Habit.ID) -> Bool {
-        isHabitShared(habit) && !data.groups.allSatisfy { g in
-            g.remote == nil || !g.links(of: AppData.meID).contains { $0.habitID == habit && $0.unlinkedDay == nil }
-                || g.members.filter { $0.state == .approved && !$0.isDemo }.count <= 1
-        }
-    }
+    /// Breaks keep their personal meaning in shared streaks (v1): nobody else approves them.
+    private func needsGroupApproval(_ habit: Habit.ID) -> Bool { false }
 
     private func lockedDays(_ habit: Habit.ID, from: LocalDay, to: LocalDay) -> Set<LocalDay> {
         guard from <= to else { return [] }
@@ -787,12 +732,9 @@ final class AppModel: ObservableObject, LocalStore {
                 return .denied(tr("You’ve used all your excused days."))
             }
         }
-        // A solo real member of every linked group is auto-approved; otherwise a group habit is pending.
-        let solo = shared && data.groups.allSatisfy { g in
-            g.remote == nil || !g.links(of: AppData.meID).contains { $0.habitID == habit && $0.unlinkedDay == nil }
-                || g.members.filter { $0.state == .approved && !$0.isDemo }.count <= 1
-        }
-        let state: ExceptionState = (!shared || solo) ? .approved : .pending
+        // A break keeps its personal meaning in a shared streak (v1): it is granted at once and only excuses me there.
+        let solo = true
+        let state: ExceptionState = .approved
         let e = StreakException(habitID: habit, startDay: start, endDay: end, reason: reason, note: note,
                                 shareNote: shareNote, state: state, requestedAt: now(), timeZoneID: timeZone.identifier)
         commit { $0.exceptions.append(e) }
@@ -800,12 +742,6 @@ final class AppModel: ObservableObject, LocalStore {
         if start == end { markMissedDayAsked(habit: habit, day: start) }
         if shared { scheduleSharingSync() }
         return shared ? (solo ? .autoApproved : .requested) : .granted
-    }
-
-    /// Exceptions awaiting a group's answer, for the group screen (own requests show as pending; others' as to-answer).
-    func pendingExceptions(for group: FriendGroup) -> [StreakException] {
-        let habitIDs = Set(group.links.filter { $0.unlinkedDay == nil }.map(\.habitID))
-        return data.exceptions.filter { $0.state == .pending && habitIDs.contains($0.habitID) }
     }
 
     func answerException(_ id: UUID, approve: Bool) {
@@ -822,7 +758,7 @@ final class AppModel: ObservableObject, LocalStore {
 
     /// Turns pending group exceptions into declined once their day's final time has passed (36 h), like the flame rule.
     func settleExpiredExceptions() {
-        let grace = rules.finalGrace
+        let grace = finalGrace
         commit { d in
             for i in d.exceptions.indices where d.exceptions[i].state == .pending {
                 let e = d.exceptions[i]
@@ -832,178 +768,7 @@ final class AppModel: ObservableObject, LocalStore {
         }
     }
 
-    // MARK: Groups
-
-    /// A local group: me plus named demo people, each linked to the chosen habits. Real members come with sync (M3+).
-    @discardableResult
-    func addGroup(name: String, emoji: String = "👨‍👩‍👧", habitIDs: [Habit.ID], demoMembers: [String],
-                  suggestedGoal: SuggestedGoal? = nil) -> FriendGroup {
-        let stamp = now()
-        let day = todayKey
-        let tz = timeZone.identifier
-        let me = Membership(memberID: AppData.meID, name: AppData.me.name, joinedAt: stamp, joinDay: day,
-                            timeZoneID: tz, heartbeatDays: [day])
-        let others = demoMembers.map {
-            Membership(memberID: UUID(), name: $0, joinedAt: stamp, joinDay: day, isDemo: true, timeZoneID: tz, heartbeatDays: [day])
-        }
-        let people = [me] + others
-        let links = people.flatMap { p in
-            habitIDs.map { GroupLink(memberID: p.memberID, habitID: $0, isSleep: habit($0)?.sleep != nil, linkedDay: day,
-                                     schedule: habit($0)?.schedule ?? .daily) }
-        }
-        let group = FriendGroup(name: name, emoji: emoji, createdAt: stamp, createdDay: day, suggestedGoal: suggestedGoal,
-                                members: people, links: links, isDemo: !demoMembers.isEmpty)
-        commit { $0.groups.append(group) }
-        return group
-    }
-
-    func deleteGroup(_ id: FriendGroup.ID) {
-        if group(id)?.remote != nil {          // a shared group is left properly, not just hidden
-            Task { @MainActor in await leaveGroup(id) }
-            return
-        }
-        commit { $0.groups.removeAll { $0.id == id } }
-    }
-
-    private func editGroup(_ id: FriendGroup.ID, _ change: (inout FriendGroup) -> Void) {
-        commit { d in
-            if let i = d.groups.firstIndex(where: { $0.id == id }) { change(&d.groups[i]) }
-        }
-    }
-
-    /// A pretend join request in a local (pretend) group, so the app can be tried without iCloud. Real groups have no
-    /// approval step: being invited is the approval.
-    func addPendingDemoMember(group id: FriendGroup.ID, name: String) {
-        let m = Membership(memberID: UUID(), name: name, joinedAt: now(), joinDay: todayKey, state: .pending,
-                           isDemo: true, timeZoneID: timeZone.identifier, heartbeatDays: [todayKey])
-        editGroup(id) { $0.members.append(m) }
-    }
-
-    /// Allow: the person is in from now and counts from their next full day (D2). Their habits are the group's
-    /// suggested goal if there is one, otherwise the same habits I linked (pretend people only).
-    func approve(group id: FriendGroup.ID, member: UUID) {
-        guard group(id)?.remote == nil else { return }
-        let day = todayKey
-        editGroup(id) { g in
-            guard let i = g.members.firstIndex(where: { $0.memberID == member && $0.state == .pending }) else { return }
-            g.members[i].state = .approved
-            g.members[i].joinedAt = now()
-            g.members[i].joinDay = day
-            let mine = g.links(of: AppData.meID).filter { $0.unlinkedDay == nil }
-            g.links += mine.map { GroupLink(memberID: member, habitID: $0.habitID, isSleep: $0.isSleep, linkedDay: day, schedule: $0.schedule) }
-        }
-    }
-
-    func decline(group id: FriendGroup.ID, member: UUID) {
-        guard group(id)?.remote == nil else { return }
-        editGroup(id) { $0.members.removeAll { $0.memberID == member && $0.state == .pending } }
-    }
-
-    func isLinked(group: FriendGroup, habit: Habit.ID) -> Bool {
-        group.links.contains { $0.memberID == AppData.meID && $0.habitID == habit && $0.unlinkedDay == nil }
-    }
-
-    /// Links or unlinks one of my habits. A new link counts from tomorrow; an unlink stops it from tomorrow.
-    func setLinked(group id: FriendGroup.ID, habit: Habit.ID, _ on: Bool) {
-        let day = todayKey
-        let isSleep = self.habit(habit)?.sleep != nil
-        let sch = schedule(of: habit)
-        editGroup(id) { g in
-            let open = g.links.firstIndex { $0.memberID == AppData.meID && $0.habitID == habit && $0.unlinkedDay == nil }
-            if on, open == nil {
-                g.links.append(GroupLink(memberID: AppData.meID, habitID: habit, isSleep: isSleep, linkedDay: day, schedule: sch))
-            } else if !on, let open {
-                // Linked and unlinked on the same day: it never counted, so drop it.
-                if g.links[open].linkedDay == day { g.links.remove(at: open) } else { g.links[open].unlinkedDay = day }
-            }
-        }
-        scheduleSharingSync()
-    }
-
-    func setPrivacy(group id: FriendGroup.ID, habit: Habit.ID, showHistory: Bool, showBedtime: Bool) {
-        editGroup(id) { g in
-            for i in g.links.indices where g.links[i].memberID == AppData.meID && g.links[i].habitID == habit {
-                g.links[i].showHistory = showHistory
-                g.links[i].showBedtime = showBedtime
-            }
-        }
-        scheduleSharingSync()
-    }
-
-    /// One tap: makes the group's suggested goal one of my habits and links it.
-    @discardableResult
-    func addSuggestedHabit(group id: FriendGroup.ID) -> Habit? {
-        guard let goal = group(id)?.suggestedGoal else { return nil }
-        #if NO_SCREEN_TIME
-        let sleep: SleepSettings? = nil   // the phone check is not in this build, so the goal becomes a plain daily habit
-        #else
-        let sleep = goal.latestBedtimeMinutes.map { latest in
-            var s = SleepSettings()
-            if !BedtimeRule.allows(bedtime: s.bedtimeMinutes, latest: latest) { s.bedtimeMinutes = latest }
-            return s
-        }
-        #endif
-        let habit = addHabit(name: goal.name, emoji: goal.emoji, sleep: sleep)
-        setLinked(group: id, habit: habit.id, true)
-        return habit
-    }
-
-    /// The strictest latest-bedtime rule among the groups this habit is linked to, and the group that set it (Q8).
-    func bedtimeRule(for habit: Habit.ID) -> (group: String, latest: Int)? {
-        BedtimeRule.strictest(data.groups.compactMap { g in
-            guard isLinked(group: g, habit: habit), let latest = g.suggestedGoal?.latestBedtimeMinutes else { return nil }
-            return (group: g.name, latest: latest)
-        })
-    }
-
-    func myMembership(_ group: FriendGroup) -> Membership? { group.members.first(where: \.isMe) }
-
-    func isInactive(_ member: Membership) -> Bool { rules.isInactive(member, day: todayKey) }
-
-    /// Today's state of one member's habit, for the small chips on the group screen.
-    enum ChipState { case done, waiting, failed, notYet }
-
-    func chipState(habit: Habit.ID, member: UUID, sleep: Bool? = nil) -> ChipState {
-        let isSleep = sleep ?? (self.habit(habit)?.sleep != nil)
-        let day = dayKey(for: habit, sleep: isSleep)
-        guard let r = effectiveResults.first(where: { $0.habitID == habit && $0.memberID == member && $0.day == day }) else { return .notYet }
-        switch r.status {
-        case .none: return .notYet
-        case .failed: return .failed
-        case .passed: return .done
-        case .done: return isSleep ? .waiting : .done
-        }
-    }
+    // MARK: Old people-groups (kept only for the migration, plan §6.1)
 
     func group(_ id: FriendGroup.ID) -> FriendGroup? { data.groups.first { $0.id == id } }
-
-    func flameStatus(_ group: FriendGroup) -> GroupStreakRules.FlameStatus {
-        rules.flameStatus(group, results: GroupStreakRules.index(effectiveResults), now: now(), today: todayKey)
-    }
-
-    struct Standing: Identifiable {
-        let member: Membership
-        let current: Int
-        let best: Int
-        let doneToday: Bool
-        var id: UUID { member.memberID }
-    }
-
-    /// Members by their top shown streak among the habits they linked here, then best streak, then name.
-    func leaderboard(_ group: FriendGroup) -> [Standing] {
-        group.members.filter { $0.state == .approved && $0.leftDay == nil }.map { m in
-            let links = group.links(of: m.memberID).filter { $0.unlinkedDay == nil }
-            let shown = links.map { link in
-                GroupStreakRules.shownStreak(successDays: successDays(habit: link.habitID, member: m.memberID, sleep: link.isSleep),
-                                             today: dayKey(for: link.habitID, sleep: link.isSleep), joinDay: m.joinDay,
-                                             showHistory: link.showHistory,
-                                             schedule: linkSchedule(link, member: m.memberID), firstWeekday: firstWeekday,
-                                             skipped: skippedDays(habit: link.habitID, member: m.memberID))
-            }
-            return Standing(member: m, current: shown.max() ?? 0,
-                            best: links.map { best(habit: $0.habitID, member: m.memberID, sleep: $0.isSleep, schedule: linkSchedule($0, member: m.memberID)) }.max() ?? 0,
-                            doneToday: !links.isEmpty && links.allSatisfy { isCheckedInToday(habit: $0.habitID, member: m.memberID, sleep: $0.isSleep) })
-        }
-        .sorted { ($0.current, $0.best, $1.member.name) > ($1.current, $1.best, $0.member.name) }
-    }
 }

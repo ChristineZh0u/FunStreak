@@ -4,7 +4,6 @@ import XCTest
 /// A fake model so the Today presenter can be tested without iCloud, files or real streak maths.
 private final class FakeToday: TodayModeling {
     var habits: [Habit] = []
-    var groups: [FriendGroup] = []
     var currents: [Habit.ID: Int] = [:]
     var bests: [Habit.ID: Int] = [:]
     var completed: Set<Habit.ID> = []
@@ -14,14 +13,12 @@ private final class FakeToday: TodayModeling {
     var progress: [Habit.ID: (done: Int, target: Int, period: Period)] = [:]
     var sleep: [Habit.ID: SleepOutcome] = [:]
     var tags: [Habit.ID: TodayViewModel.ExceptionTag] = [:]
-    var families: [FriendGroup.ID: TodayViewModel.FamilyNumbers] = [:]
     var nowValue = Date()
     var cal: Calendar = {
         var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/Los_Angeles")!; return c
     }()
 
     var todayHabits: [Habit] { habits }
-    var todayGroups: [FriendGroup] { groups }
     func current(habit: Habit.ID) -> Int { currents[habit] ?? 0 }
     func best(habit: Habit.ID) -> Int { bests[habit] ?? 0 }
     func isCompletedToday(habit: Habit.ID) -> Bool { completed.contains(habit) }
@@ -31,7 +28,6 @@ private final class FakeToday: TodayModeling {
     func periodProgress(habit: Habit.ID) -> (done: Int, target: Int, period: Period)? { progress[habit] }
     func sleepOutcome(habit: Habit.ID) -> SleepOutcome? { sleep[habit] }
     func exceptionTag(habit: Habit.ID) -> TodayViewModel.ExceptionTag? { tags[habit] }
-    func family(group: FriendGroup) -> TodayViewModel.FamilyNumbers { families[group.id] ?? .init(flame: 0, completed: 0, total: 0) }
     func myMemberID() -> UUID { AppData.meID }
     var savesAvailableValue = 0
     var savesAvailable: Int { savesAvailableValue }
@@ -153,28 +149,10 @@ final class TodayViewModelTests: XCTestCase {
         XCTAssertTrue(vm.dueCards.first?.atRisk ?? false)
     }
 
-    // MARK: Family
 
-    func testFamilyNumbersExcludeNotCounted() {
-        let g = FriendGroup(name: "Fam", createdAt: .now, createdDay: LocalDay(year: 2026, month: 3, day: 1), suggestedGoal: nil, members: [])
-        f.groups = [g]
-        f.families = [g.id: .init(flame: 18, completed: 3, total: 4)]
-        let card = vm.familyCards.first
-        XCTAssertEqual(card?.numbers.flame, 18)
-        XCTAssertEqual(card?.numbers.completed, 3)
-        XCTAssertEqual(card?.numbers.total, 4)
-        XCTAssertFalse(card?.numbers.allDone ?? true)
-    }
-
-    func testFamilyAllDone() {
-        let g = FriendGroup(name: "Fam", createdAt: .now, createdDay: LocalDay(year: 2026, month: 3, day: 1), suggestedGoal: nil, members: [])
-        f.groups = [g]; f.families = [g.id: .init(flame: 5, completed: 4, total: 4)]
-        XCTAssertTrue(vm.familyCards.first?.numbers.allDone ?? false)
-    }
-
-    func testEmptyAndNoGroupStates() {
+    func testEmptyAndNoSharedStreakStates() {
         XCTAssertTrue(vm.hasNoHabits)
-        XCTAssertFalse(vm.hasGroups)
+        XCTAssertTrue(vm.sharedCards.isEmpty)
         let a = makeHabit("Run"); f.habits = [a]
         XCTAssertFalse(vm.hasNoHabits)
     }
