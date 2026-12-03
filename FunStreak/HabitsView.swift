@@ -66,6 +66,7 @@ struct HabitsView: View {
                     }
                 }
             }
+            .campfireScreen()
             .navigationTitle(tr("Fun Streak 🔥"))
             .navigationDestination(for: Habit.ID.self) { HabitDetailView(habitID: $0) }
             .toolbar {
@@ -86,10 +87,10 @@ struct HabitRow: View {
             Text(habit.emoji).font(.largeTitle)
             VStack(alignment: .leading) {
                 Text(habit.name).font(.headline)
-                Text(verbatim: bestLabel(model: model, habit: habit.id)).font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: bestLabel(model: model, habit: habit.id)).font(.caption).foregroundStyle(Theme.textSecondary)
             }
             Spacer()
-            if model.isCheckedInToday(habit: habit.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+            if model.isCheckedInToday(habit: habit.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }
             Text(verbatim: "🔥 \(model.current(habit: habit.id))").font(.title3.bold())
         }
     }
@@ -126,7 +127,7 @@ struct HabitDetailView: View {
                     .font(.system(size: 64, weight: .heavy, design: .rounded))
                     .contentTransition(.numericText())
                 Text(verbatim: streakUnitLabel(model.streakPeriod(habitID)))
-                    .font(.title3).foregroundStyle(.secondary)
+                    .font(.title3).foregroundStyle(Theme.textSecondary)
                 Button {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) {
                         model.toggleToday(habit: habitID)
@@ -139,9 +140,9 @@ struct HabitDetailView: View {
                             .font(.title3.bold())
                     }
                     .frame(width: 230, height: 230)
-                    .background(Circle().fill(done ? Color.green.gradient : Color.orange.gradient))
+                    .background(Circle().fill(done ? Theme.good.gradient : Theme.warn.gradient))
                     .foregroundStyle(.white)
-                    .shadow(color: (done ? Color.green : .orange).opacity(0.5), radius: 16, y: 8)
+                    .shadow(color: (done ? Theme.good : Theme.warn).opacity(0.5), radius: 16, y: 8)
                 }
                 .buttonStyle(.plain)
                 .scaleEffect(done ? 1.0 : 0.95)
@@ -151,12 +152,12 @@ struct HabitDetailView: View {
                     Text(statusText(status)).font(.callout).multilineTextAlignment(.center).padding(.horizontal)
                 }
                 if let prog = model.periodProgress(habitID) {
-                    Text(verbatim: progressLabel(prog)).font(.callout).foregroundStyle(.secondary)
+                    Text(verbatim: progressLabel(prog)).font(.callout).foregroundStyle(Theme.textSecondary)
                 }
                 Text(verbatim: bestStreakLabel(model: model, habit: habitID)).font(.headline)
                 if !model.upcomingBreaks(habitID).isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(tr("Upcoming breaks")).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(tr("Upcoming breaks")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                         UpcomingBreaksList(habitID: habitID)
                     }
                     .padding(.horizontal, 24)
@@ -164,6 +165,7 @@ struct HabitDetailView: View {
                 Spacer()
             }
             .frame(maxWidth: .infinity)
+            .campfireScreen()
             .navigationTitle(habit.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -208,16 +210,17 @@ struct HabitEditor: View {
                     HStack {
                         Label(tr("Repeat"), systemImage: "calendar")
                         Spacer()
-                        Text(verbatim: draft.schedule.summary).foregroundStyle(.secondary)
+                        Text(verbatim: draft.schedule.summary).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 .accessibilityIdentifier("repeat-row")
             }
             SleepSection(draft: draft)
             if let problem = draft.problem {
-                Section { Text(problem).foregroundStyle(.orange) }
+                Section { Text(problem).foregroundStyle(Theme.warn) }
             }
         }
+        .campfireScreen()
         .navigationTitle(habit == nil ? tr("New habit") : tr("Edit habit"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
@@ -289,8 +292,9 @@ struct PlanBreakSheet: View {
                         .onChange(of: note) { _, v in if v.count > 80 { note = String(v.prefix(80)) } }
                     if isShared { Toggle(tr("Share this note with the group"), isOn: $shareNote) }
                 }
-                if let message { Section { Text(verbatim: message).foregroundStyle(.orange) } }
+                if let message { Section { Text(verbatim: message).foregroundStyle(Theme.warn) } }
             }
+            .campfireScreen()
             .navigationTitle(Text(tr("Plan a break")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -359,7 +363,7 @@ struct SchedulePickerView: View {
                             HStack {
                                 Text(verbatim: Schedule.weekdayShort(wd))
                                 Spacer()
-                                if weekdays.contains(wd) { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                                if weekdays.contains(wd) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
                             }
                         }
                         .foregroundStyle(.primary)
@@ -384,6 +388,7 @@ struct SchedulePickerView: View {
                 }
             }
         }
+        .campfireScreen()
         .navigationTitle(tr("Repeat"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: load)

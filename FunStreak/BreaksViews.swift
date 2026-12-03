@@ -26,16 +26,16 @@ struct AllowanceSummary: View {
             if let refill = allowance.nextRefill {
                 if allowance.refillCount > 1 {
                     // refillCount is always >= 2 here, so the plural wording is fixed.
-                    Text(tr("\(String(allowance.refillCount)) days come back on \(dayText(refill))")).font(.caption).foregroundStyle(.secondary)
+                    Text(tr("\(String(allowance.refillCount)) days come back on \(dayText(refill))")).font(.caption).foregroundStyle(Theme.textSecondary)
                 } else {
-                    Text(tr("Next day comes back on \(dayText(refill))")).font(.caption).foregroundStyle(.secondary)
+                    Text(tr("Next day comes back on \(dayText(refill))")).font(.caption).foregroundStyle(Theme.textSecondary)
                 }
             } else {
-                Text(tr("All 14 available.")).font(.caption).foregroundStyle(.secondary)
+                Text(tr("All 14 available.")).font(.caption).foregroundStyle(Theme.textSecondary)
             }
             Label(tr("Excused days keep your streak safe on vacation, emergencies or sick days. Each one comes back 90 days after you used it."),
                   systemImage: "info.circle")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Theme.textSecondary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -51,7 +51,7 @@ struct UpcomingBreaksList: View {
         let breaks = model.upcomingBreaks(habitID)
         Group {
             if breaks.isEmpty {
-                Text(tr("No breaks planned.")).font(.callout).foregroundStyle(.secondary)
+                Text(tr("No breaks planned.")).font(.callout).foregroundStyle(Theme.textSecondary)
             } else {
                 ForEach(breaks) { b in
                     Button { editing = b } label: { row(b) }
@@ -70,10 +70,10 @@ struct UpcomingBreaksList: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: b.startDay == b.endDay ? dayText(b.startDay) : "\(dayText(b.startDay)) – \(dayText(b.endDay))")
                     .foregroundStyle(.primary)
-                Text(tr("\(count) days")).font(.caption).foregroundStyle(.secondary)
+                Text(tr("\(count) days")).font(.caption).foregroundStyle(Theme.textSecondary)
             }
             Spacer()
-            if model.isHabitShared(habitID) { Text(verbatim: status(b.state)).font(.caption).foregroundStyle(.secondary) }
+            if model.isHabitShared(habitID) { Text(verbatim: status(b.state)).font(.caption).foregroundStyle(Theme.textSecondary) }
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
         }
     }
@@ -116,11 +116,12 @@ struct EditBreakSheet: View {
                         ForEach(ExceptionReason.allCases, id: \.self) { r in Text(verbatim: "\(r.icon)  \(reasonText(r))").tag(r) }
                     }
                 }
-                if let message { Section { Text(verbatim: message).foregroundStyle(.orange) } }
+                if let message { Section { Text(verbatim: message).foregroundStyle(Theme.warn) } }
                 Section {
                     Button(tr("Cancel break"), role: .destructive) { confirmCancel = true }
                 }
             }
+            .campfireScreen()
             .navigationTitle(tr("Edit break"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
