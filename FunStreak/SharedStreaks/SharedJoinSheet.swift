@@ -49,7 +49,8 @@ struct SharedJoinSheet: View {
             .campfireScreen()
             .navigationTitle(tr("Join?"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { model.pendingSharedJoin = nil } } }
+            .interactiveDismissDisabled()                  // Cancel gives the invitation back; a swipe would not
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { Task { await model.cancelSharedJoin() } } } }
             .onAppear {
                 choice = SharedStreakPeriods.defaultLink(habits: model.data.habits, goal: pending.goal)?.id
                 makeNew = compatible.isEmpty

@@ -29,8 +29,11 @@ extension SharedStreakSyncTests {
         XCTAssertNil(c.streak(id), "gone from the leaver's phone")
         XCTAssertNotNil(c.phone.data.habits.first { $0.id == habits[2].id }, "the leaver's habit stays")
         XCTAssertEqual(c.phone.data.results.filter { $0.habitID == habits[2].id }.count, cResults, "and its history")
-        await converge([a, b], rounds: 4)
-        XCTAssertEqual(a.streak(id)?.cloud?.roster.first { $0.userID == "C" }?.state, .left, "seen after two syncs")
+        await converge([a, b], rounds: 2)
+        XCTAssertEqual(a.streak(id)?.cloud?.roster.first { $0.userID == "C" }?.state, .approved, "not right away")
+        clock.date += 2 * 3600
+        await converge([a, b], rounds: 2)
+        XCTAssertEqual(a.streak(id)?.cloud?.roster.first { $0.userID == "C" }?.state, .left, "still gone an hour later")
         XCTAssertNotNil(a.streak(id)?.members.first { $0.userID == "C" }?.leftDay)
         // A and B carry on.
         clock.advance(days: 1)
@@ -52,7 +55,9 @@ extension SharedStreakSyncTests {
         let before = a.status(id).current
         XCTAssertEqual(before, 1)
         try await b.shared.leave(id)
-        await converge([a], rounds: 4)
+        await converge([a], rounds: 2)
+        clock.date += 2 * 3600
+        await converge([a], rounds: 2)
         let st = a.status(id)
         XCTAssertEqual(st.state, .waiting(needed: 1))
         XCTAssertEqual(st.current, before)
@@ -61,6 +66,8 @@ extension SharedStreakSyncTests {
     func testTheOwnerLeavingHandsOverWithTheSameGoal() async throws {
         let (a, b, c, id, _) = try await trio()
         try await a.shared.leave(id)
+        await converge([b, c], rounds: 2)
+        clock.date += 2 * 3600
         await converge([b, c], rounds: 8)
         XCTAssertEqual(b.streak(id)?.cloud?.isOwner, true, "B (oldest) takes over")
         XCTAssertEqual(c.streak(id)?.cloud?.ownerUserID, "B")

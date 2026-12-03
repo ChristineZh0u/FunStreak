@@ -62,10 +62,15 @@ final class SharedStreakRecordsTests: XCTestCase {
 
     func testOwnerRunsAreReadAndForgedOrUnknownOnesAreNot() throws {
         let good = SharedCodec.encode(PeriodRunsPayload(streakID: id.uuidString, runs: [
-            .init(first: d(7), last: d(14), count: 2, outcome: "succeeded"), .init(first: d(21), last: d(21), count: 0, outcome: "broken")]))
+            .init(first: d(7), last: d(14), count: 2, outcome: "succeeded"), .init(first: d(21), last: d(21), count: 1, outcome: "broken")]))
         let runs = try XCTUnwrap(SharedRecordRules.runs(record(SharedKind.periods, good), hub: hub, streakID: id))
         XCTAssertEqual(runs.map(\.outcome), [.succeeded, .broken])
-        XCTAssertEqual(runs.last?.count, 1, "count clamped to at least 1")
+        let zero = SharedCodec.encode(PeriodRunsPayload(streakID: id.uuidString, runs: [.init(first: d(7), last: d(7), count: 0, outcome: "broken")]))
+        XCTAssertNil(SharedRecordRules.runs(record(SharedKind.periods, zero), hub: hub, streakID: id), "a run of 0 is never written: rejected")
+        let old = SharedCodec.encode(SharedGoalPayload(schemaVersion: 1, streakID: id.uuidString, name: "x", emoji: "🔥", schedule: .daily,
+                                                       rule: "allActive", startDay: d(7), firstWeekday: 2, targetChanges: [], createdDay: d(2),
+                                                       ownerUserID: "owner", endedDay: nil))
+        XCTAssertNil(SharedRecordRules.goal(record(SharedKind.goal, old), hub: hub), "an older schema is rejected")
         XCTAssertNil(SharedRecordRules.runs(record(SharedKind.periods, good, by: "mallory"), hub: hub, streakID: id))
         XCTAssertNil(SharedRecordRules.runs(record(SharedKind.periods, good), hub: hub, streakID: UUID()))
         let unknown = SharedCodec.encode(PeriodRunsPayload(streakID: id.uuidString, runs: [.init(first: d(7), last: d(7), count: 1, outcome: "glorious")]))

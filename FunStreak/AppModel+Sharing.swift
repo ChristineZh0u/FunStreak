@@ -47,6 +47,10 @@ extension AppModel {
         settleExpiredExceptions()
         await refreshCloudStatus()
         await syncGroups(force: true)
+        // An invitation accepted before the app closed, with no answer yet: offer the join sheet again.
+        if pendingSharedJoin == nil, let shared = sharedSharing, let first = await shared.unansweredInvites().first {
+            pendingSharedJoin = first
+        }
     }
 
     @MainActor
@@ -113,9 +117,11 @@ extension AppModel {
     func purgeSharedGroups(keeping current: UserID? = nil) {
         commit { d in
             let doomed = d.groups.filter { g in g.remote != nil && g.remote?.myUserID != current }
-            guard !doomed.isEmpty else { return }
+            guard !doomed.isEmpty || d.sharedStreaks.contains(where: { $0.cloud.map { $0.myUserID != current } ?? false }) else { return }
             let others = Set(doomed.flatMap { $0.members.map(\.memberID) }).subtracting([AppData.meID])
             let doomedIDs = Set(doomed.map(\.id))
+            // Shared streaks of another iCloud account go too (review M4b #14); local-only ones stay.
+            d.sharedStreaks.removeAll { $0.cloud.map { $0.myUserID != current } ?? false }
             d.groups.removeAll { doomedIDs.contains($0.id) }
             let stillUsed = Set(d.groups.flatMap { $0.members.map(\.memberID) })
             d.results.removeAll { others.contains($0.memberID) && !stillUsed.contains($0.memberID) }
@@ -176,8 +182,12 @@ extension AppModel {
     @MainActor
     @discardableResult
     func acceptInvite(url: URL) async -> UUID? {
-        // A shared-streak invitation opens the join sheet; a group invitation joins the group.
-        if let backend, let zone = try? await backend.peekShare(url), SharedZones.isHub(zone.name) {
+        // A shared-streak invitation opens the join sheet; a group invitation joins the group. If the link cannot be read
+        // (offline), nothing is accepted: say so, so the invitation is not spent on the wrong path (review M4b #12).
+        guard let backend else { sharingError = Self.message(for: BackendError.notSignedIn); return nil }
+        let zone: ZoneRef
+        do { zone = try await backend.peekShare(url) } catch { sharingError = Self.message(for: error); return nil }
+        if SharedZones.isHub(zone.name) {
             await acceptSharedInvite(url: url)
             return nil
         }

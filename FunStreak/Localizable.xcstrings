@@ -2829,6 +2829,22 @@
         }
       }
     },
+    "Friend": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friend"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "朋友"
+          }
+        }
+      }
+    },
     "Friends (you are added for free)": {
       "localizations": {
         "en": {
@@ -5219,6 +5235,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "共享小组"
+          }
+        }
+      }
+    },
+    "Shared streak": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared streak"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共同打卡"
           }
         }
       }

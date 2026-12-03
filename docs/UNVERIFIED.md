@@ -61,3 +61,9 @@ do not change, because they only see `SharingBackend`.
 ## UI consistency (ui-campfire branch)
 - Light and dark screenshots of 12 screens were reviewed on the simulator (iPhone 17 Pro). Not covered: the Screen Time check page (Sleep habits need Screen Time access, unavailable in the simulator), largest Dynamic Type, Reduce Motion, the sharing sheet and alerts (system UI).
 - `campfire.screen` accessibility id per screen was not added (an identifier on a Form can spread to its rows).
+| U43 | `creatorUserRecordID` / `lastModifiedUserRecordID` are set by the server for records others write in shared zones (every owner-only and author check rests on it) | `CloudKitBackend` record mapping, `SharedRecordRules` | two phones, CloudKit Development | fake sets them |
+| U44 | A read-only participant's write is refused, and a removed participant's access ends at once | shared streak zones | two phones | modelled |
+| U45 | `leave(zone:)` by deleting the share record works for shared-streak hubs and member zones; `participants()` returns invited, accepted and displayName as assumed | `CloudKitBackend` | two phones | modelled |
+| U46 | A tapped shared-streak invitation on a cold launch arrives through `connectionOptions.cloudKitShareMetadata` | `ShareSceneDelegate` | device | not modelled |
+| U47 | How a deleted zone and a removed participant show up in `visibleZones()` (hand-off and "I was removed" depend on it) | `SharedStreakSharing+Leaving.handleHubGone` | two phones | modelled |
+| U48 | Two accepted shares with the same hub zone name (old owner's and the successor's) can exist side by side during a hand-off | `rebuildHub`, `handleHubGone` | three phones | modelled by owner |

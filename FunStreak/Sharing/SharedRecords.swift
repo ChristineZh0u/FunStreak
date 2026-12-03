@@ -167,7 +167,7 @@ enum Limits {
     /// Trims a shown string: strips control and bidi-override characters, then caps the length.
     static func clean(_ text: String, max: Int) -> String {
         let stripped = text.unicodeScalars.filter { s in
-            !(s.properties.isBidiControl || (s.value < 0x20 && s != "\n") || s == "\u{FEFF}")
+            !(s.properties.isBidiControl || s.value < 0x20 || s == "\u{2028}" || s == "\u{2029}" || s == "\u{FEFF}")
         }
         return String(String.UnicodeScalarView(stripped).prefix(max))
     }

@@ -272,6 +272,16 @@ struct RosterEntry: Codable, Hashable {
     var leftDay: LocalDay?
     /// Invite-only groups: the private inbox the owner opened for this invitee (state `.pending` until their hello).
     var inboxURL: String?
+    /// Shared streaks: which stay this is (0 = first). A rejoin is a new stay (§15 #3).
+    var stint: Int?
+    /// Shared streaks: this person's earlier stays, so their past days keep counting as theirs after a rejoin.
+    var previous: [RosterStint]?
+}
+
+struct RosterStint: Codable, Hashable {
+    var joinDay: LocalDay
+    var leftDay: LocalDay
+    var stint: Int
 }
 
 /// What this phone needs to remember about a group that is shared through iCloud.

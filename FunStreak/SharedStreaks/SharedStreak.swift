@@ -163,6 +163,8 @@ struct SharedStreak: Codable, Hashable, Identifiable {
     var unsupported: Bool = false
     /// iCloud bookkeeping once the streak is shared (nil while it lives only on this phone).
     var cloud: SharedCloud? = nil
+    /// The creator's iCloud user, kept through hand-offs (their first day is the start day, not join + 1).
+    var creatorUserID: UserID? = nil
 
     init(id: UUID, goal: SharedStreakGoal, members: [SharedStreakMember], ledger: [SharedPeriodRun] = [],
          ownerLedger: [SharedPeriodRun]? = nil, createdDay: LocalDay, endedDay: LocalDay? = nil, unsupported: Bool = false,
@@ -171,7 +173,7 @@ struct SharedStreak: Codable, Hashable, Identifiable {
         self.createdDay = createdDay; self.endedDay = endedDay; self.unsupported = unsupported; self.cloud = cloud
     }
 
-    private enum CodingKeys: String, CodingKey { case id, goal, members, ledger, ownerLedger, createdDay, endedDay, unsupported, cloud }
+    private enum CodingKeys: String, CodingKey { case id, goal, members, ledger, ownerLedger, createdDay, endedDay, unsupported, cloud, creatorUserID }
 
     /// Every field that has a default is optional in the file, and a bad member, run or cloud part does not drop the
     /// whole streak (review M2d #4): the next save would erase it.
@@ -186,7 +188,11 @@ struct SharedStreak: Codable, Hashable, Identifiable {
         endedDay = try? c.decodeIfPresent(LocalDay.self, forKey: .endedDay)
         unsupported = (try? c.decodeIfPresent(Bool.self, forKey: .unsupported)) ?? false
         cloud = try? c.decodeIfPresent(SharedCloud.self, forKey: .cloud)
+        creatorUserID = try? c.decodeIfPresent(UserID.self, forKey: .creatorUserID)
     }
+
+    /// Judging this streak is not safe on this build (a newer rule or schema): only link, heartbeat and leave run.
+    var isReadOnlyHere: Bool { unsupported || !goal.isRuleKnown }
 }
 
 /// What this phone remembers about a shared streak's iCloud side. Same model as groups (§19 of SHARING_PLAN): the hub is
@@ -208,9 +214,10 @@ struct SharedCloud: Codable, Hashable {
     var inbox: ZoneRef? = nil
     /// Invited on the hub but not in yet (names or the email/phone), for "Invited, not joined yet".
     var invitedNames: [String] = []
-    /// Syncs in a row without the hub, and zones missing on the last sync: destructive inferences need two (D11).
-    var hubMissingStreak: Int = 0
-    var zonesMissingOnce: [ZoneRef] = []
+    /// When the hub, or a member's zone, was first seen missing. A destructive inference needs it still missing at least
+    /// an hour later (review M4b #11), not just two quick syncs.
+    var hubMissingSince: Date? = nil
+    var zoneMissingSince: [ZoneRef: Date] = [:]
     var isOwner: Bool { myUserID == ownerUserID }
 
     init(myUserID: UserID, ownerUserID: UserID, hubZone: ZoneRef, hubShareURL: String?, myZone: ZoneRef, myShareURL: String,
@@ -221,7 +228,7 @@ struct SharedCloud: Codable, Hashable {
 
     private enum CodingKeys: String, CodingKey {
         case myUserID, ownerUserID, hubZone, hubShareURL, myZone, myShareURL, joinState, roster, acceptedZones, myParticipants
-        case inboxes, inbox, invitedNames, hubMissingStreak, zonesMissingOnce
+        case inboxes, inbox, invitedNames, hubMissingSince, zoneMissingSince
     }
 
     /// Fields added later are optional in the file, so an update never loses the cloud link.
@@ -240,8 +247,8 @@ struct SharedCloud: Codable, Hashable {
         inboxes = (try? c.decodeIfPresent([ZoneRef].self, forKey: .inboxes)) ?? []
         inbox = try? c.decodeIfPresent(ZoneRef.self, forKey: .inbox)
         invitedNames = (try? c.decodeIfPresent([String].self, forKey: .invitedNames)) ?? []
-        hubMissingStreak = (try? c.decodeIfPresent(Int.self, forKey: .hubMissingStreak)) ?? 0
-        zonesMissingOnce = (try? c.decodeIfPresent([ZoneRef].self, forKey: .zonesMissingOnce)) ?? []
+        hubMissingSince = try? c.decodeIfPresent(Date.self, forKey: .hubMissingSince)
+        zoneMissingSince = (try? c.decodeIfPresent([ZoneRef: Date].self, forKey: .zoneMissingSince)) ?? [:]
     }
 }
 
