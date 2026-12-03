@@ -1,0 +1,141 @@
+import Foundation
+
+/// Cloud records for shared streaks (plan §6, §15 #13). Same single record type and zones model as groups, with their own
+/// zone prefix: an older build looks only for "hub-" zones and a `group` record, so it never misreads a shared streak.
+enum SharedKind {
+    /// The goal, in the hub, written by the owner.
+    static let goal = "sharedGoal"
+    /// The owner's judged periods (runs), in the hub. The authority over every phone's local cache (§15 #2).
+    static let periods = "periodRuns"
+    /// A member's one linked habit for this shared streak, in their own zone.
+    static let link = "streakLink"
+}
+
+enum SharedNames {
+    static let goal = "goal"
+    static let periods = "periods"
+    static let link = "streak-link"
+}
+
+enum SharedZones {
+    static func hub(_ id: UUID) -> String { "ss-hub-\(id.uuidString.lowercased())" }
+    static func inbox(_ id: UUID, user: UserID) -> String { "ss-inbox-\(id.uuidString.lowercased())-\(UserKey.hex(user))" }
+    static func member(_ id: UUID, user: UserID) -> String { "ss-m-\(id.uuidString.lowercased())-\(UserKey.hex(user))" }
+    static func isHub(_ name: String) -> Bool { name.hasPrefix("ss-hub-") }
+}
+
+struct SharedGoalPayload: Codable, Equatable {
+    var schemaVersion: Int
+    var streakID: String
+    var name: String
+    var emoji: String
+    var schedule: Schedule
+    var rule: String
+    var startDay: LocalDay
+    var firstWeekday: Int
+    var targetChanges: [SharedStreakGoal.TargetChange]
+    var createdDay: LocalDay
+    var ownerUserID: String
+    var endedDay: LocalDay?
+}
+
+struct PeriodRunsPayload: Codable, Equatable {
+    struct Run: Codable, Equatable {
+        var first: LocalDay
+        var last: LocalDay
+        var count: Int
+        var outcome: String
+    }
+    var streakID: String
+    var runs: [Run]
+}
+
+struct StreakLinkPayload: Codable, Equatable {
+    var streakID: String
+    var habitID: UUID
+    var name: String
+    /// Written once from the joiner's own hello; never changed (§15 #4).
+    var joinDay: LocalDay
+    var timeZoneID: String
+}
+
+/// What a phone accepts from a record written by someone else. Every check is here, so the cloud code only reads.
+enum SharedRecordRules {
+    /// The schema this build writes and understands. A higher one is shown as "Update the app" and not judged.
+    static let schemaVersion = 2
+    static let maxTargetChanges = 50
+    static let maxRuns = 2000
+    static let maxRunLength = 20_000
+
+    /// A record is the owner's only when the owner both created and last changed it, in the owner's own hub.
+    static func isOwners(_ rec: BackendRecord, hub: ZoneRef) -> Bool {
+        rec.zone == hub && rec.creator == hub.owner && rec.lastModifiedBy == hub.owner
+    }
+
+    struct Goal: Equatable {
+        var streakID: UUID
+        var goal: SharedStreakGoal
+        var createdDay: LocalDay
+        var endedDay: LocalDay?
+        var unsupported: Bool
+    }
+
+    /// The goal from the hub, cleaned and clamped, or nil when it is not the owner's or does not belong to this hub.
+    static func goal(_ rec: BackendRecord, hub: ZoneRef) -> Goal? {
+        guard rec.kind == SharedKind.goal, isOwners(rec, hub: hub),
+              let p: SharedGoalPayload = SharedCodec.decode(rec.payload),
+              let id = UUID(uuidString: p.streakID), SharedZones.hub(id) == hub.name, p.ownerUserID == hub.owner
+        else { return nil }
+        // A start far from the creation day is not a real goal.
+        guard abs(p.createdDay.days(to: p.startDay)) <= 366 else { return nil }
+        let rule = SharedStreakRule.decode(p.rule)
+        let schedule = p.schedule.validated()
+        let maxTarget: Int = { if case .timesPerPeriod(let per, _) = schedule { return Schedule.maxTimes(per) } else { return 1 } }()
+        let changes = p.targetChanges.prefix(maxTargetChanges)
+            .map { SharedStreakGoal.TargetChange(from: $0.from, target: min(max($0.target, 1), maxTarget)) }
+            .sorted { $0.from < $1.from }
+        let goal = SharedStreakGoal(name: Limits.clean(p.name, max: 40), emoji: Limits.emoji(p.emoji, fallback: "🔥"),
+                                    schedule: schedule, rule: rule ?? .allActive, startDay: p.startDay,
+                                    firstWeekday: min(max(p.firstWeekday, 1), 7), targetChanges: Array(changes))
+        return Goal(streakID: id, goal: goal, createdDay: p.createdDay, endedDay: p.endedDay,
+                    unsupported: rule == nil || p.schemaVersion > schemaVersion)
+    }
+
+    /// The owner's judged periods, or nil when not the owner's, for another streak, or with an outcome this build does not
+    /// know (then the local cache is used instead of guessing).
+    static func runs(_ rec: BackendRecord, hub: ZoneRef, streakID: UUID) -> [SharedPeriodRun]? {
+        guard rec.kind == SharedKind.periods, isOwners(rec, hub: hub),
+              let p: PeriodRunsPayload = SharedCodec.decode(rec.payload), p.streakID == streakID.uuidString else { return nil }
+        var out: [SharedPeriodRun] = []
+        for r in p.runs.prefix(maxRuns) {
+            guard let outcome = SharedPeriodOutcome(rawValue: r.outcome), r.first <= r.last else { return nil }
+            if let prev = out.last, r.first <= prev.last { return nil }          // runs must be in order, not overlapping
+            out.append(SharedPeriodRun(first: r.first, last: r.last, count: min(max(r.count, 1), maxRunLength), outcome: outcome))
+        }
+        return out
+    }
+
+    /// A member's link from their own zone: written by them, for this streak, with a plausible join day.
+    static func link(_ rec: BackendRecord, memberZone: ZoneRef, streakID: UUID, createdDay: LocalDay, today: LocalDay) -> StreakLinkPayload? {
+        guard rec.kind == SharedKind.link, rec.zone == memberZone, rec.creator == memberZone.owner,
+              rec.lastModifiedBy == memberZone.owner, memberZone.name == SharedZones.member(streakID, user: memberZone.owner),
+              var p: StreakLinkPayload = SharedCodec.decode(rec.payload), p.streakID == streakID.uuidString,
+              p.joinDay >= createdDay.adding(-1), p.joinDay <= today.adding(1)
+        else { return nil }
+        p.name = Limits.clean(p.name, max: 40)
+        if TimeZone(identifier: p.timeZoneID) == nil { p.timeZoneID = "UTC" }
+        return p
+    }
+
+    static func payload(_ s: SharedStreak, owner: UserID) -> SharedGoalPayload {
+        SharedGoalPayload(schemaVersion: schemaVersion, streakID: s.id.uuidString, name: s.goal.name, emoji: s.goal.emoji,
+                          schedule: s.goal.schedule, rule: s.goal.rule.rawValue, startDay: s.goal.startDay,
+                          firstWeekday: s.goal.firstWeekday, targetChanges: s.goal.targetChanges, createdDay: s.createdDay,
+                          ownerUserID: owner, endedDay: s.endedDay)
+    }
+
+    static func payload(runs: [SharedPeriodRun], streakID: UUID) -> PeriodRunsPayload {
+        PeriodRunsPayload(streakID: streakID.uuidString,
+                          runs: runs.map { .init(first: $0.first, last: $0.last, count: $0.count, outcome: $0.outcome.rawValue) })
+    }
+}
