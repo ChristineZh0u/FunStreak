@@ -246,9 +246,10 @@ struct SharedCompletionBanner: View {
                             .font(c.newBest ? .headline : .subheadline.weight(.semibold))
                         if c.newBest { Text(tr("New best together!")).font(.subheadline.weight(.heavy)) }
                     }
-                    .foregroundStyle(Theme.text)
+                    // Inverted warm brown / cream so it stands out over any card: 9.3:1 light, 9.7:1 dark.
+                    .foregroundStyle(Theme.card)
                     .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(Capsule().fill(Theme.done))
+                    .background(Capsule().fill(Theme.text).shadow(color: .black.opacity(0.25), radius: 8, y: 3))
                     .overlay(Capsule().stroke(Theme.warn, lineWidth: c.newBest ? 2 : 0))
                 }
                 .buttonStyle(.plain)
