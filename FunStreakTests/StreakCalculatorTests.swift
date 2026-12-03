@@ -59,4 +59,15 @@ final class StreakCalculatorTests: XCTestCase {
         XCTAssertFalse(calc.isCheckedIn(checkIns: [date(9)], on: date(10)))
     }
 
+    /// The personal half of M5b's removed leaderboard case: a tap counts, a second tap takes it back.
+    func testModelToggleOnAndOff() {
+        let model = AppModel(repository: InMemoryRepository(), calculator: calc, nightStore: InMemoryNightStore(),
+                             screenTime: NoScreenTime(), now: { self.date(10) })
+        let habit = model.addHabit(name: "Read", emoji: "📖")
+        model.toggleToday(habit: habit.id)
+        XCTAssertEqual(model.current(habit: habit.id, member: AppData.meID), 1)
+        model.toggleToday(habit: habit.id)
+        XCTAssertEqual(model.current(habit: habit.id, member: AppData.meID), 0)
+    }
+
 }

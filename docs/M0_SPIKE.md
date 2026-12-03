@@ -4,6 +4,8 @@ This checks the CloudKit sharing ideas in `SHARING_PLAN.md` before sync is built
 **Development** environment only. It creates two small test zones in phone A's iCloud and deletes them at the end.
 It does not touch Production. When you are done, send me the log.
 
+After the spike, test the real Shared Streaks screens with `docs/DEVICE_TEST.md` (same two phones).
+
 ## You need
 
 - Two iPhones (iOS 17 or later), each signed in to a **different Apple ID**, with iCloud on.

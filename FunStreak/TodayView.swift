@@ -56,7 +56,7 @@ struct TodayView: View {
                 }
             }
             .animation(reduceMotion ? nil : .spring(duration: 0.3), value: model.justEarnedSave)
-            .overlay(alignment: .top) { SharedCompletionBanner() }
+            .overlay(alignment: .bottom) { SharedCompletionBanner() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Habit.ID.self) { HabitDetailView(habitID: $0) }
             .navigationDestination(isPresented: $showingNew) { HabitEditor(habit: nil) }

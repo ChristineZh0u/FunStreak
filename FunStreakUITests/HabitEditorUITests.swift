@@ -187,4 +187,21 @@ final class SharedStreakUITests: XCTestCase {
         // My habit stays on Today.
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch.exists)
     }
+
+    /// The detail screen's last button scrolls fully clear of the floating tab bar.
+    func testTheLastDetailButtonClearsTheTabBar() throws {
+        app.terminate()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "shared"]
+        app.launch()
+        let row = card("Read")
+        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+        let actions = app.buttons.matching(NSPredicate(format: "label IN %@",
+                                                       ["Delete shared streak", "Leave shared streak", "End for everyone"]))
+        XCTAssertTrue(row.tapUntil { actions.firstMatch.exists }, "the detail did not open")
+        for _ in 0..<4 { app.swipeUp() }
+        let last = actions.allElementsBoundByIndex.max { $0.frame.maxY < $1.frame.maxY }!
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.exists)
+        XCTAssertLessThanOrEqual(last.frame.maxY, tabBar.frame.minY, "the last button is under the tab bar")
+    }
 }

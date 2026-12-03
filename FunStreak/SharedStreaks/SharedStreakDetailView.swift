@@ -35,7 +35,7 @@ struct SharedStreakDetailView: View {
         }
         .background(Theme.page.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
-        .overlay(alignment: .top) { SharedCompletionBanner() }
+        .overlay(alignment: .bottom) { SharedCompletionBanner() }
     }
 
     private func content(_ s: SharedStreak, _ st: SharedStreakStatus) -> some View {
@@ -142,6 +142,8 @@ struct SharedStreakDetailView: View {
             }
             .padding(Theme.Space.l)
         }
+        // Room below the last button, so it scrolls fully clear of the floating tab bar.
+        .contentMargins(.bottom, 72, for: .scrollContent)
         .navigationTitle(s.goal.name)
         .sheet(item: $sharingSheet, onDismiss: { Task { await model.syncGroups(force: true) } }) { ctx in
             CloudSharingSheet(share: ctx.share, container: ctx.container, title: ctx.title) { }.ignoresSafeArea()
@@ -250,8 +252,9 @@ struct SharedCompletionBanner: View {
                     .overlay(Capsule().stroke(Theme.warn, lineWidth: c.newBest ? 2 : 0))
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 6)
-                .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.bottom, Theme.Space.s)      // above the tab bar: covers no greeting or title
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 .sensoryFeedback(c.newBest ? .impact(weight: .heavy) : .success, trigger: c.id)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: spoken(c)))

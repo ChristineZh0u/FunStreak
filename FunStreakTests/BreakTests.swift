@@ -159,6 +159,23 @@ final class BreakModelTests: XCTestCase {
         XCTAssertTrue(model.upcomingBreaks(h.id).isEmpty)
     }
 
+    /// The personal half of M5b's removed group cases: extending or shortening a break needs no approval any more.
+    func testExtendAndShortenABreakAreGrantedAtOnce() {
+        clock = date(10)
+        let model = makeModel()
+        let h = model.addHabit(name: "Run", emoji: "🏃")
+        XCTAssertEqual(model.planBreak(habit: h.id, start: local(12), end: local(13)), .granted)
+        let id = model.upcomingBreaks(h.id)[0].id
+        XCTAssertEqual(model.editBreak(id, start: local(12), end: local(16), reason: .vacation), .granted)
+        XCTAssertEqual(model.allowance(h.id).used, 5)
+        let longer = model.upcomingBreaks(h.id)
+        XCTAssertEqual(longer.map { [$0.startDay, $0.endDay] }, [[local(12), local(16)]])
+        XCTAssertTrue(longer.allSatisfy { $0.state == .approved })
+        XCTAssertEqual(model.editBreak(longer[0].id, start: local(12), end: local(13), reason: .vacation), .granted)
+        XCTAssertEqual(model.upcomingBreaks(h.id).map(\.endDay), [local(13)])
+        XCTAssertEqual(model.allowance(h.id).used, 2, "the days given back are refunded")
+    }
+
     /// The user's check: a 20-day streak, a 5-day break, then 1 done day gives 21. Break days never add.
     func testBreakDaysNeverCountTowardTheStreak() {
         clock = date(1)

@@ -123,6 +123,11 @@ Fallback: create the two record types by hand in the Console (Schema > Record Ty
 3. Follow the table in `docs/M0_SPIKE.md` from step 1 ("Run"). Skip its Xcode setup part.
 4. **Send log** is at the bottom of the spike screen (a "Send log" button above the log lines). Send both phones' logs to me and say which phone was A.
 
+## Step 11. Test Shared Streaks on the 2 phones (YOU DO THIS, 45 minutes)
+
+Follow the checklist in `docs/DEVICE_TEST.md`: create, invite, accept, join with the link, both check in,
+the Together count, leave, rejoin, end, and the old-groups move. It lists the U-items each step ticks off.
+
 ## Things to know
 
 - Builds expire after 90 days. A new build needs a higher build number, so commit first, then archive again.
