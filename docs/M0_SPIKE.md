@@ -1,6 +1,6 @@
 # M0 CloudKit spike: steps for two iPhones
 
-This checks the CloudKit sharing ideas in `SHARING_PLAN.md` before sync is built. It runs in the CloudKit
+This checks the CloudKit sharing ideas in `SHARING_PLAN.md` before sync is built. It needs the Debug `FunStreak` scheme (the spike is not in the TestFlight build). It runs in the CloudKit
 **Development** environment only. It creates two small test zones in phone A's iCloud and deletes them at the end.
 It does not touch Production. When you are done, send me the log.
 

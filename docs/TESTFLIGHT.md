@@ -1,6 +1,6 @@
 # TestFlight for Fun Streak: steps for someone who has never used it
 
-Goal: install Fun Streak on 2 iPhones (2 Apple IDs) without a cable, then run the CloudKit spike (`docs/M0_SPIKE.md`).
+Goal: install Fun Streak on 2 iPhones (2 Apple IDs) without a cable, then test Shared Streaks (`docs/DEVICE_TEST.md`).
 Everything marked **YOU DO THIS** needs you. I prepared the app and did none of these steps.
 Rough time: 1 to 2 hours of your hands, plus waiting (build processing 10 to 30 minutes; invites are quick).
 
@@ -10,7 +10,8 @@ Rough time: 1 to 2 hours of your hands, plus waiting (build processing 10 to 30 
 - The build number is the git commit count, set at build time. **Commit before every new upload**, or the upload is refused as a duplicate.
 - **Left out:** Family Controls and the Screen Time monitor extension (Apple has not approved them for distribution).
   Sleep habits show "not available in this build" in English and Chinese.
-- **On:** iCloud (CloudKit), push, and the spike screen at **Settings tab > Developer > CloudKit spike (M0)**.
+- **On:** iCloud (CloudKit) and push. The scheme builds **Release** for Run and Archive, so the Developer section
+  (CloudKit spike) is **not** in this build; it is only in the Debug `FunStreak` scheme.
 - Export compliance answer is built in (`ITSAppUsesNonExemptEncryption = NO`), so App Store Connect should not ask.
 - The build always talks to CloudKit **Production** (see step 9). The normal `FunStreak` scheme (Debug) is unchanged.
 
@@ -80,57 +81,47 @@ Not needed for 2 phones.
 2. Open the invitation email on the phone (or the TestFlight app shows the app) > **Accept** > **Install**.
 3. Make sure iCloud is on for both Apple IDs (Settings > your name > iCloud).
 
-## Step 8. Seed the CloudKit schema in Development (YOU DO THIS, 15 minutes)
+## Step 8. Create the record type in Development (YOU DO THIS, 5 minutes)
 
-Why: a TestFlight build always uses CloudKit **Production**. Production cannot create record types on the fly (Development can).
-So the record types the spike and the sharing code use must exist in Development first, and then be **deployed** to Production.
+Why: a TestFlight build always uses CloudKit **Production**. Production cannot create record types on the fly.
+So the type must exist in **Development** first, then be **deployed** (step 9).
 
-What the spike and the sharing code use (this is everything; `FSRecord` is the one record type of the group sharing):
+The app writes **one** record type. Every shared-streak record (goal, roster, periods, links, results, heartbeats,
+hello, breaks) is an `FSRecord`; its `kind` field says which one, and its `payload` holds the data.
 
-| Record type | Field | Type | Index needed |
+| Record type | Field | Type | Index |
 |---|---|---|---|
-| `SpikeResult` | `status` | String | none |
-| `SpikeResult` | `changedAt` | Date/Time | none |
-| `SpikeResult` | `secretName` | Encrypted String (written with `encryptedValues`) | none |
-| `SpikeJoinRequest` | `displayName` | String | none |
 | `FSRecord` | `kind` | String | none |
 | `FSRecord` | `payload` | Bytes | none |
 
-No index is needed because the spike never runs a query: it fetches by record ID, saves, deletes zones and subscribes.
-`CKShare` is a built-in system type, nothing to add. Zones and subscriptions are made at run time and are allowed in Production.
+- No index: the app never runs a query. It reads whole zones with CKSyncEngine and fetches by record ID.
+- `cloudkit.share` (CKShare) is built in. Nothing to add.
+- Zones (`ss-hub-`, `ss-m-`, `ss-inbox-`) and subscriptions are made at run time. Production allows that.
+- Not needed any more: `SpikeResult` and `SpikeJoinRequest` (the spike is not in this build).
 
-Easiest way (creates the types for you):
-1. In Xcode choose scheme **FunStreak-TestFlight** and an **iPhone simulator that is signed in to iCloud** (Simulator > Settings app > Sign in).
-   Run it. A simulator run uses the Development environment.
-2. Settings tab > Developer > CloudKit spike > **0 Seed schema**. It must log **PASS**. It writes one sample of each type in a throw-away zone and deletes the zone.
-3. Check at [CloudKit Console](https://icloud.developer.apple.com/dashboard) > container `iCloud.com.christinezhou.funstreak` > **Development** > Schema > Record Types: all three types are listed with the fields above.
-
-Fallback: create the two record types by hand in the Console (Schema > Record Types > +). If the Console does not offer an encrypted string type, use the simulator way.
+Do it by hand:
+1. Open [CloudKit Console](https://icloud.developer.apple.com/dashboard) > container `iCloud.com.christinezhou.funstreak` > **Development**.
+2. **Schema > Record Types**. If `FSRecord` is already listed with `kind` (String) and `payload` (Bytes), go to step 9.
+3. Otherwise click **+**, name it `FSRecord`, then add field `kind`, type **String**, and field `payload`, type **Bytes**. Save.
+   Names are case-sensitive. Add no indexes.
 
 ## Step 9. Deploy the schema to Production (YOU DO THIS, 5 minutes)
 
-1. CloudKit Console > container > **Deploy Schema Changes...** > review the list (the 3 record types) > **Deploy**.
+1. CloudKit Console > container > **Deploy Schema Changes...** > the list should show only `FSRecord` (or nothing new) > **Deploy**.
    You need Admin rights on the team ([Deploying a schema](https://developer.apple.com/documentation/cloudkit/deploying-an-icloud-container-s-schema)).
-2. **This cannot be undone for record types and fields.** Production schema is add-only. The types are tiny and harmless.
-3. The spike's test zones and records are deleted in spike step 13. Only the empty types stay.
-4. Never deploy anything else until we decide the real schema (M3).
+2. **This cannot be undone.** Production schema is add-only: a deployed type or field can never be removed or renamed.
+   If the list shows anything other than `FSRecord`, `kind`, `payload`, stop and ask before deploying.
 
-## Step 10. Run the spike on the 2 phones (YOU DO THIS, 30 minutes)
+## Step 10. Test Shared Streaks (YOU DO THIS, 45 minutes)
 
-1. On both phones open Fun Streak > **Settings** tab > **Developer** > **CloudKit spike (M0)**.
-2. Tap **0 Seed schema** once on phone A. It should say PASS (this proves the Production schema is deployed).
-   If it says FAIL with "cannot create new type ... in production", step 9 was not done or not finished: wait a minute and try again.
-3. Follow the table in `docs/M0_SPIKE.md` from step 1 ("Run"). Skip its Xcode setup part.
-4. **Send log** is at the bottom of the spike screen (a "Send log" button above the log lines). Send both phones' logs to me and say which phone was A.
-
-## Step 11. Test Shared Streaks on the 2 phones (YOU DO THIS, 45 minutes)
-
-Follow the checklist in `docs/DEVICE_TEST.md`: create, invite, accept, join with the link, both check in,
-the Together count, leave, rejoin, end, and the old-groups move. It lists the U-items each step ticks off.
+Skip the old CloudKit spike; it is not in this build. Go straight to `docs/DEVICE_TEST.md` and follow it on both phones:
+create, invite, accept, join with the link, both check in, the Together count, leave, rejoin, end, and the old-groups move.
+It lists the U-items each step ticks off. If an invite fails with an error about a missing type, step 9 has not finished yet:
+wait a few minutes and try again.
 
 ## Things to know
 
 - Builds expire after 90 days. A new build needs a higher build number, so commit first, then archive again.
 - This build has no Screen Time check and no sleep habits. That is on purpose until Apple approves Family Controls (Distribution).
 - Request that approval now; it can take weeks.
-- Production data from the spike lives in the iCloud accounts of the testers. Step 13 of the spike deletes it.
+- Shared-streak data lives in the testers' own iCloud. Settings > Delete all my shared data removes it.
