@@ -49,3 +49,11 @@ do not change, because they only see `SharingBackend`.
 | U32 | An accepted participant (not only the owner) can read the hub share's participant list with acceptance status, so every member knows who accepted | `CloudKitBackend.participants(of:)`, `reconcileMember` step 2 | M0 step 7 on B as well as A | owner and accepted participants only |
 | U33 | A person the owner invited has role `.privateUser` (and a link-joiner `.publicUser`), so `invited = role == .privateUser` | `CloudKitBackend.participants(of:)` | M0 step 7 (role 3) | `invited` flag set by `addParticipant` |
 | U34 | `UICloudSharingController` with `availablePermissions = [.allowPrivate, .allowReadOnly]` hides "anyone with the link" and "can make changes", and adds people as private read-only participants of the existing hub share | `CloudSharingSheet` | M0 step 19 | not modelled (UI only) |
+| U35 | A `sharedGoal` record in the hub reaches read-only members through CKSyncEngine as fast as `group` does | Shared streaks M3 | two phones | fake delivers on next sync |
+| U36 | An invitee can accept a hub that carries a `sharedGoal`; a read-only participant cannot write one (`permissionFailure`) | Shared streaks M3 | two phones | read-only write refused |
+| U37 | The goal's stored first weekday gives the same week on two phones with different regions | `SharedStreakRules` period math | two phones, two regions | pure function, tested |
+| U38 | Whole-period quiet (no heartbeat, no check-in) is the right "inactive" signal for a weekly goal | `SharedStreakRules` member state | a real quiet week | pure function, tested |
+| U39 | After a person leaves, the other phones keep the ledger and show `waiting` without a destructive inference (two-sync rule) | Shared streaks M4 | two phones | modelled |
+| U40 | `UICloudSharingController` can add people to an existing hub after creation (Invite on the detail screen) | Shared streaks M3 | device | not modelled (UI) |
+| U41 | An older build ignores a hub whose group record has `schemaVersion >= 2` | M3a | an old TestFlight build next to a new one | decode test only |
+| U42 | The campfire look on every restyled screen in light, dark, large text and Reduce Motion; the completion banner and its haptic | M2, M6 | device, or simulator screenshots when the Mac is free | screenshots only |

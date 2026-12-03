@@ -549,3 +549,56 @@ Everything above U35 inherits the existing U-list (U1-U34): none of them has run
 - Assumed another agent's yes/no confirmation component can be reused for leave/remove/end.
 - No new dependency. No change to `StreakCalculator`, `Schedule` (only the new `firstWeekday` on the goal), or
   `StreakSaves`.
+
+## 15. v2: decisions after the review (these override §1-§14 where they differ)
+
+All 24 findings of `SHARED_STREAKS_PLAN_REVIEW.md` are accepted. The numbers match the review.
+
+| # | Decision |
+|---|---|
+| 1 | **M0 first:** `GroupStreakRules.Key`, `index` and `ResultMerge`, plus the 36 h and 3-day constants, move to a neutral `ResultIndex.swift` (`ResultIndex.Key`, `ResultIndex.index`, `ResultIndex.finalGrace`, `ResultIndex.inactiveAfterDays`). `GroupStreakRules` keeps thin aliases until M5b deletes it. Its finality and inactivity cases are ported to `SharedStreakRulesTests` before M5b. |
+| 2 | **Two layers.** The local ledger is a cache. The owner's `periodRecord` is the authority and replaces a local entry. A save or break changes a period only while that period is not final; once final, only the owner's record changes it. Tests: late save before final, late save after final (ignored), owner record overrides a local entry. |
+| 3 | **Rejoin = new membership.** A person who comes back gets a fresh `memberID`; the old row stays with its `leftDay`. Cards and detail show one person once (matched by `userID`, the newest row). |
+| 4 | **`joinDay` is written once,** from the joiner's `hello` (the joiner's local day of acceptance, with their time zone). The owner copies it into the roster unchanged and never rewrites it. Test: an owner who syncs two days late leaves `joinDay` and `activeFrom` unchanged. |
+| 5 | **No early finalization.** A period is final only after `end + 36 h` (latest member zone), or when every counted member has `settled` results for every day of the period AND `now >= end`. An undo before that is honored. Test: 3/3 on Tuesday, undo on Wednesday: still open. |
+| 6 | **Schedule is frozen after creation** (this replaces D-S3's schedule edit). The owner may edit only name, emoji and target; a target change applies from the next period start. One start rule for everyone: active from the first period that starts after the join day; the creator from the first period starting on or after `startDay`. The start row shows the resolved date. |
+| 7 | **Quiet for multi-day periods.** For week/month/year, a member is `inactive` for a period only if they had no heartbeat and no check-in during the whole period, judged after `end + 36 h`. A quiet stretch inside the period never makes them inactive. Day periods keep the 3-day rule. Test: 3 quiet days mid-week still counts. |
+| 8 | **`minCounted = 2`.** A period succeeds only with at least 2 counted (non-excused, non-inactive) members who all met it; with fewer it is `paused`. One constant in `SharedStreakRules`. |
+| 9 | **Saves:** a save counts as met for the PERSONAL streak (as `ScheduleStreak.periodMet` does today) but only EXCUSES the person in a shared streak. The card shows "Excused". Partial excuse (target minus excused days, floor 1) reuses the same helper as `periodMet`. |
+| 10 | **Join defaults to linking** the matching existing habit (so the 37-day example holds: 38 personal, 1 together). Match = same kind, same target, same weekday set; for every-N, same N **and** same phase (`(habitStart - goalStart) mod N == 0`), otherwise the app offers to create a new habit. Sleep habits never match (Q5). A deleted linked habit makes the member `inactive` with a hint. In v1 one habit links to at most one shared streak (D-S2). |
+| 11 | **One week for everyone:** the shared week uses the owner's first weekday, stored on the goal. The shared card and the detail always show the shared period (dates in the detail), so the Today habit card's own period is never mixed in. Test: Sun-first vs Mon-first on the same data. |
+| 12 | **Ledger as runs:** `SharedPeriodRun(firstPeriod, lastPeriod, outcome)`, merged when outcomes repeat. Size test: 3 years daily stays small. |
+| 13 | **`schemaVersion`** on the hub's group record (`2` for shared streaks). Old builds ignore hubs with `schemaVersion >= 2` (they already skip unknown kinds). The goal lives only in `sharedGoal` records; period history only in `periodRecord` (run) records. `flameDay` is not reused. |
+| 14 | **Migration:** write the backup, read it back and decode it before anything else; offer Share/Save to Files. Ask once in-app with Yes/No. The cloud step is resumable (a `pending` flag, retried on launch, never marked done until it succeeds). Prefer owner hand-off (owner leaves, oldest member takes over) over deleting a hub when others are in. |
+| 15 | **Smaller milestones** (see §16). |
+| 16 | `SharedStreakState` gains `ended` and `unsupported`. `broken` clears when the next period gets its first result or closes. |
+| 17 | Test: a phone judges a period before it learns of a leave; the owner record resolves it. |
+| 18 | Time zone for finality = the member's latest heartbeat zone, spread clamped to 14 h. Tests: Auckland vs Los Angeles; a zone change mid-period. |
+| 19 | v1 create flow offers daily, weekdays, every-N and weekly. Month/year stay in the model and tests, hidden in the UI. |
+| 20 | Display `done = min(count, target)`; the total line sums the clamped values. |
+| 21 | The banner fires only on MY check-in that flips `open -> succeeded`. A friend's completion updates the card quietly ("3/3 Together"). A later reversal clears the state without a second banner. |
+| 22 | **Cap 8** for new invites only (Q6); existing rosters above 8 stay. |
+| 23 | UI consistency gets a **screenshot pass** (light and dark, plus large text) of every screen, including the join sheet, create flow, banner and alerts, when the Mac load allows; otherwise listed in `UNVERIFIED.md`. Reminders for shared periods: none in v1. |
+| 24 | Preconditions: the yes/no confirmations and the two-tab layout are already in (`ecae8c6`). Fallback: plain `alert`. |
+
+Q1-Q7 are answered as proposed in §13 (Q1 broken, Q2 next period, Q3 exact match per #10, Q4 backup + one Yes per #14,
+Q5 no sleep, Q6 cap 8 for new invites, Q7 new membership per #3).
+
+## 16. v2 milestones (one commit each, all tests green after each)
+
+| M | Scope | Tests |
+|---|---|---|
+| M0 | `ResultIndex.swift` (finding 1). No behaviour change. | Existing suite. |
+| M1a | Domain types; period math (daily, weekdays, every-N, week with owner first weekday, month, year); `activeFrom`; `isCompatible`. | Period math per schedule, DST week, leap Feb, first weekday, T-37 start, T-MIDJOIN activation, compatibility (every-N phase). |
+| M1b | Member states, `evaluate`, finality, ledger runs, fold, status (`waiting`, `open`, `succeeded`, `broken`, `paused`, `ended`, `unsupported`). | T-37 full, T-MIDJOIN, T-WAIT, T-EXCUSE, T-MINCOUNTED, T-BREAK, T-BEST, T-INACTIVE (day and week), T-FINAL (undo, 36 h, zones), T-LEAVE, rejoin. |
+| M1c | `isMet` rule seam, owner-record authority merge, T-PERSONAL. | T-RULESEAM, owner override, late save before/after final, T-PERSONAL. |
+| M2a | `Theme` tokens and shared views; pilot on one screen. | Token completeness, radius set. |
+| M2b | `AppData.sharedStreaks`, Create Shared Streak (local), Today section card. | Editor state, view model cards, old file loads. |
+| M2c | Detail screen, completion banner. | Completion diff, strings. |
+| M3a | Cloud records (`schemaVersion`, `sharedGoal`, `periodRecord` runs), validation and clamps. | Forged records, clamps, old-build skip. |
+| M3b | Invite, accept, join/link sheet, sync on two fake phones. | Invite/accept/link, determinism, late owner. |
+| M4 | Leave, remove, end, hand-off for shared streaks. | Leaving tests. |
+| M5a | Migration: verified backup, one Yes/No, resumable cloud step. | Migration tests. |
+| M5b | Delete people-group code. | Suite. |
+| M6a-c | Campfire look on Forms screens, Settings, calendar/emoji; screenshot pass. | Existing UI tests, screenshots. |
+| M7 | Device pass (UNVERIFIED). | Manual. |
