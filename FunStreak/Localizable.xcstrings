@@ -3181,6 +3181,22 @@
         }
       }
     },
+    "Groups are now Shared Streaks": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groups are now Shared Streaks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小组现在变成了共同打卡"
+          }
+        }
+      }
+    },
     "Habit": {
       "localizations": {
         "en": {
@@ -4983,6 +4999,22 @@
         }
       }
     },
+    "Save the copy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save the copy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存副本"
+          }
+        }
+      }
+    },
     "Saved": {
       "localizations": {
         "en": {
@@ -6719,6 +6751,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "你在小组里的名字"
+          }
+        }
+      }
+    },
+    "Your old groups were saved to a file. Leave them now? Your own habits and streaks stay.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your old groups were saved to a file. Leave them now? Your own habits and streaks stay."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的旧小组已保存到一个文件。现在退出它们吗？你自己的习惯和连续记录会保留。"
           }
         }
       }

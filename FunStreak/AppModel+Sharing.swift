@@ -42,6 +42,8 @@ extension AppModel {
     func onBecameActive() async {
         retryLoadIfNeeded()
         refresh()
+        prepareGroupsMigration()
+        await resumeGroupsMigration()
         settleExpiredExceptions()
         await refreshCloudStatus()
         await syncGroups(force: true)
