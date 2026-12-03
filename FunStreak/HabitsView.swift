@@ -202,7 +202,9 @@ struct HabitEditor: View {
     var body: some View {
         Form {
             Section(tr("Name")) { TextField(tr("Sleep before 11pm"), text: $draft.name) }
+            .campfireRow()
             Section(tr("Emoji")) { EmojiPickerRow(emoji: $draft.emoji) }
+            .campfireRow()
             Section {
                 NavigationLink {
                     SchedulePickerView(schedule: $draft.schedule)
@@ -215,9 +217,11 @@ struct HabitEditor: View {
                 }
                 .accessibilityIdentifier("repeat-row")
             }
+            .campfireRow()
             SleepSection(draft: draft)
             if let problem = draft.problem {
                 Section { Text(problem).foregroundStyle(Theme.warn) }
+                .campfireRow()
             }
         }
         .campfireScreen()
@@ -268,6 +272,7 @@ struct PlanBreakSheet: View {
         NavigationStack {
             Form {
                 Section { AllowanceSummary(allowance: model.allowance(habitID)) }
+                .campfireRow()
                 Section {
                     DatePicker(tr("From"), selection: $start, displayedComponents: .date)
                     DatePicker(tr("To"), selection: $end, in: endRange, displayedComponents: .date)
@@ -279,7 +284,9 @@ struct PlanBreakSheet: View {
                         Text(tr("\(maxLength) days left, so your break can be at most \(maxLength) days"))
                     }
                 }
+                .campfireRow()
                 Section(tr("Upcoming breaks")) { UpcomingBreaksList(habitID: habitID) }
+                .campfireRow()
                 Section {
                     Picker(tr("Reason"), selection: $reason) {
                         ForEach(ExceptionReason.allCases, id: \.self) { r in
@@ -287,12 +294,14 @@ struct PlanBreakSheet: View {
                         }
                     }
                 }
+                .campfireRow()
                 Section {
                     TextField(tr("Note (optional)"), text: $note, axis: .vertical)
                         .onChange(of: note) { _, v in if v.count > 80 { note = String(v.prefix(80)) } }
                     if isShared { Toggle(tr("Share this note with the group"), isOn: $shareNote) }
                 }
-                if let message { Section { Text(verbatim: message).foregroundStyle(Theme.warn) } }
+                .campfireRow()
+                if let message { Section { Text(verbatim: message).foregroundStyle(Theme.warn) }.campfireRow() }
             }
             .campfireScreen()
             .navigationTitle(Text(tr("Plan a break")))
@@ -369,23 +378,28 @@ struct SchedulePickerView: View {
                         .foregroundStyle(.primary)
                     }
                 }
+                .campfireRow()
             case .timesPerWeek:
                 Section {
                     Stepper(tr("\(perWeek) times a week"), value: $perWeek, in: 1...Schedule.maxTimes(.week))
                 } footer: { Text(tr("A week where you hit the target keeps your streak.")) }
+                .campfireRow()
             case .timesPerMonth:
                 Section {
                     Stepper(tr("\(perMonth) times a month"), value: $perMonth, in: 1...Schedule.maxTimes(.month))
                 } footer: { Text(tr("A month where you hit the target keeps your streak.")) }
+                .campfireRow()
             case .timesPerYear:
                 Section {
                     Stepper(tr("\(perYear) times a year"), value: $perYear, in: 1...Schedule.maxTimes(.year))
                 } footer: { Text(tr("A year where you hit the target keeps your streak.")) }
+                .campfireRow()
             case .everyNDays:
                 Section {
                     Stepper(tr("Every \(everyN) days"), value: $everyN, in: Schedule.minEveryN...Schedule.maxEveryN)
                     DatePicker(tr("Starting"), selection: $start, displayedComponents: .date)
                 }
+                .campfireRow()
             }
         }
         .campfireScreen()

@@ -111,15 +111,18 @@ struct EditBreakSheet: View {
                 } footer: {
                     if started { Text(tr("Days that already passed can’t be changed.")) }
                 }
+                .campfireRow()
                 Section {
                     Picker(tr("Reason"), selection: $reason) {
                         ForEach(ExceptionReason.allCases, id: \.self) { r in Text(verbatim: "\(r.icon)  \(reasonText(r))").tag(r) }
                     }
                 }
-                if let message { Section { Text(verbatim: message).foregroundStyle(Theme.warn) } }
+                .campfireRow()
+                if let message { Section { Text(verbatim: message).foregroundStyle(Theme.warn) }.campfireRow() }
                 Section {
                     Button(tr("Cancel break"), role: .destructive) { confirmCancel = true }
                 }
+                .campfireRow()
             }
             .campfireScreen()
             .navigationTitle(tr("Edit break"))
