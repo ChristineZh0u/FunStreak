@@ -57,3 +57,7 @@ do not change, because they only see `SharingBackend`.
 | U40 | `UICloudSharingController` can add people to an existing hub after creation (Invite on the detail screen) | Shared streaks M3 | device | not modelled (UI) |
 | U41 | An older build ignores a hub whose group record has `schemaVersion >= 2` | M3a | an old TestFlight build next to a new one | decode test only |
 | U42 | The campfire look on every restyled screen in light, dark, large text and Reduce Motion; the completion banner and its haptic | M2, M6 | device, or simulator screenshots when the Mac is free | screenshots only |
+
+## UI consistency (ui-campfire branch)
+- Screenshots (light) taken for the habit editor only (cream rows verified). Dark-mode shots did not switch appearance via launch args, so dark mode of the restyled screens is unchecked. Settings, Repeat picker, Plan a break, missed-day sheet, Saves sheet, calendar and emoji picker have no screenshots yet.
+- `campfire.screen` accessibility id per screen was not added (identifier on a Form can propagate to its rows).

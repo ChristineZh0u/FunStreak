@@ -43,12 +43,14 @@ struct SavesExplainerSheet: View {
                         }
                     }
                 }
+                .campfireRow()
                 Section {
                     Label(tr("A save keeps a streak alive when you miss a day."), systemImage: "snowflake")
                     Label(tr("Earn one for every 7 in a row, up to 3."), systemImage: "gift")
                     Label(tr("Use it from the reminder when you miss a day."), systemImage: "hand.tap")
                     Label(tr("A saved day keeps your streak but doesn’t add to it."), systemImage: "equal.circle")
                 }
+                .campfireRow()
             }
             .campfireScreen()
             .navigationTitle(tr("Streak saves"))

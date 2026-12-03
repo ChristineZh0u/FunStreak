@@ -30,8 +30,9 @@ struct MissedDaySheet: View {
                 Section {
                     Text(tr("Did you forget to tap in?")).font(.headline)
                 }
+                .campfireRow()
                 ForEach(remaining) { p in
-                    row(p)
+                    row(p).campfireRow()
                 }
             }
             .campfireScreen()
@@ -144,6 +145,7 @@ struct ExceptionChooserSheet: View {
                     }
                     .pickerStyle(.inline)
                 }
+                .campfireRow()
                 Section {
                     TextField(tr("Note (optional)"), text: $note, axis: .vertical)
                         .onChange(of: note) { _, v in if v.count > 80 { note = String(v.prefix(80)) } }
@@ -162,7 +164,8 @@ struct ExceptionChooserSheet: View {
                         if isShared { Text(tr("The group sees only the reason unless you share the note.")) }
                     }
                 }
-                if let message { Section { Text(verbatim: message).foregroundStyle(Theme.textSecondary) } }
+                .campfireRow()
+                if let message { Section { Text(verbatim: message).foregroundStyle(Theme.textSecondary) }.campfireRow() }
             }
             .campfireScreen()
             .navigationTitle(Text(tr("Request an exception")))

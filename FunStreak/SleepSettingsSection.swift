@@ -20,6 +20,7 @@ struct SleepSection: View {
         } header: {
             Text(tr("Sleep"))
         }
+        .campfireRow()
         #else
         Section {
             Toggle(tr("Sleep habit"), isOn: $draft.sleepOn)
@@ -43,6 +44,7 @@ struct SleepSection: View {
         } footer: {
             if draft.sleepOn { Text(tr("Your bedtime tap counts in the morning, after your wake time.")) }
         }
+        .campfireRow()
         #endif
     }
 
