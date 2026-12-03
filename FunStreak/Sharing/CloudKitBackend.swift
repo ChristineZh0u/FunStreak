@@ -264,8 +264,40 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
     func participants(of zone: ZoneRef) async throws -> [ParticipantInfo] {
         try await fetchShare(zone).participants.compactMap { p in
             guard p.role != .owner, let id = p.userIdentity.userRecordID?.recordName else { return nil }
-            return ParticipantInfo(userID: id, permission: permission(p.permission), accepted: p.acceptanceStatus == .accepted)
+            // UNVERIFIED(U33): a person the owner invited is a .privateUser; someone who used a public link is a .publicUser.
+            let name = p.userIdentity.nameComponents.map { PersonNameComponentsFormatter().string(from: $0) }
+                ?? p.userIdentity.lookupInfo?.emailAddress ?? p.userIdentity.lookupInfo?.phoneNumber
+            return ParticipantInfo(userID: id, permission: permission(p.permission), accepted: p.acceptanceStatus == .accepted,
+                                   invited: p.role == .privateUser, displayName: name)
         }
+    }
+
+    @discardableResult
+    func addParticipant(lookup: String, to zone: ZoneRef, permission: SharePermission) async throws -> UserID {
+        guard zone.owner == (try await currentUser()) else { throw BackendError.notOwner(zone) }
+        let share = try await fetchShare(zone)
+        let text = lookup.trimmingCharacters(in: .whitespaces)
+        // UNVERIFIED(U31): an email or phone with no iCloud user fails the lookup (we show "isn't using iCloud").
+        let participant: CKShare.Participant
+        do {
+            participant = text.contains("@") ? try await container.shareParticipant(forEmailAddress: text)
+                                             : try await container.shareParticipant(forPhoneNumber: text)
+        } catch {
+            let mapped = CKErrorMapper.map(error)
+            throw mapped.isTransient ? mapped : BackendError.lookupFailed(text)
+        }
+        participant.permission = ckPermission(permission)
+        share.addParticipant(participant)
+        do {
+            let (saved, deleted) = try await container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
+            try check(saved, zone: zone); try check(deleted, zone: zone)
+        } catch { throw CKErrorMapper.map(error, zone: zone) }
+        return participant.userIdentity.userRecordID?.recordName ?? text
+    }
+
+    /// The hub's share and the container, for Apple's sharing sheet (UICloudSharingController) in the group screen.
+    func sharingContext(for zone: ZoneRef) async throws -> (CKShare, CKContainer) {
+        (try await fetchShare(zone), container)
     }
 
     func addParticipant(_ user: UserID, to zone: ZoneRef, permission: SharePermission) async throws {

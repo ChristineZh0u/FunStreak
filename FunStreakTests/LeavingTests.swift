@@ -15,15 +15,9 @@ final class LeavingTests: XCTestCase {
         let a = phone("A"), b = phone("B"), c = phone("C")
         let (gid, _) = a.makeGroup(done: 2)
         try await a.sharing.shareGroup(gid)
-        _ = try await b.sharing.join(try await a.sharing.inviteLink(gid))
-        await converge([a, b], rounds: 2)
-        try await a.sharing.approve(gid, user: "B")
-        await converge([a, b])
+        try await invite(b, to: gid, by: a, cloud: cloud)
         clock.advance(days: 1)
-        _ = try await c.sharing.join(try await a.sharing.inviteLink(gid))
-        await converge([a, b, c], rounds: 2)
-        try await a.sharing.approve(gid, user: "C")
-        await converge([a, b, c], rounds: 8)
+        try await invite(c, to: gid, by: a, cloud: cloud, with: [b])
         XCTAssertEqual(c.group(gid)?.remote?.role, .member)
         return (a, b, c, gid)
     }
@@ -83,10 +77,7 @@ final class LeavingTests: XCTestCase {
         let (g2, _) = a.makeGroup(name: "Two", habit: "Read", emoji: "📚")
         try await a.sharing.shareGroup(g1)
         try await a.sharing.shareGroup(g2)
-        _ = try await b.sharing.join(try await a.sharing.inviteLink(g2))
-        await converge([a, b], rounds: 2)
-        try await a.sharing.approve(g2, user: "B")
-        await converge([a, b])
+        try await invite(b, to: g2, by: a, cloud: cloud)
         a.update { $0.results.append(DayResult(memberID: AppData.meID, habitID: $0.habits[0].id, day: a.today, status: .done,
                                                updatedAt: clock.date, timeZoneID: Phone.tz.identifier)) }
         // B leaves group two. A's group one, A's habits and A's results are untouched.
@@ -99,11 +90,13 @@ final class LeavingTests: XCTestCase {
         XCTAssertTrue(zones.contains { $0.name.hasPrefix("m-\(g1.uuidString.lowercased())") })
     }
 
-    func testAPendingJoinerCanCancel() async throws {
+    func testAnInviteeCanCancelBeforeTheOwnersPhoneSetsThemUp() async throws {
         let a = phone("A"), b = phone("B")
         let (gid, _) = a.makeGroup()
         try await a.sharing.shareGroup(gid)
-        _ = try await b.sharing.join(try await a.sharing.inviteLink(gid))
+        cloud.directory[email("B")] = "B"
+        try await a.sharing.invite(gid, lookup: email("B"))
+        _ = try await b.sharing.acceptInvite(URL(string: a.group(gid)!.remote!.hubShareURL!)!)
         try await b.sharing.leaveGroup(gid)
         XCTAssertNil(b.group(gid))
         XCTAssertNil(cloud.zones.keys.first { $0.owner == "B" })
@@ -160,12 +153,9 @@ final class LeavingTests: XCTestCase {
         // They still see each other.
         XCTAssertEqual(Set(c.group(gid)!.remote!.acceptedZones.map(\.owner)), ["B"])
 
-        // The new owner can invite, and a member can let the newcomer in.
+        // The new owner can invite. C was re-added to the new hub, so C adds the newcomer too.
         let d = phone("D")
-        _ = try await d.sharing.join(try await b.sharing.inviteLink(gid))
-        await converge([b, c, d], rounds: 2)
-        try await c.sharing.approve(gid, user: "D")
-        await converge([b, c, d], rounds: 8)
+        try await invite(d, to: gid, by: b, cloud: cloud, with: [c])
         XCTAssertEqual(d.group(gid)?.remote?.role, .member)
     }
 
@@ -183,7 +173,6 @@ final class LeavingTests: XCTestCase {
         let a = phone("A")
         let (gid, _) = a.makeGroup()
         try await a.sharing.shareGroup(gid)
-        _ = try await a.sharing.inviteLink(gid)
         XCTAssertFalse(cloud.zones.isEmpty)
         try await a.sharing.leaveGroup(gid)
         XCTAssertTrue(cloud.zones.isEmpty)
@@ -217,8 +206,7 @@ final class LeavingTests: XCTestCase {
         let other = phone("Z")
         let (zg, _) = b.makeGroup(name: "Mine")
         try await b.sharing.shareGroup(zg)
-        _ = try await other.sharing.join(try await b.sharing.inviteLink(zg))
-        await converge([b, other], rounds: 2)
+        try await invite(other, to: zg, by: b, cloud: cloud, rounds: 2)
 
         try await b.sharing.deleteAllSharedData()
         XCTAssertTrue(b.data.groups.allSatisfy { $0.remote == nil })

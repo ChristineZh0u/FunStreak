@@ -16,7 +16,6 @@ struct CloudKitAccountStatus: ICloudStatusProviding {
 struct GroupsView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showingNew = false
-    @State private var showingJoin = false
 
     /// Shown first-run, before anyone tries to share: iCloud is needed for real groups, not for my own habits.
     private var needsICloud: Bool { model.cloudEnabled && (model.cloudStatus == .noAccount || model.cloudStatus == .restricted) }
@@ -53,47 +52,10 @@ struct GroupsView: View {
             .navigationDestination(for: FriendGroup.ID.self) { GroupDetailView(groupID: $0) }
             .navigationDestination(isPresented: $showingNew) { GroupEditor() }
             .toolbar {
-                if model.cloudEnabled {
-                    Menu {
-                        Button(tr("New group"), systemImage: "plus") { showingNew = true }
-                        Button(tr("Join a group"), systemImage: "link") { showingJoin = true }
-                            .disabled(!model.canShare)
-                    } label: { Image(systemName: "plus") }
-                        .accessibilityLabel(tr("New group"))
-                } else {
-                    Button { showingNew = true } label: { Image(systemName: "plus") }
-                        .accessibilityLabel(tr("New group"))
-                }
+                // To join a group, someone invites you: tapping their invitation opens the app (no paste-a-link field).
+                Button { showingNew = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel(tr("New group"))
             }
-            .sheet(isPresented: $showingJoin) { JoinGroupSheet() }
-        }
-    }
-}
-
-/// Paste the link someone sent. (Tapping the link in Messages does the same through iOS.)
-struct JoinGroupSheet: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var link = ""
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section(tr("Paste the link you were sent")) {
-                    TextField(tr("Link"), text: $link).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button(tr("Paste from clipboard")) { link = UIPasteboard.general.string ?? "" }
-                }
-                Section {
-                    Button(tr("Join")) {
-                        Task { if await model.joinGroup(link: link) != nil { dismiss() } }
-                    }
-                    .disabled(link.trimmingCharacters(in: .whitespaces).isEmpty || model.sharingBusy)
-                }
-                if let error = model.sharingError { Section { Text(error).foregroundStyle(.orange) } }
-            }
-            .navigationTitle(tr("Join a group"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } } }
         }
     }
 }
@@ -108,7 +70,7 @@ struct GroupRow: View {
             VStack(alignment: .leading) {
                 Text(verbatim: group.name).font(.headline)
                 if group.remote?.role == .joiner {
-                    Text(group.remote?.joinState == .declined ? tr("Not accepted") : tr("Waiting to be let in"))
+                    Text(group.remote?.joinState == .declined ? tr("Invitation removed") : tr("Joining…"))
                         .font(.caption).foregroundStyle(.secondary)
                 } else if group.remote?.endedReason != nil {
                     Text(group.remote?.endedReason == .removed ? SharingTexts.removedNotice : SharingTexts.endedNotice)
@@ -129,7 +91,7 @@ struct GroupDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let groupID: FriendGroup.ID
     @State private var pretendName = ""
-    @State private var inviteURL: URL?
+    @State private var sharingSheet: SharingContext?
     @State private var confirmLeave = false
     @State private var confirmEnd = false
     @State private var removing: Membership?
@@ -175,8 +137,9 @@ struct GroupDetailView: View {
                 .frame(maxWidth: .infinity)
             }
 
-            let pending = group.members.filter { $0.state == .pending }
-            if !pending.isEmpty && ended == nil {
+            // Pretend (local) groups only. Real groups have no approval step: being invited is the approval.
+            let pending = group.members.filter { $0.state == .pending && $0.isDemo }
+            if !pending.isEmpty && ended == nil && group.remote == nil {
                 Section(tr("Requests to join")) {
                     ForEach(pending) { m in
                         HStack {
@@ -225,6 +188,11 @@ struct GroupDetailView: View {
                 ForEach(group.members.filter { pendingRemovals.contains($0.memberID) }) { m in
                     Label(tr("\(m.displayName): removal pending"), systemImage: "hourglass").font(.caption).foregroundStyle(.secondary)
                 }
+                // On the hub share but not in yet. Just names, no ranking.
+                ForEach(remote?.invitedNames ?? [], id: \.self) { name in
+                    Label(name.isEmpty ? tr("Invited, not joined yet") : tr("\(name): invited, not joined yet"),
+                          systemImage: "envelope").font(.caption).foregroundStyle(.secondary)
+                }
             } header: {
                 Text(tr("Members"))
             } footer: {
@@ -269,6 +237,10 @@ struct GroupDetailView: View {
             }
         } message: { Text(SharingTexts.removeMessage) }
         .task(id: group.remote?.roster) { await loadPendingRemovals(group) }
+        .sheet(item: $sharingSheet, onDismiss: { Task { await model.syncGroups(force: true) } }) { ctx in
+            CloudSharingSheet(share: ctx.share, container: ctx.container, title: ctx.title) { }
+                .ignoresSafeArea()
+        }
     }
 
     @ViewBuilder private func sharingSection(_ group: FriendGroup, isOwner: Bool) -> some View {
@@ -291,16 +263,22 @@ struct GroupDetailView: View {
                 }
             }
         } else if isOwner {
+            let full = (group.remote?.roster.filter { $0.state == .approved || $0.state == .pending }.count ?? 0) >= GroupSharing.maxMembers
             Section {
-                Button(tr("Invite someone")) { Task { inviteURL = await model.inviteLink(groupID) } }
-                    .disabled(model.sharingBusy)
-                if let inviteURL {
-                    ShareLink(item: inviteURL, message: Text(tr("Join my group in Fun Streak"))) {
-                        Label(tr("Send the link"), systemImage: "square.and.arrow.up")
-                    }
+                Button(tr("Invite people"), systemImage: "person.badge.plus") {
+                    Task { sharingSheet = await model.sharingContext(group: groupID) }
                 }
+                .disabled(!model.canShare || model.sharingBusy || full)
             } footer: {
-                Text(tr("Send this link to one person. It stops working after they ask to join."))
+                if !model.canShare { Text(tr("Inviting people needs iCloud. Sign in to iCloud in Settings.")) }
+                else if full { Text(tr("A group can have up to 20 people.")) }
+                else { Text(tr("Only people you invite can join. A forwarded link does not work for anyone else.")) }
+            }
+        } else {
+            Section {
+                ShareLink(item: tr("Can you invite someone to our Fun Streak group “\(group.name)”? Only the owner can invite people.")) {
+                    Label(tr("Ask the owner to invite someone"), systemImage: "bubble.left")
+                }
             }
         }
     }
@@ -328,7 +306,7 @@ struct GroupDetailView: View {
     }
 }
 
-/// What a joiner sees before someone lets them in (D2): only the name and how many people are in it.
+/// What an invitee sees in the moment between accepting and the owner's phone setting them up (§19).
 struct PendingGroupView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
@@ -339,11 +317,11 @@ struct PendingGroupView: View {
             Text(verbatim: group.emoji).font(.system(size: 72))
             Text(verbatim: group.name).font(.title.bold())
             if group.remote?.joinState == .declined {
-                Label(tr("The group did not let you in."), systemImage: "xmark.circle").multilineTextAlignment(.center)
+                Label(tr("The owner removed your invitation."), systemImage: "xmark.circle").multilineTextAlignment(.center)
             } else {
-                Label(tr("Waiting for someone in the group to let you in."), systemImage: "hourglass").multilineTextAlignment(.center)
+                Label(tr("Joining the group. This finishes when the owner's phone is online."), systemImage: "hourglass").multilineTextAlignment(.center)
             }
-            Button(group.remote?.joinState == .declined ? SharingTexts.forgetButton : tr("Cancel request"), role: .destructive) {
+            Button(group.remote?.joinState == .declined ? SharingTexts.forgetButton : tr("Cancel"), role: .destructive) {
                 Task { await model.leaveGroup(group.id); dismiss() }
             }
             .buttonStyle(.bordered)

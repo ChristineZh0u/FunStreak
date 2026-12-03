@@ -49,6 +49,22 @@
         }
       }
     },
+    "%@: invited, not joined yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: invited, not joined yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：已邀请，还没加入"
+          }
+        }
+      }
+    },
     "%@: removal pending": {
       "localizations": {
         "en": {
@@ -767,6 +783,22 @@
         }
       }
     },
+    "A group can have up to 20 people.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A group can have up to 20 people."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一个小组最多 20 人。"
+          }
+        }
+      }
+    },
     "A month where you hit the target keeps your streak.": {
       "localizations": {
         "en": {
@@ -1003,6 +1035,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "已批准"
+          }
+        }
+      }
+    },
+    "Ask the owner to invite someone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask the owner to invite someone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请创建者邀请别人"
           }
         }
       }
@@ -1345,6 +1393,22 @@
         }
       }
     },
+    "Can you invite someone to our Fun Streak group “%@”? Only the owner can invite people.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can you invite someone to our Fun Streak group “%@”? Only the owner can invite people."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你能邀请别人加入我们的 Fun Streak 小组“%@”吗？只有创建者可以邀请。"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "en": {
@@ -1373,22 +1437,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消休息"
-          }
-        }
-      }
-    },
-    "Cancel request": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancel request"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "取消申请"
           }
         }
       }
@@ -2483,6 +2531,22 @@
         }
       }
     },
+    "Invitation removed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitation removed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请已取消"
+          }
+        }
+      }
+    },
     "Invite family": {
       "localizations": {
         "en": {
@@ -2499,66 +2563,82 @@
         }
       }
     },
-    "Invite someone": {
+    "Invite people": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invite someone"
+            "value": "Invite people"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "邀请朋友"
+            "value": "邀请别人"
           }
         }
       }
     },
-    "Join": {
+    "Invited, not joined yet": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join"
+            "value": "Invited, not joined yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加入"
+            "value": "已邀请，还没加入"
           }
         }
       }
     },
-    "Join a group": {
+    "Inviting people needs iCloud. Sign in to iCloud in Settings.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join a group"
+            "value": "Inviting people needs iCloud. Sign in to iCloud in Settings."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加入小组"
+            "value": "邀请别人需要 iCloud。请在“设置”里登录 iCloud。"
           }
         }
       }
     },
-    "Join my group in Fun Streak": {
+    "Joining the group. This finishes when the owner's phone is online.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join my group in Fun Streak"
+            "value": "Joining the group. This finishes when the owner's phone is online."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "来加入我在趣味打卡里的小组"
+            "value": "正在加入小组。创建者的手机联网后就完成。"
+          }
+        }
+      }
+    },
+    "Joining…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joining…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加入…"
           }
         }
       }
@@ -2703,22 +2783,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "要离开小组吗？"
-          }
-        }
-      }
-    },
-    "Link": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Link"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "链接"
           }
         }
       }
@@ -3123,22 +3187,6 @@
         }
       }
     },
-    "Not accepted": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not accepted"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未被接受"
-          }
-        }
-      }
-    },
     "Not due today": {
       "localizations": {
         "en": {
@@ -3317,6 +3365,38 @@
         }
       }
     },
+    "Only people you invite can join. A forwarded link does not work for anyone else.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only people you invite can join. A forwarded link does not work for anyone else."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有你邀请的人能加入。转发的链接对别人没用。"
+          }
+        }
+      }
+    },
+    "Only the group owner can invite people.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the group owner can invite people."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有小组创建者可以邀请别人。"
+          }
+        }
+      }
+    },
     "Or type your own": {
       "localizations": {
         "en": {
@@ -3345,38 +3425,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "其他"
-          }
-        }
-      }
-    },
-    "Paste from clipboard": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paste from clipboard"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从剪贴板粘贴"
-          }
-        }
-      }
-    },
-    "Paste the link you were sent": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paste the link you were sent"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "粘贴别人发给你的链接"
           }
         }
       }
@@ -3793,38 +3841,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看所有群组"
-          }
-        }
-      }
-    },
-    "Send the link": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send the link"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "发送链接"
-          }
-        }
-      }
-    },
-    "Send this link to one person. It stops working after they ask to join.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send this link to one person. It stops working after they ask to join."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "把这个链接发给一个人。对方申请加入后，链接就失效。"
           }
         }
       }
@@ -4341,22 +4357,6 @@
         }
       }
     },
-    "The group did not let you in.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The group did not let you in."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "小组没有让你加入。"
-          }
-        }
-      }
-    },
     "The group sees only the reason unless you share the note.": {
       "localizations": {
         "en": {
@@ -4369,6 +4369,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "除非你分享备注，群组只会看到原因。"
+          }
+        }
+      }
+    },
+    "The owner removed your invitation.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The owner removed your invitation."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建者取消了你的邀请。"
           }
         }
       }
@@ -4437,6 +4453,22 @@
         }
       }
     },
+    "This invitation is for someone else. Ask the group owner to invite you.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invitation is for someone else. Ask the group owner to invite you."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个邀请是发给别人的。请让小组创建者邀请你。"
+          }
+        }
+      }
+    },
     "This leaves every group and deletes your shared data from iCloud. Copies other members already have on their phones can stay until their phones sync.": {
       "localizations": {
         "en": {
@@ -4481,6 +4513,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "与另一次休息重叠。"
+          }
+        }
+      }
+    },
+    "This person isn't using iCloud with that email or phone. Try another one.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This person isn't using iCloud with that email or phone. Try another one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个人没有用这个邮箱或手机号登录 iCloud。换一个试试。"
           }
         }
       }
@@ -4791,22 +4839,6 @@
         }
       }
     },
-    "Waiting for someone in the group to let you in.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting for someone in the group to let you in."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "等待小组里的人让你加入。"
-          }
-        }
-      }
-    },
     "Waiting for the group": {
       "localizations": {
         "en": {
@@ -4819,22 +4851,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待群组回复"
-          }
-        }
-      }
-    },
-    "Waiting to be let in": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting to be let in"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "等待被允许加入"
           }
         }
       }

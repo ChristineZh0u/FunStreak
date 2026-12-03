@@ -17,7 +17,9 @@ extension GroupSharing {
     /// (UNVERIFIED(U9): how a participant leaves).
     func leaveCloud(_ r: RemoteGroup, deleteHub: Bool) async {
         try? await backend.deleteZone(r.myZone)
-        for door in r.doorZones { try? await backend.deleteZone(door) }
+        for inbox in r.inboxes ?? [] { try? await backend.deleteZone(inbox) }     // owner: invitees' inboxes
+        if let inbox = r.inbox { try? await backend.leave(zone: inbox) }         // invitee: my inbox at the owner
+        for door in r.doorZones { try? await backend.deleteZone(door) }          // legacy public doors (before §19)
         if let door = r.doorZone { try? await backend.leave(zone: door) }
         for z in r.acceptedZones { try? await backend.leave(zone: z) }
         if let hub = r.hubZone {
@@ -52,8 +54,12 @@ extension GroupSharing {
         entry.leftDay = day(in: entry.timeZoneID)
         try await backend.save([RecordDraft(zone: hub, name: Names.roster(user), kind: Kind.roster, payload: SharedCodec.encode(entry))])
         try await backend.removeParticipant(user, from: hub)
-        for door in r.doorZones { try? await backend.removeParticipant(user, from: door) }
-        editRemote(id) { rr in rr.roster = rr.roster.map { $0.userID == user ? entry : $0 } }
+        let inbox = ZoneRef(name: GroupZones.inbox(id, user: user), owner: r.myUserID)
+        if (r.inboxes ?? []).contains(inbox) { try? await backend.deleteZone(inbox) }
+        editRemote(id) { rr in
+            rr.roster = rr.roster.map { $0.userID == user ? entry : $0 }
+            rr.inboxes?.removeAll { $0 == inbox }
+        }
         try await reconcileGroup(id)      // removes them from my own zone and writes my receipt
     }
 
@@ -78,8 +84,8 @@ extension GroupSharing {
     func endGroup(_ id: UUID) async throws {
         guard let r = remote(of: id), r.role == .owner, let hub = r.hubZone else { throw SharingError.notOwner }
         try await backend.save([RecordDraft(zone: hub, name: Names.end, kind: Kind.end, payload: SharedCodec.encode(EndPayload(at: now())))])
-        for door in r.doorZones { try? await backend.deleteZone(door) }
-        editRemote(id) { $0.endedReason = .ended }
+        for z in r.doorZones + (r.inboxes ?? []) { try? await backend.deleteZone(z) }
+        editRemote(id) { $0.endedReason = .ended; $0.doorZones = []; $0.inboxes = [] }
     }
 
     /// A member sees the end marker: leave the cloud, keep the group on the phone as it was.
@@ -191,7 +197,7 @@ extension GroupSharing {
         var roster: [RosterEntry] = []
         for var e in r.roster {
             switch e.state {
-            case .pending, .declined: continue                 // the old doors are gone, they have to ask again
+            case .pending, .declined: continue                 // their inbox was the old owner's: the new owner invites them again
             case .approved where e.userID == oldHub.owner && oldHub.owner != me:
                 e.state = .left                                 // the previous owner left; but not when I am re-creating my own hub
                 e.leftDay = today
@@ -215,6 +221,7 @@ extension GroupSharing {
             g.remote?.hubZone = hub
             g.remote?.hubShareURL = url.absoluteString
             g.remote?.doorZones = []
+            g.remote?.inboxes = []
             g.remote?.roster = roster
         }
     }

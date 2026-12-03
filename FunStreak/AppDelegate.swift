@@ -2,7 +2,7 @@ import CloudKit
 import SwiftUI
 import UIKit
 
-/// A tapped share link delivered by iOS. The app then asks to join the group (UNVERIFIED(U13): needs a TestFlight build to try).
+/// A tapped invitation delivered by iOS (after its own "Join?" prompt). The app accepts it (UNVERIFIED(U13), U26 for a cold launch).
 final class ShareLinkInbox: ObservableObject {
     static let shared = ShareLinkInbox()
     @Published var url: URL?

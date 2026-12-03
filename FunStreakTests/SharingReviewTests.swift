@@ -14,10 +14,7 @@ final class SharingReviewTests: XCTestCase {
         let a = phone("A"), b = phone("B")
         let (gid, run) = a.makeGroup(done: 2)
         try await a.sharing.shareGroup(gid)
-        _ = try await b.sharing.join(try await a.sharing.inviteLink(gid))
-        await converge([a, b], rounds: 2)
-        try await a.sharing.approve(gid, user: "B")
-        await converge([a, b], rounds: 3)
+        try await invite(b, to: gid, by: a, cloud: cloud)
         return (a, b, gid, run)
     }
 
@@ -100,36 +97,15 @@ final class SharingReviewTests: XCTestCase {
         _ = a
     }
 
-    // 6: a door vandal deletes the Decision; the owner rewrites it so the joiner still gets in
-    func test06_ownerRewritesDeletedDecision() async throws {
-        let a = phone("A"), b = phone("B"), vandal = phone("V")
-        let (gid, _) = a.makeGroup()
-        try await a.sharing.shareGroup(gid)
-        let link = try await a.sharing.inviteLink(gid)
-        _ = try await b.sharing.join(link)
-        let door = try await vandal.backend.acceptShare(link)   // vandal also holds the open door
-        await converge([a], rounds: 2)
-        try await a.sharing.approve(gid, user: "B")
-        await converge([a], rounds: 2)
-        // The vandal deletes A's Decision for B before B reads it.
-        try await vandal.backend.sync()
-        try await vandal.backend.delete([Names.decision("B")], in: door)
-        // A notices it is missing and rewrites it; B then gets in.
-        await converge([a, b], rounds: 4)
-        XCTAssertEqual(b.group(gid)?.remote?.role, .member)
-    }
-
     // 8: a hub announce from a non-successor is ignored
     func test08_nonSuccessorAnnounceIgnored() async throws {
         // A owns, B (older) and C (younger) are members. A leaves. C must not win by pre-announcing.
         let a = phone("A"), b = phone("B"), c = phone("C")
         let (gid, _) = a.makeGroup()
         try await a.sharing.shareGroup(gid)
-        _ = try await b.sharing.join(try await a.sharing.inviteLink(gid))
-        await converge([a, b], rounds: 2); try await a.sharing.approve(gid, user: "B"); await converge([a, b], rounds: 3)
+        try await invite(b, to: gid, by: a, cloud: cloud)
         clock.advance(days: 1)
-        _ = try await c.sharing.join(try await a.sharing.inviteLink(gid))
-        await converge([a, b, c], rounds: 2); try await a.sharing.approve(gid, user: "C"); await converge([a, b, c], rounds: 4)
+        try await invite(c, to: gid, by: a, cloud: cloud, with: [b])
         try await a.sharing.leaveGroup(gid)
         await converge([b, c], rounds: 8)
         // B (older) is the successor; C must defer to B.
@@ -223,7 +199,6 @@ final class SharingReviewTests: XCTestCase {
         let a = phone("A")
         let (gid, _) = a.makeGroup()
         try await a.sharing.shareGroup(gid)
-        _ = try await a.sharing.inviteLink(gid)
         // A zone A owns that its local backend forgot about (e.g. after a cache loss).
         let orphan = try await a.backend.ensureZone("orphan-zone")
         _ = orphan

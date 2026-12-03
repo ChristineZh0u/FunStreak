@@ -262,8 +262,9 @@ struct RosterEntry: Codable, Hashable {
     var joinedAt: Date
     var joinDay: LocalDay
     var timeZoneID: String
-    var doorZone: String?         // the door the request came through, so the answer goes back there
     var leftDay: LocalDay?
+    /// Invite-only groups: the private inbox the owner opened for this invitee (state `.pending` until their hello).
+    var inboxURL: String?
 }
 
 /// What this phone needs to remember about a group that is shared through iCloud.
@@ -279,8 +280,16 @@ struct RemoteGroup: Codable, Hashable {
     var hubShareURL: String?
     var myZone: ZoneRef
     var myShareURL: String
-    var doorZone: ZoneRef?        // a joiner: the door I came in through
-    var doorZones: [ZoneRef] = [] // the owner: the doors I opened
+    /// Legacy (public-link doors, before invite-only): kept only so an upgraded phone can delete old doors / drop an old
+    /// pending join. Never set by current code.
+    var doorZone: ZoneRef?
+    var doorZones: [ZoneRef] = []
+    /// Owner: the private inboxes opened for invitees. Invitee: the inbox opened for me. (Optional: absent in old data.)
+    var inboxes: [ZoneRef]?
+    var inbox: ZoneRef?
+    /// People invited on the hub who have not joined yet (pending acceptance, or accepted but not set up), for the
+    /// "Invited, not joined yet" list. No ranking.
+    var invitedNames: [String]?
     var acceptedZones: [ZoneRef] = []
     var roster: [RosterEntry] = []
     /// How many syncs in a row have not shown the hub. A destructive inference (hand-off, "I was removed") only fires

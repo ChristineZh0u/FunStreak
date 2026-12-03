@@ -7,11 +7,8 @@ import Foundation
 enum Kind {
     static let group = "group"
     static let roster = "roster"
-    static let doorInfo = "doorInfo"
-    static let joinRequest = "joinRequest"
-    static let decision = "decision"
-    static let approval = "approval"
-    static let decline = "decline"
+    /// An invitee's hello in their private inbox: their name and member-zone link (invite-only groups, §19).
+    static let hello = "hello"
     static let memberCard = "memberCard"
     static let heartbeat = "heartbeat"
     static let link = "link"
@@ -65,20 +62,17 @@ enum UserKey {
 /// UNVERIFIED(U14): CloudKit accepts these zone names.
 enum GroupZones {
     static func hub(_ gid: UUID) -> String { "hub-\(gid.uuidString.lowercased())" }
-    static func door(_ gid: UUID, token: String) -> String { "door-\(gid.uuidString.lowercased())-\(token)" }
+    /// A private, read-write inbox the owner opens for one invitee, so they can send their member-zone link.
+    static func inbox(_ gid: UUID, user: UserID) -> String { "inbox-\(gid.uuidString.lowercased())-\(UserKey.hex(user))" }
     static func member(_ gid: UUID, user: UserID) -> String { "m-\(gid.uuidString.lowercased())-\(UserKey.hex(user))" }
 }
 
 enum Names {
     static let group = "group"
-    static let doorInfo = "door"
     static let card = "card"
     static let heartbeat = "heartbeat"
     static func roster(_ u: UserID) -> String { "roster-\(UserKey.hex(u))" }
-    static func request(_ u: UserID) -> String { "req-\(UserKey.hex(u))" }
-    static func decision(_ u: UserID) -> String { "dec-\(UserKey.hex(u))" }
-    static func approval(_ u: UserID) -> String { "appr-\(UserKey.hex(u))" }
-    static func decline(_ u: UserID) -> String { "decl-\(UserKey.hex(u))" }
+    static func hello(_ u: UserID) -> String { "hello-\(UserKey.hex(u))" }
     static func link(_ habit: UUID) -> String { "link-\(habit.uuidString.lowercased())" }
     static func result(_ habit: UUID, _ day: LocalDay) -> String { "res-\(habit.uuidString.lowercased())-\(day)" }
     static func flame(_ day: LocalDay) -> String { "flame-\(day)" }
@@ -99,33 +93,12 @@ struct GroupInfo: Codable, Equatable {
     var ownerUserID: String
 }
 
-/// All a person sees through a door link before they are let in.
-struct DoorInfo: Codable, Equatable {
-    var groupID: String
-    var name: String
-    var emoji: String
-    var memberCount: Int
-}
-
+/// An invitee's hello, written into the private inbox the owner opened for them.
 struct JoinRequest: Codable, Equatable {
     var userID: String
     var name: String
     var shareURL: String
     var timeZoneID: String
-}
-
-/// The owner's answer, written into the door zone where the joiner can read it.
-struct Decision: Codable, Equatable {
-    var userID: String
-    var approved: Bool
-    var hubURL: String?
-}
-
-/// A vote written by an approved member into their own zone. `userID` is the person being let in.
-struct Vote: Codable, Equatable {
-    var userID: String
-    var by: String
-    var at: Date
 }
 
 struct MemberCard: Codable, Equatable {
@@ -229,28 +202,26 @@ enum OwnerSuccession {
 }
 
 /// Pure rules for letting someone in (plan D2, review points 18-19).
+/// Pure rules for invite-only groups (§19): being invited by the owner IS the approval.
 enum JoinDecisionRules {
-    struct Ballot: Equatable {
-        var by: UserID
-        var at: Date
-        var allow: Bool
-    }
-
-    /// The earliest ballot decides. If two are at the same time, a "no" wins (safer).
-    static func decide(_ ballots: [Ballot]) -> Bool? {
-        ballots.min { a, b in a.at != b.at ? a.at < b.at : (!a.allow && b.allow) }?.allow
-    }
-
-    /// A vote counts only if it sits in the zone of an approved member, was created and last changed by that same
-    /// member (the server says so), and names that member as its author. Nobody can vote with someone else's name.
-    static func isValidVote(record: BackendRecord, vote: Vote, approved: Set<UserID>) -> Bool {
-        let owner = record.zone.owner
-        return approved.contains(owner) && record.creator == owner && record.lastModifiedBy == owner && vote.by == owner
-    }
-
-    /// A join request counts only if the person who wrote it is the person it names.
+    /// A hello counts only if the person who wrote it is the person it names (the server sets creator and modifier).
     static func isGenuine(request: JoinRequest, record: BackendRecord) -> Bool {
         record.creator == request.userID && record.lastModifiedBy == request.userID
+    }
+
+    /// A hello counts only from the inbox the owner opened for that very person.
+    static func isHello(record: BackendRecord, request: JoinRequest, groupOwner: UserID, inboxName: String) -> Bool {
+        record.kind == Kind.hello && record.zone.owner == groupOwner && record.zone.name == inboxName
+            && isGenuine(request: request, record: record)
+    }
+
+    /// Who should be a read-only participant of MY member zone: the group owner, and every person the owner's roster
+    /// lists as approved who has also ACCEPTED the owner's hub share. A person still pending acceptance is not added
+    /// yet, and nobody can get in by a roster entry alone (the owner must have invited them on the hub).
+    static func membersToAdd(roster: [RosterEntry], hubParticipants: [ParticipantInfo], owner: UserID, me: UserID) -> Set<UserID> {
+        let acceptedOnHub = Set(hubParticipants.filter { $0.accepted && $0.invited }.map(\.userID))
+        let approved = roster.filter { $0.state == .approved && acceptedOnHub.contains($0.userID) }.map(\.userID)
+        return Set(approved + [owner]).subtracting([me])
     }
 
     /// A member's own result (including a "saved" day) is honoured only when the record lives in that member's zone

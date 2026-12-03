@@ -371,7 +371,7 @@ Reset Development, deploy the schema, start fresh groups. Production schema chan
 | # | Decision |
 |---|---|
 | D1 | A member's day is final at their local end of day + 36 h; then a missing result is a miss. 3 local days without heartbeat → inactive, greyed, not counted; counts again from the next full day after returning. |
-| D2 | New joiners are pending and see only group name and member count until a member or the owner taps Allow. Phones add participants only for approved requests. Links close after the first join; share a new link any time. |
+| D2 | **Replaced by §19 (invite-only).** Was: new joiners are pending and see only group name and member count until a member or the owner taps Allow. Phones add participants only for approved requests. Links close after the first join; share a new link any time. |
 | D3 | When the owner leaves, the group passes to the oldest remaining member, who rebuilds the hub from cached rosters. "End group" is an explicit action. |
 | D4 | An anonymous FlameDay ledger per group (date, counted members, complete). The leaver's zone and results are deleted. The leave confirmation says so in both languages. |
 | D5 | Not a Kids-category app. Approval is the control. A child's shared data is stated plainly. Legal review is an open item before App Store release. |
@@ -699,3 +699,69 @@ Checked by `BreakModelTests.testBreakDaysNeverCountTowardTheStreak`: a 20-day st
 day gives 21; on a break day the card and hero show the ice flame and "excused", never done, and the day is not at
 risk. Today a check-in ON a break day does count as a done day (it adds one); documented by
 `testCheckInOnABreakDayCountsAsDoneToday`, not changed.
+
+## 19. Invite-only groups (v2.9, replaces D2 and the door flow)
+
+Groups now work like an Apple Shared Album: only people the owner invites can join. Being invited IS the approval.
+There is no public link, no door zone, no join request, no Allow / Decline and no "Join a group" paste field.
+
+### 19.1 Flow
+
+1. **Owner invites.** Group screen → **Invite people** opens Apple's sharing sheet (`UICloudSharingController`) for the
+   existing hub share. Permissions offered: private + read-only only (`availablePermissions = [.allowPrivate,
+   .allowReadOnly]`), and `publicPermission = .none`. iOS looks the person up by Apple ID email or phone and sends the
+   invitation by Messages or Mail. Choice of API: Apple's sample [sample-cloudkit-sharing](https://github.com/apple/sample-cloudkit-sharing)
+   wraps `UICloudSharingController` for SwiftUI; the controller takes an existing `CKShare`, which fits our one-share-per-zone
+   hub. `ShareLink` + `CKShareTransferRepresentation` mainly suits creating a new share from a record; its doc page could
+   not be fetched here, so this is UNVERIFIED(U34).
+2. **Invitee taps the link.** iOS asks "Join?", then opens the app (`userDidAcceptCloudKitShareWith`, and
+   `connectionOptions.cloudKitShareMetadata` on a cold launch, U26). `GroupSharing.acceptInvite` checks the link is a
+   hub (`hub-…`, an old door link is refused as `notAGroupInvite`), accepts it, reads the owner's group record, and makes
+   the invitee's own member zone. A person the owner did not add is refused by the server: a forwarded link does nothing.
+3. **Owner's phone sets them up.** When it sees an invited participant who has ACCEPTED the hub and is not in the roster,
+   it opens a private read-write **inbox** zone `inbox-<group>-<user>` for that one person, adds them, and writes a
+   `pending` roster entry with the inbox link. The invitee is read-only on the hub, so this is the only way to hand back
+   their member-zone link while keeping every pointer owner-verified.
+4. **Hello.** The invitee writes a `hello` record (chosen name, member-zone link, time zone) into their inbox. The owner
+   accepts it only if the record lives in the inbox made for that person and was created and last changed by them. The
+   roster entry becomes `approved`; the inbox is deleted.
+5. **Members add the person.** Each member adds to its own zone, read-only, exactly
+   `JoinDecisionRules.membersToAdd`: approved in the owner's roster AND invited + accepted on the hub. Someone still
+   pending acceptance is not added. The `lastModifiedBy`, owner-verification and peek-before-accept checks stay.
+6. **Removing.** The owner removes the person from the hub (the app's Remove, or Apple's sheet). The owner's phone sees a
+   roster member who is no longer on the hub (and whose zone still exists) and marks them `removed`; every member then
+   removes them from its own zone and writes the removal receipt as before. A member who left deletes their zone and is
+   handled by the existing two-sync "left" rule.
+7. **Non-owners** see **Ask the owner to invite someone**: a share sheet with plain text and no link.
+8. **Limit:** 20 people (approved + pending). The roster count is checked before `invite`; the sheet button is disabled
+   when full.
+9. **"Invited, not joined yet"**: names (or the email/phone) from the hub participants who are not approved yet. No
+   ranking.
+
+### 19.2 Migration
+
+- An old pending request made through a door (`role == .joiner` with a `doorZone`) is dropped on load and on reconcile.
+- An owner deletes any old `doorZones` on its next sync. Old join-request and decision records are never read.
+- `RemoteGroup.doorZone` / `doorZones` stay in the model only as legacy fields for this cleanup.
+
+### 19.3 Errors
+
+- Unknown person: "This person isn't using iCloud with that email or phone. Try another one." (`lookupFailed`).
+- Forwarded link: "This invitation is for someone else. Ask the group owner to invite you." (`notInvited`).
+- No iCloud: the Invite button is off and its footer says inviting needs iCloud.
+
+### 19.4 Tests
+
+`InviteJoinTests`: the rule; invited person joins with no approval step; forwarded link refused; members add only
+after acceptance; only the owner invites (also at the backend); unknown email; 20-person cap; removal through the hub;
+an invite removed before accepting; old door records ignored and deleted; old pending door request dropped; old public
+link is not a group invite; hello in someone else's name ignored; pointer to someone else's zone refused; invitee cannot
+write into the hub. `ModelSharingTests`: unknown-email message, forwarded-invite message, cold-launch accept, old door
+request dropped on load.
+
+### 19.5 Not verified / choices to revisit
+
+- U31-U34 in `UNVERIFIED.md`. Until a device run, the fake is the only evidence.
+- The owner's phone must be online once after the invitee accepts (to open the inbox and read the hello). Until then
+  the invitee sees "Joining the group".
+- Approving or declining an exception across phones is still local-only (unchanged).

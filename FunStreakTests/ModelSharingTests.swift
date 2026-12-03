@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 @testable import FunStreak
 
@@ -61,17 +62,14 @@ final class ModelSharingTests: XCTestCase {
         await a.refreshCloudStatus(); await b.refreshCloudStatus()
         let shared = await a.shareGroup(g.id)
         XCTAssertTrue(shared)
-        let linkOpt = await a.inviteLink(g.id)
-        let link = try XCTUnwrap(linkOpt)
-        let joined = await b.joinGroup(url: link)
+        cloud.directory[email("B")] = "B"
+        let invited = await a.invite(group: g.id, lookup: email("B"))
+        XCTAssertEqual(invited, "B")
+        let link = try XCTUnwrap(a.group(g.id)?.remote?.hubShareURL.flatMap(URL.init(string:)))
+        let joined = await b.acceptInvite(url: link)
         XCTAssertEqual(joined, g.id)
         b.setLinked(group: g.id, habit: read.id, true)         // B links its own, different habit
-        await settle([a, b], rounds: 2)
-
-        let waiting = try XCTUnwrap(a.group(g.id)!.members.first { $0.userID == "B" })
-        XCTAssertEqual(waiting.state, .pending)
-        await a.castVote(group: g.id, member: waiting.memberID, allow: true)
-        await settle([a, b])
+        await settle([a, b])                                    // no Allow step: being invited is the approval
         XCTAssertEqual(b.group(g.id)?.remote?.role, .member)
 
         // A checks in on A's phone; B sees it on B's phone, with A's habit name and emoji.
@@ -144,13 +142,67 @@ final class ModelSharingTests: XCTestCase {
         XCTAssertEqual(a.data.results.filter { $0.memberID == AppData.meID }.count, 1)
     }
 
-    // MARK: Link handling
+    // MARK: Invitations
 
-    func testAPastedLinkThatIsNotALinkIsRefused() async {
+    func testAnUnknownEmailSaysThePersonIsNotOnICloud() async {
         let (a, _) = model("A")
-        let id = await a.joinGroup(link: "not a link")
+        let run = a.addHabit(name: "Run", emoji: "🏃")
+        let g = a.addGroup(name: "Family", habitIDs: [run.id], demoMembers: [])
+        _ = await a.shareGroup(g.id)
+        let id = await a.invite(group: g.id, lookup: "nobody@example.com")
         XCTAssertNil(id)
-        XCTAssertNotNil(a.sharingError)
+        XCTAssertEqual(a.sharingError, tr("This person isn't using iCloud with that email or phone. Try another one."))
+    }
+
+    func testAForwardedInvitationIsRefusedWithAClearMessage() async throws {
+        let (a, _) = model("A"), (c, _) = model("C")
+        let run = a.addHabit(name: "Run", emoji: "🏃")
+        let g = a.addGroup(name: "Family", habitIDs: [run.id], demoMembers: [])
+        _ = await a.shareGroup(g.id)
+        let link = try XCTUnwrap(a.group(g.id)?.remote?.hubShareURL.flatMap(URL.init(string:)))
+        let id = await c.acceptInvite(url: link)
+        XCTAssertNil(id)
+        XCTAssertTrue(c.data.groups.isEmpty)
+        XCTAssertEqual(c.sharingError, tr("This invitation is for someone else. Ask the group owner to invite you."))
+    }
+
+    /// Cold launch: iOS hands the share to the scene before the screen exists. The inbox keeps the link, so the screen
+    /// still gets it when it starts listening (UNVERIFIED(U26) on a device), and a fresh model accepts it.
+    func testColdLaunchAcceptStillJoins() async throws {
+        let (a, _) = model("A")
+        let run = a.addHabit(name: "Run", emoji: "🏃")
+        let g = a.addGroup(name: "Family", habitIDs: [run.id], demoMembers: [])
+        _ = await a.shareGroup(g.id)
+        cloud.directory[email("B")] = "B"
+        _ = await a.invite(group: g.id, lookup: email("B"))
+        let link = try XCTUnwrap(a.group(g.id)?.remote?.hubShareURL.flatMap(URL.init(string:)))
+
+        ShareLinkInbox.shared.url = link                        // delivered before anyone listens
+        var delivered: URL?
+        let sub = ShareLinkInbox.shared.$url.compactMap { $0 }.sink { delivered = $0 }
+        sub.cancel()
+        ShareLinkInbox.shared.url = nil
+        XCTAssertEqual(delivered, link)
+
+        let (b, _) = model("B")                                 // a brand-new model, as after launch
+        let joined = await b.acceptInvite(url: try XCTUnwrap(delivered))
+        XCTAssertEqual(joined, g.id)
+        await settle([a, b])
+        XCTAssertEqual(b.group(g.id)?.remote?.role, .member)
+    }
+
+    func testOldDoorRequestsAreDroppedOnLoad() {
+        var d = AppData()
+        let door = ZoneRef(name: "door-x", owner: "A")
+        let me = ZoneRef(name: "m-x", owner: "B")
+        d.groups = [FriendGroup(name: "Old", createdAt: clock.date, createdDay: LocalDay(clock.date, in: Phone.tz), members: [],
+                                remote: RemoteGroup(myUserID: "B", ownerUserID: "A", role: .joiner, joinState: .requested,
+                                                    myZone: me, myShareURL: "", doorZone: door))]
+        let repo = InMemoryRepository()
+        try? repo.save(d)
+        let m = AppModel(repository: repo, calculator: StreakCalculator(calendar: calendar), nightStore: InMemoryNightStore(),
+                         screenTime: NoScreenTime(), now: { self.clock.date }, backend: nil)
+        XCTAssertTrue(m.data.groups.isEmpty)
     }
 
     func testJoiningTheSameGroupTwiceSaysSo() async throws {
@@ -158,13 +210,12 @@ final class ModelSharingTests: XCTestCase {
         let run = a.addHabit(name: "Run", emoji: "🏃")
         let g = a.addGroup(name: "Family", habitIDs: [run.id], demoMembers: [])
         _ = await a.shareGroup(g.id)
-        let urlOpt = await a.inviteLink(g.id)
-        let url = try XCTUnwrap(urlOpt)
-        let first = await b.joinGroup(url: url)
+        cloud.directory[email("B")] = "B"
+        _ = await a.invite(group: g.id, lookup: email("B"))
+        let url = try XCTUnwrap(a.group(g.id)?.remote?.hubShareURL.flatMap(URL.init(string:)))
+        let first = await b.acceptInvite(url: url)
         XCTAssertNotNil(first)
-        let url2Opt = await a.inviteLink(g.id)
-        let url2 = try XCTUnwrap(url2Opt)
-        let second = await b.joinGroup(url: url2)
+        let second = await b.acceptInvite(url: url)
         XCTAssertNil(second)
         XCTAssertEqual(b.sharingError, tr("You are already in this group."))
     }

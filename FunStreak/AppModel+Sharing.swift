@@ -122,8 +122,14 @@ extension AppModel {
         switch error {
         case BackendError.offline, BackendError.rateLimited: return tr("You are offline. Try again when you are back online.")
         case BackendError.quota: return tr("Your iCloud storage is full. Free up space to keep sharing.")
-        case BackendError.notInvited, BackendError.invalidShareURL, SharingError.noDoorInfo:
+        case BackendError.notInvited:
+            return tr("This invitation is for someone else. Ask the group owner to invite you.")
+        case BackendError.invalidShareURL, SharingError.noGroupInfo, SharingError.notAGroupInvite:
             return tr("This link does not work any more. Ask for a new one.")
+        case BackendError.lookupFailed:
+            return tr("This person isn't using iCloud with that email or phone. Try another one.")
+        case SharingError.groupFull: return tr("A group can have up to 20 people.")
+        case SharingError.notOwner: return tr("Only the group owner can invite people.")
         case SharingError.alreadyInGroup: return tr("You are already in this group.")
         case BackendError.notSignedIn: return tr("Sign in to iCloud in Settings to use groups. Your own habits still work.")
         default: return tr("Something went wrong with iCloud. Try again later.")
@@ -153,24 +159,18 @@ extension AppModel {
         return ok != nil
     }
 
-    @MainActor
-    func inviteLink(_ id: UUID) async -> URL? { await perform { try await $0.inviteLink(id) } }
-
-    /// Joins with the text of a link (pasted, or delivered by iOS when a link is tapped).
+    /// Owner only: adds a person by iCloud email or phone (tests and the spike; the app uses Apple's sharing sheet).
     @MainActor
     @discardableResult
-    func joinGroup(link: String) async -> UUID? {
-        guard let url = URL(string: link.trimmingCharacters(in: .whitespacesAndNewlines)), url.scheme?.hasPrefix("http") == true else {
-            sharingError = tr("This link does not work any more. Ask for a new one.")
-            return nil
-        }
-        return await joinGroup(url: url)
+    func invite(group id: UUID, lookup: String) async -> UserID? {
+        await perform { try await $0.invite(id, lookup: lookup.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
 
+    /// An invitation the person tapped (delivered by iOS, also on a cold launch). Being invited is the approval.
     @MainActor
     @discardableResult
-    func joinGroup(url: URL) async -> UUID? {
-        let id = await perform { try await $0.join(url) }
+    func acceptInvite(url: URL) async -> UUID? {
+        let id = await perform { try await $0.acceptInvite(url) }
         if id != nil { await syncGroups(force: true) }
         return id
     }
@@ -204,22 +204,6 @@ extension AppModel {
     func isRemovalPending(group id: UUID, user: String) async -> Bool {
         guard let sharing else { return false }
         return await sharing.removalPending(id, user: user)
-    }
-
-    /// Allow or decline a person who asked to join a shared group. Returns false for a local (pretend) group.
-    func vote(group id: UUID, member: UUID, allow: Bool) -> Bool {
-        guard let g = group(id), g.remote != nil, g.members.first(where: { $0.memberID == member })?.userID != nil else { return false }
-        Task { @MainActor in await castVote(group: id, member: member, allow: allow) }
-        return true
-    }
-
-    @MainActor
-    func castVote(group id: UUID, member: UUID, allow: Bool) async {
-        guard let user = group(id)?.members.first(where: { $0.memberID == member })?.userID else { return }
-        _ = await perform { sharing in
-            allow ? try await sharing.approve(id, user: user) : try await sharing.decline(id, user: user)
-        }
-        await syncGroups(force: true)
     }
 
     /// Everything the Groups tab needs to know before it offers sharing.

@@ -11,8 +11,10 @@ enum SharingError: Error, Equatable {
     case notShared
     case notOwner
     case notAMember
-    case noDoorInfo
+    case noGroupInfo
     case alreadyInGroup
+    case notAGroupInvite     // a link that is not a group hub (for example an old public "door" link)
+    case groupFull
 }
 
 /// Group sharing on top of `SharingBackend` (docs/SHARING_PLAN.md §3.4). It never talks to CloudKit directly.
@@ -92,64 +94,58 @@ final class GroupSharing {
         try await publishMine(id)
     }
 
-    /// Opens a new door and returns its link. The door closes itself after the first person asks to join (plan D2).
-    func inviteLink(_ id: UUID) async throws -> URL {
-        guard let g = group(id), let r = g.remote else { throw SharingError.notShared }
+    /// Owner only: invites a person by their iCloud email address or phone number, as a read-only participant of the
+    /// hub. They get nothing until they open the hub link (the app's sharing sheet sends it by Messages or Mail).
+    /// Being invited IS the approval (§19). Throws `.lookupFailed` when nobody uses iCloud with that address.
+    @discardableResult
+    func invite(_ id: UUID, lookup: String) async throws -> UserID {
+        guard let r = remote(of: id), let hub = r.hubZone else { throw SharingError.notShared }
         guard r.role == .owner else { throw SharingError.notOwner }
-        let token = String(UUID().uuidString.prefix(8)).lowercased()
-        let door = try await backend.ensureZone(GroupZones.door(id, token: token))
-        let url = try await backend.createShare(zone: door, publicPermission: .readWrite, title: g.name)
-        let info = DoorInfo(groupID: id.uuidString, name: g.name, emoji: g.emoji,
-                            memberCount: r.roster.filter { $0.state == .approved }.count)
-        try await backend.save([RecordDraft(zone: door, name: Names.doorInfo, kind: Kind.doorInfo, payload: SharedCodec.encode(info))])
-        editRemote(id) { $0.doorZones.append(door) }
-        return url
+        let members = r.roster.filter { $0.state == .approved || $0.state == .pending }.count
+        guard members < GroupSharing.maxMembers else { throw SharingError.groupFull }
+        return try await backend.addParticipant(lookup: lookup, to: hub, permission: .readOnly)
     }
 
-    // MARK: Joining
+    static let maxMembers = 20
 
-    /// Opens a door link and asks to join. The person sees only the group's name and size until someone lets them in.
+    // MARK: Joining (an invitee opens the hub link)
+
+    /// Accepts an invitation. Only a hub share whose owner added me can be accepted (anyone else is refused by the
+    /// server: a forwarded link does not work). Then my own member zone is made; the owner's phone opens a private inbox
+    /// for me, where I leave my member-zone link (see `reconcileJoiner`).
     @discardableResult
-    func join(_ url: URL) async throws -> UUID {
+    func acceptInvite(_ url: URL) async throws -> UUID {
         let me = try await backend.currentUser()
-        let door = try await backend.acceptShare(url)
-        var info = await doorInfo(door)
-        if info == nil { try await backend.sync(); info = await doorInfo(door) }   // UNVERIFIED(U12): records can arrive a moment after accept
-        guard let info, let gid = UUID(uuidString: info.groupID) else { throw SharingError.noDoorInfo }
+        // Look before accepting: only a hub is a group invitation (an old public "door" link is not).
+        if let peeked = try? await backend.peekShare(url), !peeked.name.hasPrefix("hub-") { throw SharingError.notAGroupInvite }
+        let hub = try await backend.acceptShare(url)                 // throws .notInvited for a non-invited person
+        guard hub.name.hasPrefix("hub-") else { try? await backend.leave(zone: hub); throw SharingError.notAGroupInvite }
+        var info = groupInfo(in: await backend.records(in: hub), hub: hub)
+        if info == nil { try await backend.sync(); info = groupInfo(in: await backend.records(in: hub), hub: hub) }  // U12
+        guard let info, let gid = UUID(uuidString: info.groupID), GroupZones.hub(gid) == hub.name else {
+            throw SharingError.noGroupInfo
+        }
         if group(gid) != nil { throw SharingError.alreadyInGroup }
         let mine = try await backend.ensureZone(GroupZones.member(gid, user: me))
-        let myURL = try await backend.createShare(zone: mine, publicPermission: .none, title: info.name)
-        let request = JoinRequest(userID: me, name: displayName(), shareURL: myURL.absoluteString, timeZoneID: timeZone.identifier)
-        try await backend.save([RecordDraft(zone: door, name: Names.request(me), kind: Kind.joinRequest, payload: SharedCodec.encode(request))])
+        let myURL: URL
+        if let existing = await backend.shareURL(for: mine) { myURL = existing }
+        else { myURL = try await backend.createShare(zone: mine, publicPermission: .none, title: info.name) }
         let stamp = now()
         let membership = Membership(memberID: AppData.meID, name: AppData.me.name, joinedAt: stamp, joinDay: today, state: .pending,
                                     userID: me, timeZoneID: timeZone.identifier)
         let g = FriendGroup(id: gid, name: Limits.clean(info.name, max: 40), emoji: Limits.emoji(info.emoji, fallback: "👨‍👩‍👧"),
-                            createdAt: stamp, createdDay: today,
-                            members: [membership],
-                            remote: RemoteGroup(myUserID: me, ownerUserID: door.owner, role: .joiner, joinState: .requested,
-                                                myZone: mine, myShareURL: myURL.absoluteString, doorZone: door))
+                            createdAt: stamp, createdDay: today, members: [membership],
+                            remote: RemoteGroup(myUserID: me, ownerUserID: hub.owner, role: .joiner, joinState: .requested,
+                                                hubZone: hub, hubShareURL: url.absoluteString,
+                                                myZone: mine, myShareURL: myURL.absoluteString))
         store.update { $0.groups.append(g) }
+        try? await reconcileJoiner(gid)
         return gid
     }
 
-    private func doorInfo(_ door: ZoneRef) async -> DoorInfo? {
-        await backend.records(in: door).first { $0.name == Names.doorInfo && $0.lastModifiedBy == door.owner }
-            .flatMap { SharedCodec.decode($0.payload) }
-    }
-
-    // MARK: Letting people in
-
-    /// Allow: writes my vote into my own zone. The owner's phone acts on it at the next `reconcile()`.
-    func approve(_ id: UUID, user: UserID) async throws { try await vote(id, user: user, allow: true) }
-
-    func decline(_ id: UUID, user: UserID) async throws { try await vote(id, user: user, allow: false) }
-
-    private func vote(_ id: UUID, user: UserID, allow: Bool) async throws {
-        guard let r = remote(of: id), r.role != .joiner else { throw SharingError.notAMember }
-        let v = Vote(userID: user, by: r.myUserID, at: now())
-        let (kind, name) = allow ? (Kind.approval, Names.approval(user)) : (Kind.decline, Names.decline(user))
-        try await backend.save([RecordDraft(zone: r.myZone, name: name, kind: kind, payload: SharedCodec.encode(v))])
+    /// The group's info as the hub's owner wrote it (nobody else's write counts).
+    private func groupInfo(in records: [BackendRecord], hub: ZoneRef) -> GroupInfo? {
+        records.first { $0.name == Names.group && $0.lastModifiedBy == hub.owner }.flatMap { SharedCodec.decode($0.payload) }
     }
 
     // MARK: Reconcile
@@ -172,41 +168,55 @@ final class GroupSharing {
         if r.role == .joiner { try await reconcileJoiner(id) } else { try await reconcileMember(id) }
     }
 
+    /// An invitee who accepted the hub. The owner's phone sees the acceptance, writes a roster entry for me with a
+    /// private inbox, and I leave my hello (name and member-zone link) there. Once the roster says approved I am in.
     private func reconcileJoiner(_ id: UUID) async throws {
         guard let r = remote(of: id) else { return }
-        // The hub URL may already be saved from a previous pass, even if the owner has since deleted the door.
-        var hubURLText = r.hubShareURL
-        if hubURLText == nil, let door = r.doorZone, Set(await backend.visibleZones()).contains(door) {
-            // Only the owner's own answer counts: a joiner can write into the door too (review point 18).
-            let records = await backend.records(in: door)
-            if let rec = records.first(where: { $0.name == Names.decision(r.myUserID) && $0.lastModifiedBy == door.owner }),
-               let decision: Decision = SharedCodec.decode(rec.payload) {
-                if !decision.approved { editRemote(id) { $0.joinState = .declined }; return }
-                hubURLText = decision.hubURL
-                // Remember the answer, then leave the door so nobody keeps a way to write into the owner's zones.
-                editRemote(id) { $0.hubShareURL = decision.hubURL }
-                try? await backend.leave(zone: door)
-                editRemote(id) { $0.doorZone = nil }
-            }
+        // Legacy: a request made through an old public door link. That flow is gone; drop it quietly.
+        if r.doorZone != nil {
+            if let door = r.doorZone { try? await backend.leave(zone: door) }
+            store.update { $0.groups.removeAll { $0.id == id } }
+            return
         }
-        guard let hubURLText, let url = URL(string: hubURLText) else { return }   // no answer yet
-        // Check whose zone the link points to BEFORE accepting, so a forged link brings in nothing (review point 10).
-        let peeked = try? await backend.peekShare(url)
-        guard peeked == nil || peeked?.owner == r.ownerUserID else { throw BackendError.other("hub owner mismatch") }
-        let hub = try await backend.acceptShare(url)
-        guard hub.owner == r.ownerUserID else { try? await backend.leave(zone: hub); throw BackendError.other("hub owner mismatch") }
-        editGroup(id) { g in
-            g.remote?.role = .member
-            g.remote?.joinState = .approved
-            g.remote?.hubZone = hub
-            if let m = g.members.firstIndex(where: \.isMe) {
-                g.members[m].state = .approved
-                g.members[m].joinedAt = now()
-                g.members[m].joinDay = today
+        guard let hub = r.hubZone else { return }
+        guard Set(await backend.visibleZones()).contains(hub) else { return }     // not synced yet, or uninvited later
+        let mineInRoster = await backend.records(in: hub).compactMap { rec -> RosterEntry? in
+            guard rec.kind == Kind.roster, rec.lastModifiedBy == hub.owner else { return nil }
+            return SharedCodec.decode(rec.payload)
+        }.first { $0.userID == r.myUserID }
+        guard let entry = mineInRoster else { return }                           // the owner's phone has not caught up
+
+        switch entry.state {
+        case .removed, .declined:
+            editRemote(id) { $0.joinState = .declined }
+        case .pending:
+            guard let text = entry.inboxURL, let url = URL(string: text) else { return }
+            let expected = GroupZones.inbox(id, user: r.myUserID)
+            // Look first: the inbox must be the owner's, made for me (a forged pointer brings in nothing).
+            if let peeked = try? await backend.peekShare(url), peeked != ZoneRef(name: expected, owner: hub.owner) { return }
+            let inbox = try await backend.acceptShare(url)
+            guard inbox == ZoneRef(name: expected, owner: hub.owner) else { try? await backend.leave(zone: inbox); return }
+            editRemote(id) { $0.inbox = inbox }
+            let hello = JoinRequest(userID: r.myUserID, name: displayName(), shareURL: r.myShareURL, timeZoneID: timeZone.identifier)
+            try await backend.save([RecordDraft(zone: inbox, name: Names.hello(r.myUserID), kind: Kind.hello,
+                                                payload: SharedCodec.encode(hello))])
+        case .approved:
+            if let inbox = r.inbox { try? await backend.leave(zone: inbox) }
+            editGroup(id) { g in
+                g.remote?.role = .member
+                g.remote?.joinState = .approved
+                g.remote?.inbox = nil
+                if let m = g.members.firstIndex(where: \.isMe) {
+                    g.members[m].state = .approved
+                    g.members[m].joinedAt = now()
+                    g.members[m].joinDay = entry.joinDay
+                }
             }
+            try await backend.sync()
+            try await reconcileMember(id)
+        case .left:
+            return
         }
-        try await backend.sync()
-        try await reconcileMember(id)
     }
 
     func memberZone(_ id: UUID, _ user: UserID) -> ZoneRef { ZoneRef(name: GroupZones.member(id, user: user), owner: user) }
@@ -272,8 +282,13 @@ final class GroupSharing {
         r.acceptedZones.removeAll { confirmedGone.contains($0) }
         r.zonesMissingOnce = missingNow
 
-        // 2. The owner reads its doors for new requests.
-        if isOwner { try await collectRequests(id, r: r, roster: &roster, changed: &changed) }
+        // 2. Who the owner invited on the hub (the source of truth for who may join). Read once; nil when offline, in
+        // which case nobody is added or removed this round.
+        let hubParticipants = try? await backend.participants(of: hub)
+        if isOwner, let hubParticipants {
+            try await processInvitees(id, r: &r, hubParticipants: hubParticipants, roster: &roster, changed: &changed,
+                                      visible: visibleNow)
+        }
 
         // 3. Accept the zones of approved members. A link that leads to a zone someone else owns is refused (review point 19).
         let accepted = Set(r.acceptedZones)
@@ -297,17 +312,6 @@ final class GroupSharing {
         }
         // A vanished accepted zone is NOT dropped here; step 1b removes it only after it is gone on two syncs (review point 4).
 
-        // 4. Votes from approved members, checked against forgery.
-        let approvedIDs = Set(roster.values.filter { $0.state == .approved }.map(\.userID))
-        var ballots: [UserID: [JoinDecisionRules.Ballot]] = [:]
-        for member in approvedIDs {
-            for rec in await backend.records(in: memberZone(id, member)) where rec.kind == Kind.approval || rec.kind == Kind.decline {
-                guard let v: Vote = SharedCodec.decode(rec.payload),
-                      JoinDecisionRules.isValidVote(record: rec, vote: v, approved: approvedIDs) else { continue }
-                ballots[v.userID, default: []].append(.init(by: member, at: v.at, allow: rec.kind == Kind.approval))
-            }
-        }
-
         // 4b. Ghost members: approved long ago but whose zone this phone has never been able to accept. After 14 days the
         // owner marks them left, so they stop holding a roster slot and showing in the UI (review point 18).
         if isOwner {
@@ -320,53 +324,33 @@ final class GroupSharing {
             }
         }
 
-        // 5. The owner lets people in or turns them down.
+        // 5. The owner publishes roster changes.
         if isOwner {
-            for var e in roster.values where e.state == .pending {
-                guard let allow = JoinDecisionRules.decide(ballots[e.userID] ?? []) else { continue }
-                e.state = allow ? .approved : .declined
-                e.joinDay = day(in: e.timeZoneID)
-                roster[e.userID] = e
-                changed.insert(e.userID)
-                if allow { try await backend.addParticipant(e.userID, to: hub, permission: .readOnly) }
-                if let doorName = e.doorZone, let door = r.doorZones.first(where: { $0.name == doorName }) {
-                    let d = Decision(userID: e.userID, approved: allow, hubURL: allow ? r.hubShareURL : nil)
-                    try await backend.save([RecordDraft(zone: door, name: Names.decision(e.userID), kind: Kind.decision, payload: SharedCodec.encode(d))])
-                }
-            }
             let drafts = changed.compactMap { roster[$0] }.map {
                 RecordDraft(zone: hub, name: Names.roster($0.userID), kind: Kind.roster, payload: SharedCodec.encode($0))
             }
             if !drafts.isEmpty { try await backend.save(drafts) }
-
-            // Rewrite a decided person's Decision if it is missing from a door that still exists: a door vandal can delete
-            // it, which would leave the joiner stuck (review points 6, 23). The joiner reads it, then the door is retired.
-            for e in roster.values where (e.state == .approved || e.state == .declined) {
-                guard let doorName = e.doorZone, let door = r.doorZones.first(where: { $0.name == doorName }) else { continue }
-                let records = await backend.records(in: door)
-                let present = records.contains { $0.name == Names.decision(e.userID) && $0.lastModifiedBy == me }
-                if !present {
-                    let d = Decision(userID: e.userID, approved: e.state == .approved, hubURL: e.state == .approved ? r.hubShareURL : nil)
-                    try await backend.save([RecordDraft(zone: door, name: Names.decision(e.userID), kind: Kind.decision, payload: SharedCodec.encode(d))])
-                }
-            }
         }
 
-        // 6. Every member adds the people who were let in to its own zone (idempotent, safe when several phones do it).
-        // Legit = the person who started the group, or someone an approved member voted for.
-        // Who should be a participant of my zone: the owner and everyone an approved member voted for. We keep a local
-        // set of who we have added, so we only hit the network when it must change (review point 19).
-        let wantParticipants = Set(roster.values
-            .filter { $0.state == .approved && $0.userID != me && ($0.userID == hub.owner || JoinDecisionRules.decide(ballots[$0.userID] ?? []) == true) }
-            .map(\.userID))
-        let knownParticipants = Set(r.myParticipants)
-        if wantParticipants != knownParticipants {
-            // The set changed: reconcile it against the server once.
-            let have = Set((try? await backend.participants(of: r.myZone).map(\.userID)) ?? Array(knownParticipants))
-            for userID in wantParticipants.subtracting(have) {
-                try await backend.addParticipant(userID, to: r.myZone, permission: .readOnly)
+        // 6. Every member adds to its own zone the people the owner let in: approved in the owner's roster AND accepted
+        // on the owner's hub share. Someone still pending acceptance is not added yet (§19). We keep a local set of who
+        // we have added, so we only hit the network when it must change (review point 19).
+        if let hubParticipants {
+            let wantParticipants = JoinDecisionRules.membersToAdd(roster: Array(roster.values), hubParticipants: hubParticipants,
+                                                                 owner: hub.owner, me: me)
+            let knownParticipants = Set(r.myParticipants)
+            if !wantParticipants.isSubset(of: knownParticipants) {
+                let have = Set((try? await backend.participants(of: r.myZone).map(\.userID)) ?? Array(knownParticipants))
+                for userID in wantParticipants.subtracting(have) {
+                    try await backend.addParticipant(userID, to: r.myZone, permission: .readOnly)
+                }
+                r.myParticipants = Array(wantParticipants.union(have))
             }
-            r.myParticipants = Array(wantParticipants.union(have))
+            // "Invited, not joined yet": on the hub but not (yet) an approved member. No ranking, just names.
+            let approvedIDs = Set(roster.values.filter { $0.state == .approved }.map(\.userID))
+            r.invitedNames = hubParticipants.filter { $0.invited && !approvedIDs.contains($0.userID) && $0.userID != me }
+                .map { p in Limits.clean(p.displayName ?? roster[p.userID]?.name ?? "", max: 40) }
+                .sorted()
         }
 
         // 6b. People who left or were removed lose access to my zone. For a removal I also write a receipt, so the owner can
@@ -383,55 +367,80 @@ final class GroupSharing {
             }
         }
 
-        if isOwner { try await retireDecidedDoors(id, r: remote(of: id) ?? r, roster: roster) }
+        // Legacy public-link doors from before invite-only: the owner deletes them; old requests in them are ignored.
+        if isOwner, !r.doorZones.isEmpty {
+            for door in r.doorZones { try? await backend.deleteZone(door) }
+            r.doorZones = []
+        }
 
         store.update { d in
             guard let i = d.groups.firstIndex(where: { $0.id == id }) else { return }
             d.groups[i].remote?.acceptedZones = r.acceptedZones
             d.groups[i].remote?.zonesMissingOnce = r.zonesMissingOnce
             d.groups[i].remote?.myParticipants = r.myParticipants
+            d.groups[i].remote?.invitedNames = r.invitedNames
+            d.groups[i].remote?.inboxes = r.inboxes
+            d.groups[i].remote?.doorZones = r.doorZones
             d.groups[i].remote?.roster = roster.values.sorted { ($0.joinedAt, $0.userID) < ($1.joinedAt, $1.userID) }
         }
         try await publishMine(id)
         await importRemote(id)
     }
 
-    /// Owner: read every open door. A request counts only if the person it names really wrote it (review point 18).
-    private func collectRequests(_ id: UUID, r: RemoteGroup, roster: inout [UserID: RosterEntry], changed: inout Set<UserID>) async throws {
-        for door in r.doorZones {
-            var firstJoin = false
-            for rec in await backend.records(in: door) where rec.kind == Kind.joinRequest {
-                guard let req: JoinRequest = SharedCodec.decode(rec.payload),
-                      JoinDecisionRules.isGenuine(request: req, record: rec), req.userID != r.myUserID else { continue }
-                if roster[req.userID] != nil { continue }
-                roster[req.userID] = RosterEntry(userID: req.userID, name: req.name, shareURL: req.shareURL, state: .pending,
-                                                 joinedAt: now(), joinDay: day(in: req.timeZoneID), timeZoneID: req.timeZoneID,
-                                                 doorZone: door.name)
-                changed.insert(req.userID)
-                firstJoin = true
-            }
-            _ = firstJoin   // the door is not closed here; it is deleted once the decision is read (decision D2, review point 1)
+    /// Owner: act on who is on the hub share.
+    /// - An invitee who ACCEPTED and is not in the roster yet: open a private inbox only they can write to, and list them
+    ///   as pending with the inbox link.
+    /// - A pending invitee who left their hello in that inbox (written by them, naming them): approve them with their
+    ///   member-zone link, and delete the inbox.
+    /// - A roster member who is no longer on the hub share (the owner removed them in the sharing sheet): removed.
+    private func processInvitees(_ id: UUID, r: inout RemoteGroup, hubParticipants: [ParticipantInfo],
+                                 roster: inout [UserID: RosterEntry], changed: inout Set<UserID>,
+                                 visible: Set<ZoneRef>) async throws {
+        let me = r.myUserID
+        let onHub = Dictionary(hubParticipants.map { ($0.userID, $0) }, uniquingKeysWith: { a, _ in a })
+        for p in hubParticipants where p.invited && p.accepted && p.userID != me && roster[p.userID] == nil {
+            let inbox = try await backend.ensureZone(GroupZones.inbox(id, user: p.userID))
+            let url: URL
+            if let existing = await backend.shareURL(for: inbox) { url = existing }
+            else { url = try await backend.createShare(zone: inbox, publicPermission: .none, title: "inbox") }
+            try await backend.addParticipant(p.userID, to: inbox, permission: .readWrite)
+            if !(r.inboxes ?? []).contains(inbox) { r.inboxes = (r.inboxes ?? []) + [inbox] }
+            roster[p.userID] = RosterEntry(userID: p.userID, name: Limits.clean(p.displayName ?? "", max: 40), shareURL: "",
+                                           state: .pending, joinedAt: now(), joinDay: today, timeZoneID: timeZone.identifier,
+                                           inboxURL: url.absoluteString)
+            changed.insert(p.userID)
         }
-    }
-
-    /// After a decision is written and the joiner has read it (they re-leave the door, so their request record stays but
-    /// their participation is gone), delete the door. Deleting the door, not `publicPermission = .none`, is the only safe
-    /// close: `.none` would drop the joiner before they read the decision (review point 1).
-    private func retireDecidedDoors(_ id: UUID, r: RemoteGroup, roster: [UserID: RosterEntry]) async throws {
-        for door in r.doorZones {
-            let records = await backend.records(in: door)
-            let requests = records.filter { $0.kind == Kind.joinRequest }
-            guard !requests.isEmpty else { continue }
-            // Every request in this door is decided, and the joiner has left (no non-owner participant remains).
-            let allDecided = requests.allSatisfy { req in
-                guard let r: JoinRequest = SharedCodec.decode(req.payload) else { return true }
-                return roster[r.userID].map { $0.state != .pending } ?? false
+        for var e in roster.values where e.state == .pending {
+            let inboxName = GroupZones.inbox(id, user: e.userID)
+            let inbox = ZoneRef(name: inboxName, owner: me)
+            for rec in await backend.records(in: inbox) where rec.kind == Kind.hello {
+                guard let hello: JoinRequest = SharedCodec.decode(rec.payload), hello.userID == e.userID,
+                      JoinDecisionRules.isHello(record: rec, request: hello, groupOwner: me, inboxName: inboxName),
+                      URL(string: hello.shareURL) != nil else { continue }
+                e.name = Limits.clean(hello.name, max: 40)
+                e.shareURL = hello.shareURL
+                e.timeZoneID = TimeZone(identifier: hello.timeZoneID) != nil ? hello.timeZoneID : e.timeZoneID
+                e.joinDay = day(in: e.timeZoneID)
+                e.state = .approved
+                e.inboxURL = nil
+                roster[e.userID] = e
+                changed.insert(e.userID)
+                try? await backend.deleteZone(inbox)
+                r.inboxes?.removeAll { $0 == inbox }
+                break
             }
-            let others = (try? await backend.participants(of: door).filter { $0.userID != r.myUserID }) ?? []
-            if allDecided && others.isEmpty {
-                try? await backend.deleteZone(door)
-                editRemote(id) { $0.doorZones.removeAll { $0 == door } }
-            }
+        }
+        // Removed in the sharing sheet: no longer a participant of the hub at all. A member who LEFT also drops off the
+        // hub, but they delete their own zone; that case is left to the two-sync "left" rule (step 1b), so only a person
+        // whose zone is still there (or who never set one up) counts as removed.
+        for var e in roster.values where (e.state == .approved || e.state == .pending) && e.userID != me && onHub[e.userID] == nil {
+            if e.state == .approved && !visible.contains(memberZone(id, e.userID)) { continue }
+            e.state = .removed
+            e.leftDay = day(in: e.timeZoneID)
+            roster[e.userID] = e
+            changed.insert(e.userID)
+            let inbox = ZoneRef(name: GroupZones.inbox(id, user: e.userID), owner: me)
+            if (r.inboxes ?? []).contains(inbox) { try? await backend.deleteZone(inbox); r.inboxes?.removeAll { $0 == inbox } }
         }
     }
 

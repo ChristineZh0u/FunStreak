@@ -77,3 +77,19 @@ func converge(_ phones: [Phone], rounds: Int = 6, file: StaticString = #filePath
         }
     }
 }
+
+/// The email the fake iCloud knows each test person by.
+func email(_ user: UserID) -> String { "\(user.lowercased())@example.com" }
+
+/// Invite-only (§19): the owner invites `joiner` by email, the joiner opens the hub link (iOS: "Join?" → the app), then
+/// everyone converges. Returns the hub link, so a test can forward it to someone else.
+@discardableResult
+func invite(_ joiner: Phone, to gid: UUID, by owner: Phone, cloud: InMemoryCloud, with others: [Phone] = [],
+            rounds: Int = 8, file: StaticString = #filePath, line: UInt = #line) async throws -> URL {
+    cloud.directory[email(joiner.user)] = joiner.user
+    try await owner.sharing.invite(gid, lookup: email(joiner.user))
+    let url = URL(string: owner.group(gid)!.remote!.hubShareURL!)!
+    _ = try await joiner.sharing.acceptInvite(url)
+    await converge([owner, joiner] + others, rounds: rounds, file: file, line: line)
+    return url
+}

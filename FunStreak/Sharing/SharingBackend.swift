@@ -45,9 +45,11 @@ struct ParticipantInfo: Hashable {
     var userID: UserID
     var permission: SharePermission
     var accepted: Bool
-    /// True when the owner added this person by user ID (a private participant). False when they joined by a public link.
+    /// True when the owner added this person (a private participant). False when they joined by a public link.
     /// Only invited participants survive the public permission being set to `.none`.
     var invited: Bool = false
+    /// A name or the email/phone the owner used, for "Invited, not joined yet". Nil when unknown.
+    var displayName: String? = nil
 }
 
 enum BackendAccountStatus: Equatable {
@@ -119,6 +121,11 @@ protocol SharingBackend: AnyObject {
     func participants(of zone: ZoneRef) async throws -> [ParticipantInfo]
     /// Owner only. Adding someone sends them nothing: they still need the URL (docs review point 4).
     func addParticipant(_ user: UserID, to zone: ZoneRef, permission: SharePermission) async throws
+    /// Owner only. Finds an iCloud user by email address or phone number and adds them as a private participant.
+    /// Throws `.lookupFailed` when nobody uses iCloud with that email or phone. In the app the system sharing sheet does
+    /// this; the method exists for tests and the spike. Returns the person's user ID.
+    @discardableResult
+    func addParticipant(lookup: String, to zone: ZoneRef, permission: SharePermission) async throws -> UserID
     func removeParticipant(_ user: UserID, from zone: ZoneRef) async throws
     /// Reads a share's metadata without accepting it: which zone it is and who owns it. Used to refuse a forged
     /// pointer before any of its data enters this phone (review point 10).

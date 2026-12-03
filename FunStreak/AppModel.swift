@@ -41,6 +41,8 @@ final class AppModel: ObservableObject, LocalStore {
         // empty AppData and overwrite the real file. Stay read-only until a later load works (review point 31).
         do {
             self.data = try repository.load()
+            // Invite-only (§19): a request still waiting at an old public door is dropped. Its owner deletes the door.
+            self.data.groups.removeAll { $0.remote?.role == .joiner && $0.remote?.doorZone != nil }
         } catch {
             self.data = AppData()
             self.loadFailed = true
@@ -848,7 +850,8 @@ final class AppModel: ObservableObject, LocalStore {
         }
     }
 
-    /// A pretend join request, so the approval step can be tried before sync exists.
+    /// A pretend join request in a local (pretend) group, so the app can be tried without iCloud. Real groups have no
+    /// approval step: being invited is the approval.
     func addPendingDemoMember(group id: FriendGroup.ID, name: String) {
         let m = Membership(memberID: UUID(), name: name, joinedAt: now(), joinDay: todayKey, state: .pending,
                            isDemo: true, timeZoneID: timeZone.identifier, heartbeatDays: [todayKey])
@@ -858,7 +861,7 @@ final class AppModel: ObservableObject, LocalStore {
     /// Allow: the person is in from now and counts from their next full day (D2). Their habits are the group's
     /// suggested goal if there is one, otherwise the same habits I linked (pretend people only).
     func approve(group id: FriendGroup.ID, member: UUID) {
-        if vote(group: id, member: member, allow: true) { return }
+        guard group(id)?.remote == nil else { return }
         let day = todayKey
         editGroup(id) { g in
             guard let i = g.members.firstIndex(where: { $0.memberID == member && $0.state == .pending }) else { return }
@@ -871,7 +874,7 @@ final class AppModel: ObservableObject, LocalStore {
     }
 
     func decline(group id: FriendGroup.ID, member: UUID) {
-        if vote(group: id, member: member, allow: false) { return }
+        guard group(id)?.remote == nil else { return }
         editGroup(id) { $0.members.removeAll { $0.memberID == member && $0.state == .pending } }
     }
 

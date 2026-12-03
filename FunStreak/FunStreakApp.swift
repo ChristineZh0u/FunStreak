@@ -47,10 +47,10 @@ struct RootView: View {
             MissedDaySheet(prompts: missed).environmentObject(model)
         }
         .onReceive(ShareLinkInbox.shared.$url.compactMap { $0 }) { url in
-            // A tapped invite link: ask to join, then show the Groups tab.
+            // A tapped invitation (iOS already asked "Join?"): accept it, then show the Groups tab.
             ShareLinkInbox.shared.url = nil
             tab = 1
-            Task { await model.joinGroup(url: url) }
+            Task { await model.acceptInvite(url: url) }
         }
         .environment(\.locale, (AppLanguage(rawValue: languageRaw) ?? .system).locale)
     }
