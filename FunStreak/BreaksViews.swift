@@ -125,7 +125,7 @@ struct EditBreakSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("Close")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(tr("Save")) { save() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Save")) { save() }.accessibilityIdentifier("edit-break-save") }
             }
             .confirmationDialog(tr("Cancel this break?"), isPresented: $confirmCancel, titleVisibility: .visible) {
                 Button(tr("Cancel break"), role: .destructive) { cancel() }

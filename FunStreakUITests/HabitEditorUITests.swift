@@ -8,6 +8,7 @@ final class HabitEditorUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud"]
+        dismissSystemAlerts()
         app.launch()
     }
 
@@ -81,15 +82,12 @@ final class HabitEditorUITests: XCTestCase {
 
         let choose = app.buttons["Choose apps to watch"]
         for _ in 0..<4 where !choose.isHittable { app.swipeUp() }
-        XCTAssertTrue(choose.waitForExistence(timeout: 5))
-        choose.tap()
-
         // The setup page opens on top of the editor.
         let setupBar = app.navigationBars["Screen Time check"]
-        XCTAssertTrue(setupBar.waitForExistence(timeout: 10))
+        XCTAssertTrue(choose.tapUntil { setupBar.exists }, "the Screen Time page did not open")
         // Try to get access. It fails here, and must say so without closing anything.
         let allow = app.buttons["Allow Screen Time access"]
-        XCTAssertTrue(allow.waitForExistence(timeout: 5))
+        XCTAssertTrue(allow.waitUntilHittable(timeout: 10))
         allow.tap()
         // Newer simulators show Apple's real Screen Time prompt. Turn it down (never enter a passcode): that is the failure path.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -100,16 +98,16 @@ final class HabitEditorUITests: XCTestCase {
         let problem = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Screen Time access was not granted'")).firstMatch
         XCTAssertTrue(problem.waitForExistence(timeout: 40))
         XCTAssertTrue(setupBar.exists)
-        // Back to the editor. A busy simulator can drop a tap, so retry a few times while the setup page is still up.
+        // Any late system prompt is out of the way before Back (the interruption monitor also handles one).
+        springboard.alerts.firstMatch.waitUntilGone(timeout: 5)
+        // Back to the editor with the real back button. A busy simulator can drop a tap, so tap until the editor shows.
         let editorBar = app.navigationBars["New habit"]
-        for _ in 0..<3 where !editorBar.exists {
-            let back = setupBar.buttons["BackButton"].exists ? setupBar.buttons["BackButton"] : setupBar.buttons.element(boundBy: 0)
-            if back.exists && back.isHittable { back.tap() }
-            if editorBar.waitForExistence(timeout: 8) { break }
-        }
+        let back = app.backButton(in: setupBar)
+        let backed = back.tapUntil { editorBar.exists && !setupBar.exists }
+        if !backed { print("TREE-DUMP-BEGIN\n\(app.debugDescription)\nTREE-DUMP-END") }
+        XCTAssertTrue(backed, "Back did not return to the editor")
 
         // Back in the editor with what was typed.
-        if !editorBar.waitForExistence(timeout: 5) { print("TREE-DUMP-BEGIN\n\(app.debugDescription)\nTREE-DUMP-END") }
         XCTAssertTrue(editorBar.exists)
         XCTAssertEqual(app.textFields["Sleep before 11pm"].value as? String, "Early bird")
         XCTAssertTrue(app.switches["Sleep habit"].exists)

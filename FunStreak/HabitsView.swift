@@ -295,7 +295,7 @@ struct PlanBreakSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(tr("Save")) { submit() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Save")) { submit() }.accessibilityIdentifier("plan-break-save") }
             }
         }
     }
