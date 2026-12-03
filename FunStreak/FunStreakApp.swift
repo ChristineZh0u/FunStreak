@@ -33,8 +33,10 @@ struct RootView: View {
     @EnvironmentObject private var model: AppModel
     /// The missed-day rows for this open; non-empty means the "did you forget?" sheet is showing.
     @State private var missed: [AppModel.MissedPrompt] = []
-    /// "No" to the groups question hides it until the next launch.
+    /// "No" to the groups question hides it until the app starts again (a new process).
     @State private var migrationDeclined = false
+    /// After Yes, the sheet stays open to show the result and the copy.
+    @State private var migrationShowingResult = false
 
     var body: some View {
         // Two tabs. History and groups are reached from Today (calendar button, family rows, "See all groups").
@@ -53,9 +55,10 @@ struct RootView: View {
         .task { await model.onBecameActive(); showMissedIfAny() }
         .onAppear { if tab != 0 && tab != 2 { tab = 0 } }       // an old Groups / History tab choice
         .sheet(item: $model.pendingSharedJoin) { p in SharedJoinSheet(pending: p).environmentObject(model) }
-        .sheet(isPresented: Binding(get: { model.needsGroupsMigrationAnswer && !migrationDeclined && model.pendingSharedJoin == nil },
-                                    set: { if !$0 { migrationDeclined = true } })) {
-            GroupsMigrationSheet(declined: $migrationDeclined).environmentObject(model)
+        .sheet(isPresented: Binding(get: { migrationShowingResult
+                                        || (model.needsGroupsMigrationAnswer && !migrationDeclined && model.pendingSharedJoin == nil) },
+                                    set: { if !$0 { if !migrationShowingResult { migrationDeclined = true }; migrationShowingResult = false } })) {
+            GroupsMigrationSheet(declined: $migrationDeclined, showingResult: $migrationShowingResult).environmentObject(model)
         }
         .sheet(isPresented: Binding(get: { !missed.isEmpty }, set: { if !$0 { missed = [] } })) {
             MissedDaySheet(prompts: missed).environmentObject(model)

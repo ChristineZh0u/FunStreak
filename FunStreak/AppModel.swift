@@ -63,6 +63,21 @@ final class AppModel: ObservableObject, LocalStore {
         try? repository.save(data)
     }
 
+    /// Like `commit`, but the change only reaches memory once it is on disk; a failed save throws and changes nothing.
+    /// The migration uses it so a step is never "done" in memory only (review M5a #9).
+    func commitOrThrow(_ change: (inout AppData) -> Void) throws {
+        guard !loadFailed else { throw CocoaError(.fileReadUnknown) }
+        var next = data
+        change(&next)
+        try repository.save(next)
+        data = next
+    }
+
+    /// True while the migration's cloud step runs, so a second start (launch plus Yes) waits its turn (review M5a #7).
+    var migrationRunning = false
+    /// Why the last migration step stopped (a failed save or backup), for the sheet and Settings. Nil when fine.
+    @Published var groupsMigrationError: String?
+
     /// Retries reading the file (call when the app becomes active). Clears `loadFailed` on success.
     func retryLoadIfNeeded() {
         guard loadFailed, let reloaded = try? repository.load() else { return }

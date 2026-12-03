@@ -357,7 +357,9 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
     func leave(zone: ZoneRef) async throws {
         _ = try await currentUser()
         // UNVERIFIED(M0-15): deleting the share record from the shared database is how a participant leaves.
-        _ = try await container.sharedCloudDatabase.deleteRecord(withID: shareID(zone))
+        // A share that is already gone maps to `.zoneNotFound`, so a retried leave (migration, review M5a #1) can finish.
+        do { _ = try await container.sharedCloudDatabase.deleteRecord(withID: shareID(zone)) }
+        catch { throw CKErrorMapper.map(error, zone: zone) }
         locked { zones.remove(zone); cache[zone] = nil; saveCache() }
     }
 

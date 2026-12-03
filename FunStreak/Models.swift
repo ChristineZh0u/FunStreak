@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 struct Habit: Identifiable, Codable, Hashable {
     var id = UUID()
@@ -254,7 +255,12 @@ struct AppData: Codable, Equatable {
         savesInitialized = try c.decodeIfPresent(Bool.self, forKey: .savesInitialized) ?? false
         // Absent in files from before shared streaks. One bad entry does not lose the others.
         sharedStreaks = (try? c.decodeIfPresent([Lenient<SharedStreak>].self, forKey: .sharedStreaks))?.compactMap(\.value) ?? []
-        groupsMigration = try? c.decodeIfPresent(GroupMigrationState.self, forKey: .groupsMigration)
+        // Damaged: start over (the backup is written again and the question asked again), and say so in the log (#12).
+        do { groupsMigration = try c.decodeIfPresent(GroupMigrationState.self, forKey: .groupsMigration) } catch {
+            groupsMigration = nil
+            Logger(subsystem: "FunStreak", category: "migration")
+                .error("Damaged groups migration state, starting over: \(String(describing: error), privacy: .public)")
+        }
     }
 }
 

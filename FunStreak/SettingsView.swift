@@ -33,6 +33,27 @@ struct SettingsView: View {
                     .campfireRow()
                 }
 
+                // The old people-groups: the saved copy, and a note while leaving them waits (review M5a #5, #18).
+                if model.groupsBackupURL != nil || model.groupsMigrationPending {
+                    Section {
+                        if model.groupsMigrationPending {
+                            Text(SharingTexts.migrationPendingNote).foregroundStyle(Theme.text)
+                            Button(tr("Try again")) { Task { await model.resumeGroupsMigration() } }
+                                .disabled(model.sharingBusy)
+                                .accessibilityIdentifier("migration-retry")
+                        }
+                        if let url = model.groupsBackupURL {
+                            ShareLink(item: url) { Label(tr("Saved copy of old groups"), systemImage: "square.and.arrow.up") }
+                        }
+                    } header: {
+                        Text(tr("Old groups")).foregroundStyle(Theme.textSecondary)
+                    } footer: {
+                        Text(tr("The copy has other people's names and results. It is deleted 90 days after your old groups are gone."))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                    .campfireRow()
+                }
+
                 // Developer only: never in a TestFlight or App Store (Release) build.
                 #if DEBUG
                 Section {
