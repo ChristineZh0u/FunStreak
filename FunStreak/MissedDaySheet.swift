@@ -73,6 +73,7 @@ struct MissedDaySheet: View {
                         .buttonStyle(.bordered)
                     Button(tr("Yes, I did it")) { model.backfillMissedDay(habit: p.habitID, day: p.day); answered.insert(p.id) }
                         .buttonStyle(.borderedProminent)
+                        .foregroundStyle(Theme.page)
                 }
                 saveButton(p)
                 // Explicit styles: in a List row, default-style buttons share the row as one tap target.

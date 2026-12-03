@@ -59,5 +59,5 @@ do not change, because they only see `SharingBackend`.
 | U42 | The campfire look on every restyled screen in light, dark, large text and Reduce Motion; the completion banner and its haptic | M2, M6 | device, or simulator screenshots when the Mac is free | screenshots only |
 
 ## UI consistency (ui-campfire branch)
-- Screenshots (light) taken for the habit editor only (cream rows verified). Dark-mode shots did not switch appearance via launch args, so dark mode of the restyled screens is unchecked. Settings, Repeat picker, Plan a break, missed-day sheet, Saves sheet, calendar and emoji picker have no screenshots yet.
-- `campfire.screen` accessibility id per screen was not added (identifier on a Form can propagate to its rows).
+- Light and dark screenshots of 12 screens were reviewed on the simulator (iPhone 17 Pro). Not covered: the Screen Time check page (Sleep habits need Screen Time access, unavailable in the simulator), largest Dynamic Type, Reduce Motion, the sharing sheet and alerts (system UI).
+- `campfire.screen` accessibility id per screen was not added (an identifier on a Form can spread to its rows).

@@ -359,6 +359,7 @@ struct SchedulePickerView: View {
                 Text(tr("Every N days")).tag(Kind.everyNDays)
             }
             .pickerStyle(.inline)
+            .campfireRow()
 
             switch kind {
             case .daily:
