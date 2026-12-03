@@ -1,0 +1,97 @@
+import SwiftUI
+
+/// Cream rounded container.
+struct CampfireCard<Content: View>: View {
+    var radius: CGFloat = Theme.Radius.card
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .padding(Theme.Space.l)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: radius).fill(Theme.card))
+    }
+}
+
+struct CampfireButtonStyle: ButtonStyle {
+    enum Kind { case primary, secondary, destructive }
+    var kind: Kind = .primary
+
+    func makeBody(configuration: Configuration) -> some View {
+        let fill: Color = switch kind {
+        case .primary: Theme.accent
+        case .secondary: Theme.row
+        case .destructive: Theme.danger.opacity(0.12)
+        }
+        let textColor: Color = switch kind {
+        case .primary: .white
+        case .secondary: Theme.text
+        case .destructive: Theme.danger
+        }
+        configuration.label
+            .font(Theme.Font.headline)
+            .foregroundStyle(textColor)
+            .padding(.vertical, Theme.Space.m)
+            .padding(.horizontal, Theme.Space.l)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: Theme.Radius.chip).fill(fill))
+            .opacity(configuration.isPressed ? 0.8 : 1)
+    }
+}
+
+extension ButtonStyle where Self == CampfireButtonStyle {
+    static var campfirePrimary: CampfireButtonStyle { .init(kind: .primary) }
+    static var campfireSecondary: CampfireButtonStyle { .init(kind: .secondary) }
+    static var campfireDestructive: CampfireButtonStyle { .init(kind: .destructive) }
+}
+
+/// Emoji + short title + one optional button.
+struct CampfireEmptyState: View {
+    let emoji: String
+    let title: String
+    var buttonTitle: String?
+    var action: () -> Void = {}
+
+    var body: some View {
+        VStack(spacing: Theme.Space.m) {
+            Text(verbatim: emoji).font(.system(size: 48))
+            Text(verbatim: title).font(Theme.Font.headline).foregroundStyle(Theme.text)
+            if let buttonTitle {
+                Button(buttonTitle, action: action).buttonStyle(.campfirePrimary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(Theme.Space.xl)
+    }
+}
+
+struct SheetHeader: View {
+    let title: String
+    var subtitle: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            Text(verbatim: title).font(Theme.Font.title).foregroundStyle(Theme.text)
+            if let subtitle {
+                Text(verbatim: subtitle).font(Theme.Font.body).foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    /// Restyles a Form/List in place: page background, warm tint. Behavior is unchanged.
+    func campfireScreen() -> some View {
+        self
+            .scrollContentBackground(.hidden)
+            .background(Theme.page.ignoresSafeArea())
+            .tint(Theme.accent)
+            .foregroundStyle(Theme.text)
+    }
+
+    /// Cream row background for Form/List rows.
+    func campfireRow() -> some View {
+        listRowBackground(Theme.row)
+    }
+}

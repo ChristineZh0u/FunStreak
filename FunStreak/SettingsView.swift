@@ -36,6 +36,7 @@ struct SettingsView: View {
                 } header: { Text(verbatim: "Developer") }
                 #endif
             }
+            .campfireScreen()
             .navigationTitle(tr("Settings"))
             .confirmationDialog(SharingTexts.deleteAllTitle, isPresented: $confirmDeleteAll, titleVisibility: .visible) {
                 Button(SharingTexts.deleteAllTitle, role: .destructive) { Task { await model.deleteAllSharedData() } }

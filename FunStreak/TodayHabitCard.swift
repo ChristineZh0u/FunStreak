@@ -60,8 +60,8 @@ struct TodayHabitCard: View {
             if card.dueToday || card.periodProgress != nil { actionButton }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 18).fill(done ? Color("DoneRow") : Color("CreamRow")))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(card.atRisk ? Color("FlameOrange").opacity(0.8) : .clear, lineWidth: 1.5))
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(done ? Color("DoneRow") : Color("CreamRow")))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).stroke(card.atRisk ? Color("FlameOrange").opacity(0.8) : .clear, lineWidth: 1.5))
         .sensoryFeedback(.success, trigger: bounce)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: a11yLabel))
@@ -140,9 +140,9 @@ struct TodayHabitCard: View {
             // A big rounded square: tap to check in, tap again to undo (as before).
             Button { check() } label: {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 10)
+                    RoundedRectangle(cornerRadius: Theme.Radius.chip)
                         .fill(ticked ? Color("WarmGreen") : .clear)
-                    RoundedRectangle(cornerRadius: 10)
+                    RoundedRectangle(cornerRadius: Theme.Radius.chip)
                         .stroke(ticked ? Color("WarmGreen") : Color("WarmSecondary"), lineWidth: 2)
                     if ticked { Image(systemName: "checkmark").font(.title3.weight(.bold)).foregroundStyle(.white) }
                 }
