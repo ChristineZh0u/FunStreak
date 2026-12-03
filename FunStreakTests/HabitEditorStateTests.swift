@@ -26,6 +26,21 @@ private struct HangingScreenTime: ScreenTimeMonitoring {
 
 @MainActor
 final class HabitEditorStateTests: XCTestCase {
+    /// User report "I can't put Chinese in the name": a Chinese name is saved as typed, and a shared streak keeps it
+    /// whole (the 40 cap counts characters, so 41 Chinese characters keep 40, never a broken half).
+    func testAChineseNameIsSavedAndSharedWhole() {
+        let model = AppModel(repository: InMemoryRepository(), nightStore: InMemoryNightStore(), screenTime: NoScreenTime())
+        let draft = HabitEditorState(habit: nil)
+        draft.name = " 每天读书 "
+        draft.emoji = "📖"
+        draft.sharedOn = true
+        XCTAssertTrue(draft.save(into: model))
+        XCTAssertEqual(model.data.habits.map(\.name), ["每天读书"])
+        XCTAssertEqual(model.data.sharedStreaks.map(\.goal.name), ["每天读书"])
+        let long = String(repeating: "读", count: 41)
+        XCTAssertEqual(Limits.clean(long, max: 40), String(repeating: "读", count: 40))
+    }
+
     private func filledDraft() -> HabitEditorState {
         let draft = HabitEditorState(habit: nil)
         draft.name = "Early bird"
