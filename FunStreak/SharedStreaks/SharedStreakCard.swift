@@ -11,7 +11,6 @@ func togetherPhrase(_ value: Int, _ unit: TodayViewModel.Unit) -> String {
 }
 
 /// One shared streak on Today: something we are building together. No ranking, no medals.
-/// Styled with the campfire assets directly (shortcut: switch to Theme once ui-campfire is merged).
 struct SharedStreakCardView: View {
     let card: TodayViewModel.SharedCard
 
@@ -24,30 +23,30 @@ struct SharedStreakCardView: View {
                     HStack(spacing: 4) {
                         FlameImage(state: card.metTogether ? .done : .normal, size: 18)
                         Text(verbatim: togetherPhrase(card.current, card.unit)).font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Color("WarmBrown"))
+                            .foregroundStyle(Theme.text)
                     }
                 }
                 Spacer(minLength: 4)
                 if let total = card.total {
-                    Text(tr("\(total.done) / \(total.target) check-ins")).font(.caption).foregroundStyle(Color("WarmSecondary"))
+                    Text(tr("\(total.done) / \(total.target) check-ins")).font(.caption).foregroundStyle(Theme.textSecondary)
                 }
             }
             if let note = stateNote {
-                Text(verbatim: note).font(.caption.weight(.semibold)).foregroundStyle(Color("WarmBrown"))
+                Text(verbatim: note).font(.caption.weight(.semibold)).foregroundStyle(Theme.text)
             }
             ForEach(card.lines) { line in
                 HStack {
                     Text(verbatim: line.isMe ? tr("Me") : line.name).font(.subheadline)
                     Spacer()
                     Text(verbatim: lineText(line.kind)).font(.subheadline.monospacedDigit())
-                        .foregroundStyle(line.met ? Color("WarmGreenText") : Color("WarmSecondary"))
-                    if line.met { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Color("WarmGreenText")) }
+                        .foregroundStyle(line.met ? Theme.good : Theme.textSecondary)
+                    if line.met { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Theme.good) }
                 }
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 18).fill(card.metTogether ? Color("DoneRow") : Color("CreamRow")))
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(card.metTogether ? Theme.done : Theme.row))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: a11y))
     }
@@ -91,7 +90,7 @@ struct SharedStreaksListView: View {
             }
             .padding()
         }
-        .background(Color("PageBackground").ignoresSafeArea())
+        .background(Theme.page.ignoresSafeArea())
         .navigationTitle(tr("Shared Streaks"))
     }
 }

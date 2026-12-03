@@ -11,7 +11,7 @@ func togetherMoment(_ value: Int, _ unit: TodayViewModel.Unit) -> String {
 }
 
 /// The shared streak's own screen, in four labelled blocks so "our streak", "my streak", "my progress" and "others'
-/// progress" are never mixed up (plan §7.4). Campfire assets used directly (shortcut: switch to Theme once merged).
+/// progress" are never mixed up (plan §7.4).
 struct SharedStreakDetailView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
@@ -27,7 +27,7 @@ struct SharedStreakDetailView: View {
                 ContentUnavailableView(tr("Not found"), systemImage: "questionmark")
             }
         }
-        .background(Color("PageBackground").ignoresSafeArea())
+        .background(Theme.page.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .top) { SharedCompletionBanner() }
     }
@@ -41,24 +41,24 @@ struct SharedStreakDetailView: View {
                 block(tr("Together")) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(verbatim: "\(s.goal.emoji) \(st.current)").font(.system(size: 44, weight: .heavy, design: .rounded))
-                            .foregroundStyle(Color("WarmBrown"))
+                            .foregroundStyle(Theme.text)
                         Text(verbatim: togetherPhrase(st.current, card.unit).replacingOccurrences(of: "\(st.current) ", with: ""))
-                            .font(.headline).foregroundStyle(Color("WarmBrown"))
+                            .font(.headline).foregroundStyle(Theme.text)
                     }
-                    Text(tr("Best together: \(st.best)")).font(.subheadline).foregroundStyle(Color("WarmSecondary"))
-                    Text(tr("Goal: \(s.goal.schedule.summary)")).font(.subheadline).foregroundStyle(Color("WarmSecondary"))
+                    Text(tr("Best together: \(st.best)")).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    Text(tr("Goal: \(s.goal.schedule.summary)")).font(.subheadline).foregroundStyle(Theme.textSecondary)
                     if let p = st.currentPeriod?.period, p.start != p.end {
-                        Text(verbatim: dates(p)).font(.caption).foregroundStyle(Color("WarmSecondary"))
+                        Text(verbatim: dates(p)).font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                     if let note = stateNote(st.state) {
-                        Text(verbatim: note).font(.subheadline.weight(.semibold)).foregroundStyle(Color("WarmBrown"))
+                        Text(verbatim: note).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     }
                 }
                 if let mine {
                     block(tr("Your own streak")) {
                         Text(verbatim: streakPhrase(model.current(habit: mine.habitID), card.unit)).font(.headline)
                         Text(verbatim: bestPhrase(model.best(habit: mine.habitID), card.unit)).font(.subheadline)
-                            .foregroundStyle(Color("WarmSecondary"))
+                            .foregroundStyle(Theme.textSecondary)
                     }
                     block(tr("Your progress")) {
                         HStack {
@@ -69,7 +69,8 @@ struct SharedStreakDetailView: View {
                             Spacer()
                             let doneToday = model.isCheckedInToday(habit: mine.habitID, member: AppData.meID)
                             Button(doneToday ? tr("Completed") : tr("Complete")) { model.toggleToday(habit: mine.habitID) }
-                                .buttonStyle(.borderedProminent).tint(Color("WarmGreenText"))
+                                .buttonStyle(doneToday ? .campfireSecondary : .campfirePrimary)
+                                .fixedSize()
                                 .accessibilityIdentifier("shared-checkin")
                         }
                     }
@@ -80,11 +81,11 @@ struct SharedStreakDetailView: View {
                             Text(verbatim: line.isMe ? tr("Me") : line.name)
                             Spacer()
                             Text(verbatim: lineText(line.kind)).monospacedDigit()
-                                .foregroundStyle(line.met ? Color("WarmGreenText") : Color("WarmSecondary"))
+                                .foregroundStyle(line.met ? Theme.good : Theme.textSecondary)
                         }
                     }
                     if let total = card.total {
-                        Text(tr("\(total.done) / \(total.target) check-ins")).font(.caption).foregroundStyle(Color("WarmSecondary"))
+                        Text(tr("\(total.done) / \(total.target) check-ins")).font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 let runs = model.sharedRules.effectiveLedger(s).suffix(5).reversed()
@@ -94,7 +95,7 @@ struct SharedStreakDetailView: View {
                             HStack {
                                 Text(verbatim: outcomeWord(r.outcome))
                                 Spacer()
-                                Text(verbatim: "×\(r.count)").monospacedDigit().foregroundStyle(Color("WarmSecondary"))
+                                Text(verbatim: "×\(r.count)").monospacedDigit().foregroundStyle(Theme.textSecondary)
                             }
                             .font(.subheadline)
                         }
@@ -102,12 +103,10 @@ struct SharedStreakDetailView: View {
                 }
                 if s.members.allSatisfy({ $0.memberID == AppData.meID }) {
                     Button(tr("Delete shared streak"), role: .destructive) { confirmDelete = true }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(RoundedRectangle(cornerRadius: 18).fill(Color("Cream")))
+                        .buttonStyle(.campfireDestructive)
                 }
             }
-            .padding()
+            .padding(Theme.Space.l)
         }
         .navigationTitle(s.goal.name)
         .alert(SharingTexts.deleteQuestion(s.goal.name), isPresented: $confirmDelete) {
@@ -119,14 +118,13 @@ struct SharedStreakDetailView: View {
     }
 
     private func block(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(verbatim: title).font(.caption.weight(.semibold)).foregroundStyle(Color("WarmSecondary")).textCase(.uppercase)
-                .accessibilityAddTraits(.isHeader)
-            content()
+        CampfireCard {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                Text(verbatim: title).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary).textCase(.uppercase)
+                    .accessibilityAddTraits(.isHeader)
+                content()
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Color("Cream")))
     }
 
     private func dates(_ p: SharedStreakPeriod) -> String {
@@ -177,10 +175,10 @@ struct SharedCompletionBanner: View {
                         .font(c.newBest ? .headline : .subheadline.weight(.semibold))
                     if c.newBest { Text(tr("New best together!")).font(.subheadline.weight(.heavy)) }
                 }
-                .foregroundStyle(Color("WarmBrown"))
+                .foregroundStyle(Theme.text)
                 .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(Capsule().fill(Color("DoneRow")))
-                .overlay(Capsule().stroke(Color("FlameOrange"), lineWidth: c.newBest ? 2 : 0))
+                .background(Capsule().fill(Theme.done))
+                .overlay(Capsule().stroke(Theme.warn, lineWidth: c.newBest ? 2 : 0))
                 .padding(.top, 6)
                 .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                 .sensoryFeedback(c.newBest ? .impact(weight: .heavy) : .success, trigger: c.id)

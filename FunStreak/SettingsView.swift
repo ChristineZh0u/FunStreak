@@ -10,33 +10,34 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Picker(tr("Language"), selection: $languageRaw) {
-                    ForEach(AppLanguage.allCases) { Text(verbatim: $0.nativeName).tag($0.rawValue) }
+                    ForEach(AppLanguage.allCases) { Text(verbatim: $0.nativeName).foregroundStyle(Theme.text).tag($0.rawValue) }
                 }
                 .pickerStyle(.inline)
                 .campfireRow()
 
                 if model.cloudEnabled {
                     Section {
-                        TextField(model.displayName, text: $displayName)
+                        TextField(model.displayName, text: $displayName).foregroundStyle(Theme.text)
                     } header: {
-                        Text(tr("Your name in groups"))
+                        Text(tr("Your name in groups")).foregroundStyle(Theme.textSecondary)
                     } footer: {
-                        Text(tr("Shown to the people in your groups."))
+                        Text(tr("Shown to the people in your groups.")).foregroundStyle(Theme.textSecondary)
                     }
                     .campfireRow()
                     Section {
                         Button(SharingTexts.deleteAllTitle, role: .destructive) { confirmDeleteAll = true }
                             .disabled(model.sharingBusy)
                     } header: {
-                        Text(tr("Shared groups"))
+                        Text(tr("Shared groups")).foregroundStyle(Theme.textSecondary)
                     }
                     .campfireRow()
                 }
 
-                #if DEBUG || M0_SPIKE
+                // Developer only: never in a TestFlight or App Store (Release) build.
+                #if DEBUG
                 Section {
-                    NavigationLink { CloudKitSpikeView() } label: { Text(verbatim: "CloudKit spike (M0)") }
-                } header: { Text(verbatim: "Developer") }
+                    NavigationLink { CloudKitSpikeView() } label: { Text(verbatim: "CloudKit spike (M0)").foregroundStyle(Theme.text) }
+                } header: { Text(verbatim: "Developer").foregroundStyle(Theme.textSecondary) }
                 .campfireRow()
                 #endif
             }

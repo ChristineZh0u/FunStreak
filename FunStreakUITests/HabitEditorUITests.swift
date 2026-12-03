@@ -134,7 +134,10 @@ final class HabitEditorUITests: XCTestCase {
 
         // Back in the editor with what was typed.
         XCTAssertTrue(editorBar.exists)
-        XCTAssertEqual(app.textFields["Sleep before 11pm"].value as? String, "Early bird")
+        // The form may be scrolled down (smaller screens): off-screen form rows are not in the tree, so scroll back up.
+        let nameField = app.textFields["Sleep before 11pm"]
+        for _ in 0..<5 where !nameField.exists { app.swipeDown() }
+        XCTAssertEqual(nameField.value as? String, "Early bird")
         XCTAssertTrue(app.switches["Sleep habit"].exists)
     }
 }

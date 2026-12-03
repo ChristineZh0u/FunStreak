@@ -198,9 +198,9 @@ struct TodayView: View {
                 Text(tr("Shared Streaks")).font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { path.append(TodayRoute.newShared) } label: {
-                    Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(Color("WarmBrown"))
+                    Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(Theme.text)
                         .frame(width: 32, height: 32)
-                        .background(Circle().fill(Color("CreamRow")))
+                        .background(Circle().fill(Theme.row))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(tr("New shared streak"))
@@ -210,11 +210,11 @@ struct TodayView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(tr("Do it together")).font(.headline).foregroundStyle(.primary)
                         Text(tr("Invite a friend to a habit. You each keep your own streak.")).font(.subheadline)
-                            .foregroundStyle(Color("WarmSecondary"))
+                            .foregroundStyle(Theme.textSecondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 18).fill(Color("CreamRow")))
+                    .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(Theme.row))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("shared-empty")
@@ -225,12 +225,12 @@ struct TodayView: View {
                 }
                 if cards.count > 3 {
                     Button(tr("See all shared streaks")) { path.append(TodayRoute.allShared) }
-                        .font(.callout.weight(.semibold)).tint(Color("WarmGreenText"))
+                        .font(.callout.weight(.semibold)).tint(Theme.accent)
                 }
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 24).fill(Color("Cream")))
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.sheet).fill(Theme.card))
     }
 
     // MARK: Family

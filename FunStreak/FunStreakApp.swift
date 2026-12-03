@@ -5,6 +5,13 @@ struct FunStreakApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = FunStreakApp.makeModel()
 
+    init() {
+        // Navigation titles in the campfire text color on every screen (SwiftUI has no title color of its own).
+        let text = UIColor(named: "WarmBrown") ?? .label
+        UINavigationBar.appearance().largeTitleTextAttributes = [.foregroundColor: text]
+        UINavigationBar.appearance().titleTextAttributes = [.foregroundColor: text]
+    }
+
     /// A UI-test seed uses an in-memory repository; otherwise the normal on-disk one.
     private static func makeModel() -> AppModel {
         if let repo = UITestSeed.repositoryIfRequested() { return AppModel(repository: repo, backend: nil) }
