@@ -172,12 +172,20 @@ extension AppModel {
     func acceptInvite(url: URL) async -> UUID? {
         let id = await perform { try await $0.acceptInvite(url) }
         if id != nil { await syncGroups(force: true) }
+        openGroupID = id                   // Today opens it (there is no Groups tab)
         return id
     }
 
     @MainActor
     func leaveGroup(_ id: UUID) async {
         _ = await perform { try await $0.leaveGroup(id) }
+    }
+
+    /// Deletes a group I am alone in: a local group, or a shared one with nobody else in (pending invites are cancelled).
+    @MainActor
+    func deleteGroupNow(_ id: UUID) async {
+        guard group(id)?.remote != nil else { commit { $0.groups.removeAll { $0.id == id } }; return }
+        _ = await perform { try await $0.deleteGroup(id) }
     }
 
     @MainActor

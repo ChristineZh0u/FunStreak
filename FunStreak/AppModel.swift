@@ -18,6 +18,8 @@ final class AppModel: ObservableObject, LocalStore {
     @Published var cloudStatus: CloudStatus = .unknown
     @Published var sharingBusy = false
     @Published var sharingError: String?
+    /// A group the Today screen should open (set after an invitation is accepted, also on a cold launch).
+    @Published var openGroupID: UUID?
     var syncTask: Task<Void, Never>?
     var updatesTask: Task<Void, Never>?
     var lastSyncAt: Date?

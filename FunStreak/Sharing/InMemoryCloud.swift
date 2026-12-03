@@ -28,6 +28,8 @@ final class InMemoryCloud {
 
     /// Writes by non-owners that the server refused, for tests to inspect.
     private(set) var refusedWrites: [(user: UserID, zone: ZoneRef, name: String)] = []
+    /// Every participant an owner took off a share, in order, for tests to inspect.
+    fileprivate(set) var removedParticipants: [(zone: ZoneRef, user: UserID)] = []
 
     // Fault injection (review section C): make the fake as harsh as real CloudKit for a test.
     /// User IDs that `addParticipant` cannot find (U15). Raises `.lookupFailed`.
@@ -367,6 +369,7 @@ final class InMemoryBackend: SharingBackend {
         let me = try await currentUser()
         if isOffline { throw BackendError.offline }
         try cloud.editShare(zone, by: me) { $0.participants[other] = nil }
+        cloud.removedParticipants.append((zone, other))
     }
 
     func peekShare(_ url: URL) async throws -> ZoneRef {

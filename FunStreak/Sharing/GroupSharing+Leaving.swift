@@ -13,6 +13,17 @@ extension GroupSharing {
         removeLocal(id)
     }
 
+    /// Deletes a group nobody else is in. As the owner, first cancels invitations still pending (removes those people
+    /// from the hub share), then leaves the way an owner does: the hub, inboxes and my zone are deleted. Then it is
+    /// gone from this phone.
+    func deleteGroup(_ id: UUID) async throws {
+        guard let r = remote(of: id) else { removeLocal(id); return }
+        if r.role == .owner, let hub = r.hubZone, let people = try? await backend.participants(of: hub) {
+            for p in people where p.userID != r.myUserID { try? await backend.removeParticipant(p.userID, from: hub) }
+        }
+        try await leaveGroup(id)
+    }
+
     /// The cloud side of leaving. Errors are ignored on purpose: a half-finished leave must not trap the person in the group
     /// (UNVERIFIED(U9): how a participant leaves).
     func leaveCloud(_ r: RemoteGroup, deleteHub: Bool) async {

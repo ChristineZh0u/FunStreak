@@ -1,11 +1,18 @@
 import SwiftUI
 
+/// Places Today can push (groups live here now that there is no Groups tab). Habits push their plain ID.
+enum TodayRoute: Hashable {
+    case group(UUID)
+    case allGroups
+    case newGroup
+}
+
 /// The default screen, "campfire" style: a pixel scene header with the greeting, the date and the hero streak by the
 /// fire; then a cream sheet with today's habits; then the family rows. No leaderboard. All streak maths come from the
 /// model through `TodayViewModel`; this file only lays things out.
 struct TodayView: View {
     @EnvironmentObject private var model: AppModel
-    @Binding var selectedTab: Int
+    @State private var path = NavigationPath()
     @State private var showingNew = false
     @State private var showNotDue = false
     @State private var showingCalendar = false
@@ -15,7 +22,7 @@ struct TodayView: View {
     private var vm: TodayViewModel { TodayViewModel(model) }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             GeometryReader { geo in
                 ScrollView {
                     VStack(spacing: 0) {
@@ -52,6 +59,16 @@ struct TodayView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Habit.ID.self) { HabitDetailView(habitID: $0) }
             .navigationDestination(isPresented: $showingNew) { HabitEditor(habit: nil) }
+            .navigationDestination(for: TodayRoute.self) { route in
+                switch route {
+                case .group(let id): GroupDetailView(groupID: id)
+                case .allGroups: GroupsListView()
+                case .newGroup: GroupEditor()
+                }
+            }
+            // An accepted invitation (also on a cold launch) opens its group here.
+            .onAppear(perform: openPendingGroup)
+            .onChange(of: model.openGroupID) { _, _ in openPendingGroup() }
             .sheet(isPresented: $showingCalendar) {
                 NavigationStack {
                     HistoryMonthView()
@@ -155,22 +172,49 @@ struct TodayView: View {
         .padding(.top, 4)
     }
 
+    private func openPendingGroup() {
+        guard let id = model.openGroupID else { return }
+        model.openGroupID = nil
+        guard model.group(id) != nil else { return }
+        path = NavigationPath()
+        path.append(TodayRoute.group(id))
+    }
+
     // MARK: Family
 
     @ViewBuilder private var familySection: some View {
         VStack(spacing: 0) {
+            HStack {
+                Text(tr("Family Streak")).font(.headline).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { path.append(TodayRoute.newGroup) } label: {
+                    Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(Color("WarmBrown"))
+                        .frame(width: 32, height: 32)
+                        .background(Circle().fill(Color("CreamRow")))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tr("New group"))
+            }
+            .padding(.horizontal, 14).padding(.top, 12)
             if vm.hasGroups {
                 let cards = vm.familyCards
                 ForEach(Array(cards.prefix(3).enumerated()), id: \.element.id) { i, card in
                     if i > 0 { Divider().padding(.leading, 70) }
-                    FamilyStreakCard(card: card) { selectedTab = 1 }
+                    FamilyStreakCard(card: card) { path.append(TodayRoute.group(card.id)) }
                 }
-                if cards.count > 3 {
-                    Divider()
-                    Button(tr("See all groups")) { selectedTab = 1 }.font(.callout).tint(Color("WarmGreenText")).padding(12)
+                Divider()
+                Button { path.append(TodayRoute.allGroups) } label: {
+                    HStack {
+                        Text(tr("See all groups")).font(.callout.weight(.semibold)).foregroundStyle(Color("WarmGreenText"))
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(Color("WarmSecondary"))
+                    }
+                    .padding(14)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             } else {
-                InviteFamilyCard(selectedTab: $selectedTab)
+                InviteFamilyCard { path.append(TodayRoute.newGroup) }
             }
         }
         .background(RoundedRectangle(cornerRadius: 24).fill(Color("Cream")))
@@ -193,9 +237,9 @@ struct EmptyTodayView: View {
 
 /// Shown when the user is in no group: invite family, no fake family.
 struct InviteFamilyCard: View {
-    @Binding var selectedTab: Int
+    var open: () -> Void
     var body: some View {
-        Button { selectedTab = 1 } label: {
+        Button(action: open) {
             HStack(spacing: 12) {
                 Text(verbatim: "👨‍👩‍👧").font(.system(size: 30)).frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 2) {

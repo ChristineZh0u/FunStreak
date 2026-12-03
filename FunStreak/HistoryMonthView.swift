@@ -157,13 +157,3 @@ struct HistoryMonthView: View {
         return LocalDay(year: y, month: m, day: 1)
     }
 }
-
-/// The History tab: the month view under a title.
-struct HistoryView: View {
-    var body: some View {
-        NavigationStack {
-            HistoryMonthView()
-                .navigationTitle(tr("History"))
-        }
-    }
-}

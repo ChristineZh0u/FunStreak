@@ -27,4 +27,14 @@ enum SharingTexts {
     static var removedNotice: String { tr("You were removed from this group.") }
     static var endedNotice: String { tr("This group has ended.") }
     static var forgetButton: String { tr("Remove from this phone") }
+
+    static var deleteTitle: String { tr("Delete group") }
+
+    // Yes / No confirmations for every destructive group action: one short question naming the group.
+    static func deleteQuestion(_ name: String) -> String { tr("Delete “\(name)”?") }
+    static func leaveQuestion(_ name: String) -> String { tr("Leave “\(name)”?") }
+    static func endQuestion(_ name: String) -> String { tr("End “\(name)”?") }
+    static func forgetQuestion(_ name: String) -> String { tr("Remove “\(name)” from this phone?") }
+    static var yes: String { tr("Yes") }
+    static var no: String { tr("No") }
 }

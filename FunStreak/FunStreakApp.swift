@@ -28,17 +28,11 @@ struct RootView: View {
     @State private var missed: [AppModel.MissedPrompt] = []
 
     var body: some View {
-        // Tags stay 0 Today, 1 Groups, 2 Settings (links and tests use them); History is 3 but shows second.
+        // Two tabs. History and groups are reached from Today (calendar button, family rows, "See all groups").
         TabView(selection: $tab) {
-            TodayView(selectedTab: $tab)
+            TodayView()
                 .tabItem { Label(tr("Today"), systemImage: "house.fill") }
                 .tag(0)
-            HistoryView()
-                .tabItem { Label(tr("History"), systemImage: "chart.bar.fill") }
-                .tag(3)
-            GroupsView()
-                .tabItem { Label(tr("Groups"), systemImage: "person.3.fill") }
-                .tag(1)
             SettingsView()
                 .tabItem { Label(tr("Settings"), systemImage: "gearshape") }
                 .tag(2)
@@ -48,13 +42,14 @@ struct RootView: View {
         .id(languageRaw)
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await model.onBecameActive(); showMissedIfAny() } } }
         .task { await model.onBecameActive(); showMissedIfAny() }
+        .onAppear { if tab != 0 && tab != 2 { tab = 0 } }       // an old Groups / History tab choice
         .sheet(isPresented: Binding(get: { !missed.isEmpty }, set: { if !$0 { missed = [] } })) {
             MissedDaySheet(prompts: missed).environmentObject(model)
         }
         .onReceive(ShareLinkInbox.shared.$url.compactMap { $0 }) { url in
             // A tapped invitation (iOS already asked "Join?"): accept it, then show the Groups tab.
             ShareLinkInbox.shared.url = nil
-            tab = 1
+            tab = 0                                   // Today opens the group once it is accepted
             Task { await model.acceptInvite(url: url) }
         }
         .environment(\.locale, (AppLanguage(rawValue: languageRaw) ?? .system).locale)

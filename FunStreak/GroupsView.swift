@@ -13,49 +13,77 @@ struct CloudKitAccountStatus: ICloudStatusProviding {
     }
 }
 
-struct GroupsView: View {
+/// Every group, pushed from Today ("See all groups"). Swipe a row to leave or delete it.
+struct GroupsListView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var showingNew = false
+    /// The group a swipe asked about; the dialog is up while it is set.
+    @State private var confirming: FriendGroup?
 
-    /// Shown first-run, before anyone tries to share: iCloud is needed for real groups, not for my own habits.
+    /// What a swipe does to this group: the first of its actions (Delete when I am alone, else Leave, or Remove
+    /// from this phone once it ended), the same rule as the group screen.
+    private func action(for g: FriendGroup) -> GroupAction {
+        let others = g.members.filter { !$0.isMe && $0.state == .approved && $0.leftDay == nil && !$0.isDemo }.count
+        return GroupActions.buttons(role: g.remote?.role, acceptedOthers: others, pendingInvites: g.remote?.invitedNames?.count ?? 0,
+                                    ended: g.remote?.endedReason != nil).first ?? .delete
+    }
+
+    private func question(for g: FriendGroup) -> String {
+        switch action(for: g) {
+        case .delete: SharingTexts.deleteQuestion(g.name)
+        case .leave, .end: SharingTexts.leaveQuestion(g.name)
+        case .removeFromPhone: SharingTexts.forgetQuestion(g.name)
+        }
+    }
+
+    @MainActor private func act(on g: FriendGroup) async {
+        switch action(for: g) {
+        case .delete: await model.deleteGroupNow(g.id)
+        case .leave, .end: await model.leaveGroup(g.id)
+        case .removeFromPhone: await model.forgetGroup(g.id)
+        }
+    }
+
+    /// iCloud is needed for real groups, not for my own habits.
     private var needsICloud: Bool { model.cloudEnabled && (model.cloudStatus == .noAccount || model.cloudStatus == .restricted) }
 
     var body: some View {
-        NavigationStack {
-            List {
-                if needsICloud {
-                    Section {
-                        Label(tr("Sign in to iCloud in Settings to use groups. Your own habits still work."), systemImage: "icloud.slash")
-                            .font(.callout)
-                    }
-                }
-                if let error = model.sharingError {
-                    Section { Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange) }
-                }
-                if model.data.groups.isEmpty {
-                    ContentUnavailableView(tr("No groups yet"), systemImage: "person.3",
-                                           description: Text(model.data.habits.isEmpty
-                                                             ? tr("Make a habit first, then start a group.")
-                                                             : tr("Tap + to start a group with friends.")))
-                        .listRowBackground(Color.clear)
-                } else {
-                    ForEach(model.data.groups) { group in
-                        NavigationLink(value: group.id) { GroupRow(group: group) }
-                    }
-                    .onDelete { offsets in
-                        let ids = offsets.map { model.data.groups[$0].id }
-                        ids.forEach(model.deleteGroup)
-                    }
+        List {
+            if needsICloud {
+                Section {
+                    Label(tr("Sign in to iCloud in Settings to use groups. Your own habits still work."), systemImage: "icloud.slash")
+                        .font(.callout)
                 }
             }
-            .navigationTitle(tr("Groups"))
-            .navigationDestination(for: FriendGroup.ID.self) { GroupDetailView(groupID: $0) }
-            .navigationDestination(isPresented: $showingNew) { GroupEditor() }
-            .toolbar {
-                // To join a group, someone invites you: tapping their invitation opens the app (no paste-a-link field).
-                Button { showingNew = true } label: { Image(systemName: "plus") }
-                    .accessibilityLabel(tr("New group"))
+            if let error = model.sharingError {
+                Section { Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange) }
             }
+            if model.data.groups.isEmpty {
+                ContentUnavailableView(tr("No groups yet"), systemImage: "person.3",
+                                       description: Text(model.data.habits.isEmpty
+                                                         ? tr("Make a habit first, then start a group.")
+                                                         : tr("Tap + to start a group with friends.")))
+                    .listRowBackground(Color.clear)
+            } else {
+                ForEach(model.data.groups) { group in
+                    NavigationLink(value: TodayRoute.group(group.id)) { GroupRow(group: group) }
+                }
+                // A swipe only asks; nothing is deleted or left until the person says Yes.
+                .onDelete { offsets in confirming = offsets.first.map { model.data.groups[$0] } }
+            }
+        }
+        .navigationTitle(tr("Groups"))
+        .alert(confirming.map { question(for: $0) } ?? "", isPresented: Binding(
+            get: { confirming != nil }, set: { if !$0 { confirming = nil } })) {
+            Button(SharingTexts.yes, role: .destructive) {
+                if let g = confirming { Task { await act(on: g) } }
+                confirming = nil
+            }
+            Button(SharingTexts.no, role: .cancel) { confirming = nil }
+        }
+        .toolbar {
+            // To join a group, someone invites you: tapping their invitation opens the app (no paste-a-link field).
+            NavigationLink(value: TodayRoute.newGroup) { Image(systemName: "plus") }
+                .accessibilityLabel(tr("New group"))
         }
     }
 }
@@ -94,6 +122,8 @@ struct GroupDetailView: View {
     @State private var sharingSheet: SharingContext?
     @State private var confirmLeave = false
     @State private var confirmEnd = false
+    @State private var confirmDelete = false
+    @State private var confirmForget = false
     @State private var removing: Membership?
     @State private var pendingRemovals: Set<UUID> = []
 
@@ -118,9 +148,6 @@ struct GroupDetailView: View {
             if let ended {
                 Section {
                     Label(ended == .removed ? SharingTexts.removedNotice : SharingTexts.endedNotice, systemImage: "info.circle")
-                    Button(SharingTexts.forgetButton, role: .destructive) {
-                        Task { await model.forgetGroup(groupID); dismiss() }
-                    }
                 }
             }
             Section {
@@ -212,23 +239,41 @@ struct GroupDetailView: View {
                 }
             }
 
-            if remote != nil && ended == nil {
-                Section {
-                    Button(SharingTexts.leaveTitle.replacingOccurrences(of: "?", with: ""), role: .destructive) { confirmLeave = true }
-                    if isOwner { Button(SharingTexts.endTitle, role: .destructive) { confirmEnd = true } }
+            Section {
+                ForEach(actions(group), id: \.self) { action in
+                    switch action {
+                    case .delete:
+                        Button(SharingTexts.deleteTitle, role: .destructive) { confirmDelete = true }
+                    case .leave:
+                        Button(SharingTexts.leaveTitle.replacingOccurrences(of: "?", with: ""), role: .destructive) { confirmLeave = true }
+                    case .end:
+                        Button(SharingTexts.endTitle, role: .destructive) { confirmEnd = true }
+                    case .removeFromPhone:
+                        Button(SharingTexts.forgetButton, role: .destructive) { confirmForget = true }
+                    }
                 }
             }
         }
         .navigationTitle(Text(verbatim: "\(group.emoji) \(group.name)"))
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(SharingTexts.leaveTitle, isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button(SharingTexts.leaveButton, role: .destructive) { Task { await model.leaveGroup(groupID); dismiss() } }
+        .alert(SharingTexts.leaveQuestion(group.name), isPresented: $confirmLeave) {
+            Button(SharingTexts.yes, role: .destructive) { Task { await model.leaveGroup(groupID); dismiss() } }
+            Button(SharingTexts.no, role: .cancel) {}
         } message: {
-            Text(SharingTexts.leaveMessage + (isOwner ? "\n" + SharingTexts.leaveOwnerNote : ""))
+            if isOwner { Text(SharingTexts.leaveOwnerNote) }
         }
-        .confirmationDialog(SharingTexts.endTitle, isPresented: $confirmEnd, titleVisibility: .visible) {
-            Button(SharingTexts.endTitle, role: .destructive) { Task { await model.endGroup(groupID) } }
-        } message: { Text(SharingTexts.endMessage) }
+        .alert(SharingTexts.deleteQuestion(group.name), isPresented: $confirmDelete) {
+            Button(SharingTexts.yes, role: .destructive) { Task { await model.deleteGroupNow(groupID); dismiss() } }
+            Button(SharingTexts.no, role: .cancel) {}
+        }
+        .alert(SharingTexts.endQuestion(group.name), isPresented: $confirmEnd) {
+            Button(SharingTexts.yes, role: .destructive) { Task { await model.endGroup(groupID) } }
+            Button(SharingTexts.no, role: .cancel) {}
+        }
+        .alert(SharingTexts.forgetQuestion(group.name), isPresented: $confirmForget) {
+            Button(SharingTexts.yes, role: .destructive) { Task { await model.forgetGroup(groupID); dismiss() } }
+            Button(SharingTexts.no, role: .cancel) {}
+        }
         .confirmationDialog(removing.map { SharingTexts.removeTitle($0.displayName) } ?? "", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
             Button(SharingTexts.removeButton, role: .destructive) {
@@ -281,6 +326,14 @@ struct GroupDetailView: View {
                 }
             }
         }
+    }
+
+    /// The leave / delete buttons for this group (the rule lives in `GroupActions`).
+    private func actions(_ group: FriendGroup) -> [GroupAction] {
+        let others = group.members.filter { !$0.isMe && $0.state == .approved && $0.leftDay == nil && !$0.isDemo }.count
+        let pending = (group.remote?.invitedNames?.count ?? 0)
+        return GroupActions.buttons(role: group.remote?.role, acceptedOthers: others, pendingInvites: pending,
+                                    ended: group.remote?.endedReason != nil)
     }
 
     private func loadPendingRemovals(_ group: FriendGroup) async {
