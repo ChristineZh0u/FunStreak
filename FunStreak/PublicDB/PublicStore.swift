@@ -1,0 +1,259 @@
+import CloudKit
+import Foundation
+
+/// Plan B P2 (docs/PUBLIC_DB_PLAN.md V2.2, V2.3): the CloudKit public database, as small as the sync needs.
+/// One record type, `SSBox` { tag: String (QUERYABLE), box: Bytes }, plus the system creator (QUERYABLE).
+/// The server sets `creator`; only the creator may change or delete a record (public DB default role).
+struct PublicBox: Equatable {
+    var recordName: String
+    var tag: String
+    var box: Data
+    /// Who wrote it, as the server says. Never `__defaultOwner__`: stores map that to the signed-in user.
+    var creator: UserID
+    var modifiedAt: Date
+}
+
+protocol PublicStore: AnyObject {
+    /// The signed-in iCloud user (throws `.notSignedIn` without one). Reads work without it.
+    func currentUser() async throws -> UserID
+    /// Creates or replaces one of MY records. Someone else's record name throws `.permissionDenied`.
+    @discardableResult
+    func save(recordName: String, tag: String, box: Data) async throws -> PublicBox
+    /// Records with this tag (and creator, when given). Without a creator at most `PublicStoreLimits.openPages` pages are
+    /// read, so a flood of junk under a copied tag has a bounded cost (review finding 4). May lag behind recent writes.
+    func query(tag: String, creator: UserID?) async throws -> [PublicBox]
+    /// Deletes one of my records. Gone already = success.
+    func delete(recordName: String) async throws
+    /// Every record I created, all tags (for "Delete all my shared data", App Store 5.1.1(v)).
+    func queryMine() async throws -> [PublicBox]
+    /// A silent push when a record with this tag changes. Saving twice is fine.
+    func subscribe(tag: String) async throws
+    func unsubscribe(tag: String) async throws
+}
+
+enum PublicStoreLimits {
+    static let pageSize = 100
+    static let openPages = 2
+    static func subscriptionID(_ tag: String) -> String { "ss-" + tag }
+}
+
+// MARK: - In-memory fake
+
+/// The fake public database, shared by every pretend phone. As harsh as the review says the real one is:
+/// creator-only writes, server-set creator, queries that lag behind writes, anyone may write junk under any tag.
+final class InMemoryPublicDB {
+    struct Stored {
+        var box: PublicBox
+        /// Queries by other users skip this record until this many of their queries have run.
+        var hiddenForQueries: Int
+    }
+
+    private(set) var records: [String: Stored] = [:]
+    private(set) var subscriptions: [UserID: Set<String>] = [:]
+    var now: () -> Date
+    /// A fresh record is missing from this many queries by others (eventual consistency, review finding 6).
+    var queryLag = 0
+    /// The next call fails once with this error (rate limit, network).
+    var failNext: BackendError?
+    private let lock = NSRecursiveLock()
+
+    init(now: @escaping () -> Date = Date.init) { self.now = now }
+
+    func store(for user: UserID?) -> InMemoryPublicStore { InMemoryPublicStore(db: self, user: user) }
+
+    fileprivate func locked<T>(_ body: () throws -> T) rethrows -> T { lock.lock(); defer { lock.unlock() }; return try body() }
+
+    fileprivate func takeFailure() throws { if let e = failNext { failNext = nil; throw e } }
+
+    fileprivate func put(_ b: PublicBox, by user: UserID) throws -> PublicBox {
+        try locked {
+            if let old = records[b.recordName], old.box.creator != user { throw BackendError.permissionDenied(ZoneRef(name: b.tag, owner: old.box.creator)) }
+            var stored = b
+            stored.creator = user
+            stored.modifiedAt = now()
+            records[b.recordName] = Stored(box: stored, hiddenForQueries: queryLag)
+            return stored
+        }
+    }
+
+    fileprivate func remove(_ name: String, by user: UserID) throws {
+        try locked {
+            guard let old = records[name] else { return }
+            guard old.box.creator == user else { throw BackendError.permissionDenied(ZoneRef(name: old.box.tag, owner: old.box.creator)) }
+            records[name] = nil
+        }
+    }
+
+    fileprivate func find(tag: String?, creator: UserID?, reader: UserID?, limit: Int?) -> [PublicBox] {
+        locked {
+            var out: [PublicBox] = []
+            for name in records.keys.sorted() {
+                guard var s = records[name] else { continue }
+                guard tag == nil || s.box.tag == tag, creator == nil || s.box.creator == creator else { continue }
+                if s.box.creator != reader && s.hiddenForQueries > 0 {
+                    s.hiddenForQueries -= 1
+                    records[name] = s
+                    continue
+                }
+                out.append(s.box)
+                if let limit, out.count >= limit { break }
+            }
+            return out
+        }
+    }
+
+    fileprivate func setSubscription(_ tag: String, on: Bool, for user: UserID) {
+        locked { if on { subscriptions[user, default: []].insert(tag) } else { subscriptions[user]?.remove(tag) } }
+    }
+
+    /// For tests: a stranger floods a tag.
+    func flood(tag: String, count: Int, by user: UserID) {
+        for i in 0..<count { _ = try? put(PublicBox(recordName: "junk-\(user)-\(i)", tag: tag, box: Data(count: 64), creator: user, modifiedAt: now()), by: user) }
+    }
+}
+
+final class InMemoryPublicStore: PublicStore {
+    let db: InMemoryPublicDB
+    var user: UserID?
+
+    init(db: InMemoryPublicDB, user: UserID?) { self.db = db; self.user = user }
+
+    func currentUser() async throws -> UserID {
+        guard let user else { throw BackendError.notSignedIn }
+        return user
+    }
+
+    @discardableResult
+    func save(recordName: String, tag: String, box: Data) async throws -> PublicBox {
+        let me = try await currentUser()
+        try db.takeFailure()
+        return try db.put(PublicBox(recordName: recordName, tag: tag, box: box, creator: me, modifiedAt: db.now()), by: me)
+    }
+
+    func query(tag: String, creator: UserID?) async throws -> [PublicBox] {
+        try db.takeFailure()
+        return db.find(tag: tag, creator: creator, reader: user,
+                       limit: creator == nil ? PublicStoreLimits.pageSize * PublicStoreLimits.openPages : nil)
+    }
+
+    func delete(recordName: String) async throws {
+        let me = try await currentUser()
+        try db.takeFailure()
+        try db.remove(recordName, by: me)
+    }
+
+    func queryMine() async throws -> [PublicBox] {
+        let me = try await currentUser()
+        try db.takeFailure()
+        return db.find(tag: nil, creator: me, reader: me, limit: nil)
+    }
+
+    func subscribe(tag: String) async throws { db.setSubscription(tag, on: true, for: try await currentUser()) }
+    func unsubscribe(tag: String) async throws { db.setSubscription(tag, on: false, for: try await currentUser()) }
+}
+
+// MARK: - CloudKit
+
+/// The real public database. UNVERIFIED(U-P1, U-P2, U-P10..U-P13): run the P0 probe first.
+final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
+    static let recordType = "SSBox"
+    private let container: CKContainer
+    private var db: CKDatabase { container.publicCloudDatabase }
+    private let lock = NSLock()
+    private var me: UserID?
+
+    init(containerID: String = CloudKitBackend.containerID) { container = CKContainer(identifier: containerID) }
+
+    func currentUser() async throws -> UserID {
+        if let known = lock.withLock({ me }) { return known }
+        do {
+            let id = try await container.userRecordID().recordName
+            lock.withLock { me = id }
+            return id
+        } catch { throw CKErrorMapper.map(error) }
+    }
+
+    /// The writer's own device may report its creator as `__defaultOwner__` (review finding 7).
+    static func creator(_ name: String?, me: UserID?) -> UserID {
+        guard let name else { return "" }
+        if name == CKCurrentUserDefaultName || name == "__defaultOwner__" { return me ?? name }
+        return name
+    }
+
+    private func box(_ r: CKRecord) -> PublicBox? {
+        guard r.recordType == Self.recordType, let tag = r["tag"] as? String, let box = r["box"] as? Data else { return nil }
+        return PublicBox(recordName: r.recordID.recordName, tag: tag, box: box,
+                         creator: Self.creator(r.creatorUserRecordID?.recordName, me: lock.withLock { me }),
+                         modifiedAt: r.modificationDate ?? Date())
+    }
+
+    @discardableResult
+    func save(recordName: String, tag: String, box: Data) async throws -> PublicBox {
+        let me = try await currentUser()
+        let r = CKRecord(recordType: Self.recordType, recordID: CKRecord.ID(recordName: recordName))
+        r["tag"] = tag as NSString
+        r["box"] = box as NSData
+        do {
+            // `.allKeys` replaces my existing record without fetching its change tag first (UNVERIFIED U-P8).
+            let (saved, _) = try await db.modifyRecords(saving: [r], deleting: [], savePolicy: .allKeys)
+            guard let result = saved[r.recordID] else { throw BackendError.other("no save result") }
+            let rec = try result.get()
+            return self.box(rec) ?? PublicBox(recordName: recordName, tag: tag, box: box, creator: me, modifiedAt: Date())
+        } catch { throw CKErrorMapper.map(error) }
+    }
+
+    private func run(_ predicate: NSPredicate, maxPages: Int?) async throws -> [PublicBox] {
+        let q = CKQuery(recordType: Self.recordType, predicate: predicate)
+        var out: [PublicBox] = []
+        var pages = 0
+        do {
+            var (results, cursor) = try await db.records(matching: q, resultsLimit: PublicStoreLimits.pageSize)
+            while true {
+                out += results.compactMap { try? $0.1.get() }.compactMap(box)
+                pages += 1
+                guard let next = cursor, maxPages.map({ pages < $0 }) ?? true else { break }
+                (results, cursor) = try await db.records(continuingMatchFrom: next, resultsLimit: PublicStoreLimits.pageSize)
+            }
+        } catch { throw CKErrorMapper.map(error) }
+        return out
+    }
+
+    func query(tag: String, creator: UserID?) async throws -> [PublicBox] {
+        if let creator {
+            let ref = CKRecord.Reference(recordID: CKRecord.ID(recordName: creator), action: .none)
+            return try await run(NSPredicate(format: "tag == %@ AND creatorUserRecordID == %@", tag, ref), maxPages: nil)
+        }
+        return try await run(NSPredicate(format: "tag == %@", tag), maxPages: PublicStoreLimits.openPages)
+    }
+
+    func delete(recordName: String) async throws {
+        _ = try await currentUser()
+        do { _ = try await db.deleteRecord(withID: CKRecord.ID(recordName: recordName)) }
+        catch let e as CKError where e.code == .unknownItem { return }
+        catch { throw CKErrorMapper.map(error) }
+    }
+
+    func queryMine() async throws -> [PublicBox] {
+        let me = try await currentUser()
+        let ref = CKRecord.Reference(recordID: CKRecord.ID(recordName: me), action: .none)
+        return try await run(NSPredicate(format: "creatorUserRecordID == %@", ref), maxPages: nil)
+    }
+
+    func subscribe(tag: String) async throws {
+        let s = CKQuerySubscription(recordType: Self.recordType, predicate: NSPredicate(format: "tag == %@", tag),
+                                    subscriptionID: PublicStoreLimits.subscriptionID(tag),
+                                    options: [.firesOnRecordCreation, .firesOnRecordUpdate, .firesOnRecordDeletion])
+        let info = CKSubscription.NotificationInfo()
+        info.shouldSendContentAvailable = true
+        s.notificationInfo = info
+        do { _ = try await db.save(s) }
+        catch let e as CKError where e.code == .serverRejectedRequest || e.code == .constraintViolation { return }   // already there
+        catch { throw CKErrorMapper.map(error) }
+    }
+
+    func unsubscribe(tag: String) async throws {
+        do { _ = try await db.deleteSubscription(withID: PublicStoreLimits.subscriptionID(tag)) }
+        catch let e as CKError where e.code == .unknownItem { return }
+        catch { throw CKErrorMapper.map(error) }
+    }
+}
