@@ -155,6 +155,8 @@ enum SharedCodec {
     }()
 
     static func encode<T: Encodable>(_ value: T) -> Data { (try? encoder.encode(value)) ?? Data() }
+    /// For everything that gets sealed and signed: an encoding failure must stop the write, not seal an empty payload.
+    static func encodeStrict<T: Encodable>(_ value: T) throws -> Data { try encoder.encode(value) }
     static func decode<T: Decodable>(_ data: Data, as type: T.Type = T.self) -> T? { try? decoder.decode(T.self, from: data) }
 }
 

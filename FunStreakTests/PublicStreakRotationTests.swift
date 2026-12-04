@@ -67,7 +67,7 @@ final class PublicStreakRotationTests: XCTestCase {
         XCTAssertEqual(hub.nextGeneration, 2)
         XCTAssertEqual(hub.roster.first { $0.userID == "_c" }?.state, .removed)
         XCTAssertNil(hub.nextWraps[PublicStreakSync.keyID(cIdent.signingPublic)])
-        for w in hub.nextWraps.values { XCTAssertThrowsError(try SealedToKey.unwrap(w, with: cIdent.agreement)) }
+        for w in hub.nextWraps.values { XCTAssertThrowsError(try SealedToKey.unwrap(w, with: cIdent.agreement, streak: id)) }
 
         let newKey = try a.sync.streakKey(id, generation: 2)
         XCTAssertNotEqual(newKey.raw, oldKey.raw)
@@ -115,7 +115,8 @@ final class PublicStreakRotationTests: XCTestCase {
     /// The rotation is three saves (last old hub, new hub, invite). One fails partway; a retry finishes cleanly:
     /// same key, one hub per generation, and B (who already moved after the first try) is not stranded.
     func testARotationThatFailsPartwayFinishesCleanlyOnRetry() async throws {
-        for failing in [1, 2] {                               // 1: the new hub fails, 2: the invite fails
+        // Calls: 0 epoch check, 1 new hub, 2 epoch check, 3 last old hub, 4 invite. Fail the new hub, the old hub, the invite.
+        for failing in [1, 3, 4] {
             db = InMemoryPublicDB(now: { self.clock.date })
             let (a, ps, id) = try await group(["B", "C"])
             let (b, c) = (ps[0], ps[1])

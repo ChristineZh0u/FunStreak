@@ -237,11 +237,11 @@ final class PublicStreakPhotoTests: XCTestCase {
         let name = try XCTUnwrap(b.streak(id)?.pub?.myPhotos.first?.name)
         db.failNext = .rateLimited
         await b.sync.cleanUpMine(id, keepCopy: true)
-        XCTAssertEqual(b.data.photoDeletes, [name], "queued while offline")
+        XCTAssertEqual(b.data.recordDeletes, [name], "queued while offline")
         XCTAssertNotNil(db.records[name])
         _ = await b.sync.reconcileAll()
         XCTAssertNil(db.records[name], "deleted on the next sync")
-        XCTAssertTrue(b.data.photoDeletes.isEmpty)
+        XCTAssertTrue(b.data.recordDeletes.isEmpty)
     }
 
     func testAFailedUploadStaysPendingSealedAndGoesOutLater() async throws {

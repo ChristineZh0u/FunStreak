@@ -166,6 +166,8 @@ final class PublicStreakLeavingTests: XCTestCase {
         try await a2.sync.deleteAllMyData()
         XCTAssertTrue(myRecords("_a").isEmpty)
         await converge(ps2)
+        clock.date = clock.date.addingTimeInterval(25 * 3600)    // the hub is gone: the successor waits 24 h (code review #5)
+        await converge(ps2)
         XCTAssertTrue(ps2[0].streak(id2)?.pub?.isOwner == true)
         _ = (a, id)
     }

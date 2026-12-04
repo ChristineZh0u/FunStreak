@@ -26,6 +26,10 @@ struct PublicJoinRequest: Codable, Hashable {
     var joinDay: LocalDay
     var timeZoneID: String
     var recordName: String
+    /// Server time of the request, for "waiting since" (code review #13).
+    var askedAt: Date? = nil
+    /// This iCloud user was removed from this streak before: the owner sees a warning (code review #13).
+    var wasRemoved: Bool? = nil
 }
 
 struct PublicShare: Codable, Hashable {
@@ -66,6 +70,15 @@ struct PublicShare: Codable, Hashable {
     var nextHubName: String? = nil
     /// Member: when I last moved to a new key. A hub not visible yet right after a move is lag, not a gone owner.
     var generationMovedAt: Date? = nil
+    /// Member: when the owner's hub was first seen missing (takeover needs 24 h of it, code review #5).
+    var hubMissingSince: Date? = nil
+    /// Owner: last check whether the successor took over (code review #6).
+    var replacedCheckedAt: Date? = nil
+    /// Owner: the request listing hit its cap (a flood under the join tag, code review #4). The UI suggests a reset.
+    var requestsFlooded = false
+    /// Joiner: when I asked (a request that waits 30 days, or 7 days with no invite visible, ends, code review #12).
+    var requestedAt: Date? = nil
+    var inviteMissingSince: Date? = nil
     /// P9: my photo records for this streak (last 30 days), listed in my member record.
     var myPhotos: [PhotoRef] = []
     /// When I left (for the 30-day clean-up cap) and when the owner ended it (the hub stays 30 more days).
@@ -86,7 +99,8 @@ struct PublicShare: Codable, Hashable {
     private enum CodingKeys: String, CodingKey {
         case myUserID, ownerUserID, ownerSigningKey, ownerName, joinTag, generation, epoch, inviteEpoch, joinState, roster,
              requests, declined, myRecordName, hubRecordName, inviteRecordName, requestRecordName, publishedDigest,
-             hubNames, hubClosedAt, nextHubName, generationMovedAt, myPhotos, leftAt, endedAt
+             hubNames, hubClosedAt, nextHubName, generationMovedAt, myPhotos, leftAt, endedAt,
+             hubMissingSince, replacedCheckedAt, requestsFlooded, requestedAt, inviteMissingSince
     }
 
     /// Fields added after the first public-DB build are optional in the file, so an older copy still loads.
@@ -116,6 +130,11 @@ struct PublicShare: Codable, Hashable {
         myPhotos = (try? c.decodeIfPresent([PhotoRef].self, forKey: .myPhotos)) ?? []
         leftAt = try? c.decodeIfPresent(Date.self, forKey: .leftAt)
         endedAt = try? c.decodeIfPresent(Date.self, forKey: .endedAt)
+        hubMissingSince = try? c.decodeIfPresent(Date.self, forKey: .hubMissingSince)
+        replacedCheckedAt = try? c.decodeIfPresent(Date.self, forKey: .replacedCheckedAt)
+        requestsFlooded = (try? c.decodeIfPresent(Bool.self, forKey: .requestsFlooded)) ?? false
+        requestedAt = try? c.decodeIfPresent(Date.self, forKey: .requestedAt)
+        inviteMissingSince = try? c.decodeIfPresent(Date.self, forKey: .inviteMissingSince)
     }
 }
 
@@ -192,6 +211,8 @@ struct HubPayload: Codable, Equatable {
     var nextWraps: [String: Data] = [:]
     /// P9 key chain: older keys still needed for photos (by generation), each sealed under this hub's key.
     var keyChain: [String: Data]? = nil
+    /// When each older generation closed, so a new owner after a hand-off can build the key chain (code review #22).
+    var closedAt: [String: Date]? = nil
 }
 
 struct MemberPayload: Codable, Equatable {

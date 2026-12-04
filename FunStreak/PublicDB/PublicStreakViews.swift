@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Plan B P5 screens (campfire Theme, en + zh-Hans): the invite link, joining, and pasting a link.
 
@@ -36,7 +37,9 @@ struct InviteLinkSheet: View {
                         .buttonStyle(.campfirePrimary)
                         .accessibilityIdentifier("invite-share")
                     Button {
-                        UIPasteboard.general.string = link.url.absoluteString
+                        // This device only, gone after 10 minutes: the link carries the invite secret (code review #9).
+                        UIPasteboard.general.setItems([[UTType.plainText.identifier: link.url.absoluteString]],
+                                                      options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)])
                         copied = true
                     } label: {
                         Label(copied ? tr("Link copied") : tr("Copy invite link"), systemImage: copied ? "checkmark" : "doc.on.doc")

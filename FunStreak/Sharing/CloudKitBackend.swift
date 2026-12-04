@@ -221,10 +221,6 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
 
     private func shareID(_ zone: ZoneRef) -> CKRecord.ID { CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: ckZone(zone)) }
 
-    private func ckPermission(_ p: SharePermission) -> CKShare.ParticipantPermission {
-        switch p { case .none: .none; case .readOnly: .readOnly; case .readWrite: .readWrite }
-    }
-
     private func permission(_ p: CKShare.ParticipantPermission) -> SharePermission {
         switch p { case .readOnly: .readOnly; case .readWrite: .readWrite; default: .none }
     }
@@ -235,39 +231,17 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
         return share
     }
 
+    /// P7 / code review #14: shared streaks no longer use CKShare. Writing a share is refused, so no caller can make
+    /// one by accident; the methods stay only because the protocol (and its in-memory fake for old-group tests) has them.
+    private static let shareWritingRemoved = BackendError.other("CKShare writing was removed (P7)")
+
     func createShare(zone: ZoneRef, publicPermission: SharePermission, title: String) async throws -> URL {
-        _ = try await currentUser()
-        let share = CKShare(recordZoneID: ckZone(zone))
-        share[CKShare.SystemFieldKey.title] = title
-        share.publicPermission = ckPermission(publicPermission)
-        do {
-            let (saved, deleted) = try await container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
-            try check(saved, zone: zone); try check(deleted, zone: zone)
-        } catch {
-            // The zone already has its share (an earlier try made it): use that one. `check` throws the mapped error,
-            // so the old `catch let e as CKError` for this case never matched.
-            let mapped = CKErrorMapper.map(error, zone: zone)
-            if case .serverRecordChanged = mapped, let url = await shareURL(for: zone) { return url }
-            if case .alreadyShared = mapped, let url = await shareURL(for: zone) { return url }
-            throw mapped
-        }
-        // The share saved; reading its URL back is its own step in the error report.
-        do {
-            guard let url = try await fetchShare(zone).url else { throw BackendError.notShared(zone) }
-            return url
-        } catch { throw StepFailure(step: .fetchShareURL, error: CKErrorMapper.map(error, zone: zone), raw: CKErrorRecorder.last) }
+        throw Self.shareWritingRemoved
     }
 
     func shareURL(for zone: ZoneRef) async -> URL? { try? await fetchShare(zone).url }
 
-    func setPublicPermission(_ permission: SharePermission, zone: ZoneRef) async throws {
-        let share = try await fetchShare(zone)
-        share.publicPermission = ckPermission(permission)
-        do {
-            let (saved, deleted) = try await container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
-            try check(saved, zone: zone); try check(deleted, zone: zone)
-        } catch { throw CKErrorMapper.map(error, zone: zone) }
-    }
+    func setPublicPermission(_ permission: SharePermission, zone: ZoneRef) async throws { throw Self.shareWritingRemoved }
 
     func participants(of zone: ZoneRef) async throws -> [ParticipantInfo] {
         try await fetchShare(zone).participants.compactMap { p in
@@ -282,57 +256,12 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
 
     @discardableResult
     func addParticipant(lookup: String, to zone: ZoneRef, permission: SharePermission) async throws -> UserID {
-        guard zone.owner == (try await currentUser()) else { throw BackendError.notOwner(zone) }
-        let share = try await fetchShare(zone)
-        let text = lookup.trimmingCharacters(in: .whitespaces)
-        // UNVERIFIED(U31): an email or phone with no iCloud user fails the lookup (we show "isn't using iCloud").
-        let participant: CKShare.Participant
-        do {
-            participant = text.contains("@") ? try await container.shareParticipant(forEmailAddress: text)
-                                             : try await container.shareParticipant(forPhoneNumber: text)
-        } catch {
-            let mapped = CKErrorMapper.map(error)
-            throw mapped.isTransient ? mapped : BackendError.lookupFailed(text)
-        }
-        participant.permission = ckPermission(permission)
-        share.addParticipant(participant)
-        do {
-            let (saved, deleted) = try await container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
-            try check(saved, zone: zone); try check(deleted, zone: zone)
-        } catch { throw CKErrorMapper.map(error, zone: zone) }
-        return participant.userIdentity.userRecordID?.recordName ?? text
+        throw Self.shareWritingRemoved
     }
 
-    /// The hub's share and the container, for Apple's sharing sheet (UICloudSharingController) in the group screen.
-    func sharingContext(for zone: ZoneRef) async throws -> (CKShare, CKContainer) {
-        (try await fetchShare(zone), container)
-    }
+    func addParticipant(_ user: UserID, to zone: ZoneRef, permission: SharePermission) async throws { throw Self.shareWritingRemoved }
 
-    func addParticipant(_ user: UserID, to zone: ZoneRef, permission: SharePermission) async throws {
-        let share = try await fetchShare(zone)
-        if share.participants.contains(where: { $0.userIdentity.userRecordID?.recordName == user }) { return }
-        // UNVERIFIED(M0-2): looking a person up by user record ID, then adding them, lets them accept a private share.
-        let participant: CKShare.Participant
-        do { participant = try await container.shareParticipant(forUserRecordID: CKRecord.ID(recordName: user)) }
-        catch { throw CKErrorMapper.map(error).isTransient ? CKErrorMapper.map(error) : .lookupFailed(user) }   // U15
-        participant.permission = ckPermission(permission)
-        share.addParticipant(participant)
-        do {
-            let (saved, deleted) = try await container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
-            try check(saved, zone: zone); try check(deleted, zone: zone)
-        } catch { throw CKErrorMapper.map(error, zone: zone) }
-    }
-
-    func removeParticipant(_ user: UserID, from zone: ZoneRef) async throws {
-        let share = try await fetchShare(zone)
-        guard let p = share.participants.first(where: { $0.userIdentity.userRecordID?.recordName == user }) else { return }
-        share.removeParticipant(p)
-        do {
-            let (saved, deleted) = try await container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
-            try check(saved, zone: zone); try check(deleted, zone: zone)
-        } catch { throw CKErrorMapper.map(error, zone: zone) }
-        // UNVERIFIED(M0-11, M0-12): how soon the removed person loses read access.
-    }
+    func removeParticipant(_ user: UserID, from zone: ZoneRef) async throws { throw Self.shareWritingRemoved }
 
     func peekShare(_ url: URL) async throws -> ZoneRef {
         _ = try await currentUser()

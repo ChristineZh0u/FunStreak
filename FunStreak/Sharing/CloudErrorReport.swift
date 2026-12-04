@@ -140,6 +140,10 @@ enum CloudErrorReport {
             (#"zoneID=([A-Za-z0-9_.-]+)(:[A-Za-z0-9_]+)?"#, "zoneID=<zone>"),
             (#"\bss-(hub|inbox|m)-[A-Za-z0-9_-]+"#, "ss-$1"),
             (#"\b_[0-9a-f]{32}\b"#, "<user>"),
+            (#"recordID=\S+"#, "recordID=<record>"),                     // public-DB record names (code review #16)
+            (#"\bp-[0-9a-f]{32}(-1)?\b"#, "<photo>"),
+            (#"\b[0-9a-f]{32}\b"#, "<tag>"),                             // join tags and streak tags
+            (#"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b"#, "<name>"),
             (#"0x[0-9a-f]+"#, "0x…"),
         ]
         for (pattern, template) in rules {

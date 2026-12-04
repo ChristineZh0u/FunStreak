@@ -1,3 +1,4 @@
+import Compression
 import CryptoKit
 import Foundation
 
@@ -72,19 +73,27 @@ enum Box {
     /// P9 photos: 16 KB buckets (sizes land in a few steps) and a 300 KB cap readers also enforce.
     static let photoBucket = 16_384
     static let maxPhotoSealed = 300_000
+    /// Caps on the UNCOMPRESSED size, checked before inflating (code review #1: a small zlib stream can expand to
+    /// hundreds of MB). Hub, member and invite boxes; the photo record's small box; the photo itself.
+    static let maxPlain = 2_000_000
+    static let maxPhotoBoxPlain = 32_000
+    static let maxPhotoPlain = 300_000
 
-    static func seal(_ plaintext: Data, key: SymmetricKey, context: BoxContext, bucket: Int = bucket, max: Int = maxSealed) throws -> Data {
+    static func seal(_ plaintext: Data, key: SymmetricKey, context: BoxContext, bucket: Int = bucket, max: Int = maxSealed,
+                     maxPlain: Int = maxPlain) throws -> Data {
+        guard plaintext.count <= maxPlain else { throw StreakCryptoError.tooLarge }
         let packed = try pad(compress(plaintext), bucket: bucket)
         let sealed = try ChaChaPoly.seal(packed, using: key, authenticating: context.aad).combined
         guard sealed.count <= max else { throw StreakCryptoError.tooLarge }
         return sealed
     }
 
-    static func open(_ sealed: Data, key: SymmetricKey, context: BoxContext, bucket: Int = bucket, max: Int = maxSealed) throws -> Data {
+    static func open(_ sealed: Data, key: SymmetricKey, context: BoxContext, bucket: Int = bucket, max: Int = maxSealed,
+                     maxPlain: Int = maxPlain) throws -> Data {
         guard sealed.count <= max else { throw StreakCryptoError.tooLarge }
         let box = try ChaChaPoly.SealedBox(combined: sealed)
         let packed = try ChaChaPoly.open(box, using: key, authenticating: context.aad)
-        return try decompress(unpad(packed, bucket: bucket))
+        return try decompress(unpad(packed, bucket: bucket), maxPlain: maxPlain)
     }
 
     /// 4-byte big-endian length, the data, zeros up to a multiple of `bucket`.
@@ -107,8 +116,31 @@ enum Box {
         return Data(body.prefix(n))
     }
 
-    static func compress(_ data: Data) throws -> Data { try (data as NSData).compressed(using: .zlib) as Data }
-    static func decompress(_ data: Data) throws -> Data { try (data as NSData).decompressed(using: .zlib) as Data }
+    /// 4-byte big-endian plain length, then raw deflate (the same stream `NSData.compressed(using: .zlib)` makes).
+    static func compress(_ data: Data) throws -> Data {
+        var out = Data()
+        withUnsafeBytes(of: UInt32(data.count).bigEndian) { out.append(contentsOf: $0) }
+        out.append(try (data as NSData).compressed(using: .zlib) as Data)
+        return out
+    }
+
+    /// Refuses a declared size over `maxPlain` before inflating, then inflates into a buffer of exactly that size.
+    static func decompress(_ data: Data, maxPlain: Int = maxPlain) throws -> Data {
+        guard data.count >= 4 else { throw StreakCryptoError.badPadding }
+        let n = data.prefix(4).reduce(0) { $0 << 8 | Int($1) }
+        guard n <= maxPlain else { throw StreakCryptoError.tooLarge }
+        if n == 0 { return Data() }
+        let src = data.dropFirst(4)
+        var out = Data(count: n + 1)                       // one spare byte: a stream longer than declared is caught
+        let written = out.withUnsafeMutableBytes { dst in
+            src.withUnsafeBytes { s in
+                compression_decode_buffer(dst.bindMemory(to: UInt8.self).baseAddress!, n + 1,
+                                          s.bindMemory(to: UInt8.self).baseAddress!, src.count, nil, COMPRESSION_ZLIB)
+            }
+        }
+        guard written == n else { throw StreakCryptoError.badPadding }
+        return out.prefix(n)
+    }
 }
 
 /// A person's keys for one streak: a signing key (the owner signs hubs) and a key-agreement key (receives the
@@ -155,8 +187,10 @@ enum SealedToKey {
         guard sealed.count > 32 else { throw StreakCryptoError.badEnvelope }
         let ephemeralPublic = sealed.prefix(32)
         let them = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: ephemeralPublic)
-        let key = try sharedKey(me.sharedSecretFromKeyAgreement(with: them), Data(ephemeralPublic),
-                                me.publicKey.rawRepresentation, purpose)
+        let secret = try me.sharedSecretFromKeyAgreement(with: them)
+        // A low-order or all-zero ephemeral key gives an all-zero secret: refuse it (code review test gap 10).
+        guard !secret.withUnsafeBytes({ $0.allSatisfy { $0 == 0 } }) else { throw StreakCryptoError.badKey }
+        let key = try sharedKey(secret, Data(ephemeralPublic), me.publicKey.rawRepresentation, purpose)
         return try ChaChaPoly.open(ChaChaPoly.SealedBox(combined: sealed.dropFirst(32)), using: key,
                                    authenticating: Data(purpose.utf8))
     }
@@ -166,14 +200,15 @@ enum SealedToKey {
                                        sharedInfo: Data("fs-sealed-to-key-v2|\(purpose)".utf8), outputByteCount: 32)
     }
 
-    /// The streak key wrapped for one member (the hub carries one per approved member).
-    static func wrap(_ key: StreakKey, for member: Data) throws -> Data {
+    /// The streak key wrapped for one member (the hub carries one per approved member). Bound to the streak (code
+    /// review #21); the generation is inside, and the signed hub or invite around it pins where it belongs.
+    static func wrap(_ key: StreakKey, for member: Data, streak: UUID) throws -> Data {
         var g = UInt32(key.generation).bigEndian
-        return try seal(key.raw + Data(bytes: &g, count: 4), to: member, purpose: "wrap")
+        return try seal(key.raw + Data(bytes: &g, count: 4), to: member, purpose: "wrap|\(streak.uuidString.lowercased())")
     }
 
-    static func unwrap(_ wrapped: Data, with me: Curve25519.KeyAgreement.PrivateKey) throws -> StreakKey {
-        let plain = try open(wrapped, with: me, purpose: "wrap")
+    static func unwrap(_ wrapped: Data, with me: Curve25519.KeyAgreement.PrivateKey, streak: UUID) throws -> StreakKey {
+        let plain = try open(wrapped, with: me, purpose: "wrap|\(streak.uuidString.lowercased())")
         guard plain.count == 36 else { throw StreakCryptoError.badKey }
         return StreakKey(raw: plain.prefix(32), generation: plain.suffix(4).reduce(0) { $0 << 8 | Int($1) })
     }

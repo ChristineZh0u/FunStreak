@@ -27,7 +27,12 @@ struct JoinLink: Equatable {
     var webURL: URL { URL(string: "https://\(Self.webHost)\(Self.webPath)#\(fragment)")! }
 
     /// Pasted text: the first link in it (people paste the whole message), trimmed.
-    static func parse(text: String) -> JoinLink? {
+    /// Caps on pasted text and on each link part, before any decoding (code review #10).
+    static let maxPastedText = 4096
+    static let maxPart = 100
+
+    static func parse(text full: String) -> JoinLink? {
+        let text = String(full.prefix(maxPastedText))
         // Find each link start, wherever it is (Chinese text puts "：" right before it, with no space).
         for prefix in ["\(scheme)://", "https://"] {
             var rest = text[...]
@@ -47,11 +52,12 @@ struct JoinLink: Equatable {
         let isWeb = url.scheme == "https" && url.host?.lowercased() == webHost && (url.path == webPath || url.path == webPath + "/")
         let isApp = url.scheme == scheme && url.host == "join" && (url.path.isEmpty || url.path == "/")
         guard isWeb || isApp, let fragment = url.fragment else { return nil }
+        guard fragment.count <= 4 * maxPart else { return nil }
         let parts = fragment.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 4, parts[0] == "v1",
+        guard parts.count == 4, parts[0] == "v1", parts.allSatisfy({ $0.count <= maxPart }),
               let secret = b64urlDecode(String(parts[1])), secret.count == 32,
               let owner = b64urlDecode(String(parts[2])), owner.count == 32,
-              let userData = b64urlDecode(String(parts[3])), userData.count <= 128,
+              let userData = b64urlDecode(String(parts[3])), !userData.isEmpty, userData.count <= 128,
               let user = String(data: userData, encoding: .utf8),
               user.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }) else { return nil }
         return JoinLink(secret: InviteSecret(raw: secret), ownerSigningKey: owner, ownerUserID: user)

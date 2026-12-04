@@ -163,13 +163,27 @@ struct SharedStreakDetailView: View {
                         ForEach(pub.requests, id: \.userID) { r in
                             Button { answering = r } label: {
                                 HStack {
-                                    Text(verbatim: r.name.isEmpty ? tr("Friend") : r.name).foregroundStyle(Theme.text)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(verbatim: r.name.isEmpty ? tr("Friend") : r.name).foregroundStyle(Theme.text)
+                                        // The name is self-chosen: show when they asked, and a warning for someone removed before.
+                                        if let at = r.askedAt {
+                                            Text(tr("Asked \(DateText.shortDay(at))")).font(.caption).foregroundStyle(Theme.textSecondary)
+                                        }
+                                        if r.wasRemoved == true {
+                                            Text(tr("Was removed before")).font(.caption.weight(.semibold)).foregroundStyle(Theme.warn)
+                                        }
+                                    }
                                     Spacer()
                                     Text(tr("Answer")).foregroundStyle(Theme.accent)
                                 }
                             }
                             .accessibilityIdentifier("join-request")
                         }
+                    }
+                }
+                if let pub = s.pub, pub.isOwner, pub.requestsFlooded {
+                    block(tr("Wants to join")) {
+                        Text(tr("Many unknown requests. Reset the invite link.")).font(.subheadline).foregroundStyle(Theme.warn)
                     }
                 }
                 let canInvite = s.pub.map { $0.isOwner && $0.joinState == .joined }

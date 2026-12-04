@@ -46,7 +46,10 @@ extension PublicStreakSync {
         guard let s = streak(id), let pub = s.pub else { return }
         var done = pub.leftAt.map { now().timeIntervalSince($0) >= SharedStreakSharing.abandonAfter } ?? true
         if !done, let k = try? streakKey(id, generation: pub.generation) {
-            let boxes = (try? await store.query(tag: k.tag, creator: nil)) ?? []
+            // Only the owner's and the successor's records: never an open query a stranger could flood (code review #4).
+            var boxes: [PublicBox] = []
+            let creators = [pub.ownerUserID, Self.successor(pub.roster, excluding: [pub.ownerUserID])?.userID].compactMap { $0 }
+            for c in Set(creators) { boxes += (try? await store.query(tag: k.tag, creator: c)) ?? [] }
             for b in boxes {
                 guard let outer: PublicEnvelope = SharedCodec.decode(b.box), outer.k == PublicEnvelope.hub,
                       let env = try? SignedEnvelope.decode(outer.body), env.epoch > pub.epoch || pub.isOwner,
@@ -66,15 +69,15 @@ extension PublicStreakSync {
     func cleanUpMine(_ id: UUID, keepCopy: Bool) async {
         guard let s0 = streak(id), let pub = s0.pub else { return }
         // P9: my photo records go first (queued, so an offline phone deletes them later), then the record listing them.
-        queuePhotoDeletes(pub.myPhotos.map(\.name))
-        await flushPhotoDeletes()
+        queueDeletes(pub.myPhotos.map(\.name))                 // first in the queue, so deleted first
         for p in photos.pending(id) { photos.removePending(p.ref.name) }
         for name in (s0.photos.map(\.name) + pub.myPhotos.map(\.name)) { photos.uncache(name) }
         edit(id) { $0.photos = []; $0.pub?.myPhotos = [] }
+        // Every other record name is queued in the data file BEFORE keys and state go (code review #7): a failed delete
+        // is retried on each sync until it worked. Deleting by name needs no key.
         let hubs = pub.isOwner || pub.joinState == .leaving ? [pub.hubRecordName] + pub.hubNames.values.map { $0 } : []
-        for name in Set(([pub.myRecordName, pub.requestRecordName, pub.inviteRecordName] + hubs).compactMap({ $0 })) {
-            try? await store.delete(recordName: name)
-        }
+        queueDeletes(Array(Set(([pub.myRecordName, pub.requestRecordName, pub.inviteRecordName] + hubs).compactMap({ $0 }))))
+        await flushDeletes()
         if let k = try? streakKey(id, generation: pub.generation) { try? await store.unsubscribe(tag: k.tag) }
         try? await store.unsubscribe(tag: pub.joinTag)
         for prefix in KeyAccount.all(id) { for account in keys.accounts(prefix: prefix) { keys.delete(account) } }
@@ -174,11 +177,17 @@ extension PublicStreakSync {
         guard let s = streak(id), let pub = s.pub, s.endedDay == nil,
               let next = Self.successor(pub.roster, excluding: [pub.ownerUserID]) else { return }
         if next.userID == pub.myUserID {
-            // shortcut: a missing hub may be lag; only take over when it is missing on a second look as well
+            // A missing hub may be lag or a network failure: take over only after 24 h of "missing" across at least two
+            // syncs, and only when a second look (which must succeed: errors propagate) still finds nothing.
             if ownerHubMissing {
+                guard let since = pub.hubMissingSince else { edit(id) { $0.pub?.hubMissingSince = self.now() }; return }
+                guard now().timeIntervalSince(since) >= Self.missingBeforeTakeover else { return }
                 let k = try streakKey(id, generation: pub.generation)
-                let again = (try? await store.query(tag: k.tag, creator: pub.ownerUserID)) ?? []
-                guard !again.contains(where: { (SharedCodec.decode($0.box) as PublicEnvelope?)?.k == PublicEnvelope.hub }) else { return }
+                let again = try await store.query(tag: k.tag, creator: pub.ownerUserID)
+                guard !again.contains(where: { (SharedCodec.decode($0.box) as PublicEnvelope?)?.k == PublicEnvelope.hub }) else {
+                    edit(id) { $0.pub?.hubMissingSince = nil }
+                    return
+                }
             }
             edit(id) { $0.pub?.ownerSigningKey = next.signingKey; $0.pub?.ownerUserID = next.userID }
             try await takeOver(id, previousOwner: pub.ownerUserID)
@@ -221,7 +230,10 @@ extension PublicStreakSync {
     /// shared streaks stay as local, unshared copies.
     func deleteAllMyData() async throws {
         for s in local.snapshot.sharedStreaks where s.pub?.joinState == .joined { try? await leave(s.id) }
-        for b in try await store.queryMine() { try? await store.delete(recordName: b.recordName) }
+        // Every record I made, by creator, queued first; keys and state go only when every delete worked (code review #7).
+        queueDeletes(try await store.queryMine().map(\.recordName))
+        await flushDeletes()
+        guard local.snapshot.recordDeletes.isEmpty else { throw PublicSyncError.deleteIncomplete }
         for s in local.snapshot.sharedStreaks where s.pub != nil {
             if let k = try? streakKey(s.id, generation: s.pub!.generation) { try? await store.unsubscribe(tag: k.tag) }
             try? await store.unsubscribe(tag: s.pub!.joinTag)
@@ -229,7 +241,8 @@ extension PublicStreakSync {
         for account in keys.accounts(prefix: "") { keys.delete(account) }
         local.update { d in
             d.sharedStreaks.removeAll { $0.pub?.joinState == .leaving }
-            for i in d.sharedStreaks.indices { d.sharedStreaks[i].pub = nil }
+            for i in d.sharedStreaks.indices { d.sharedStreaks[i].pub = nil; d.sharedStreaks[i].photos = [] }
         }
     }
+
 }

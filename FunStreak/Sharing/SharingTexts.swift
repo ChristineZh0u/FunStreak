@@ -47,7 +47,8 @@ enum SharingTexts {
     static func joinQuestion(_ person: String, _ streak: String) -> String { tr("Let \(person) join “\(streak)”?") }
     static var noInviteLinkInText: String { tr("There is no Fun Streak invite link in what you pasted.") }
     static var inviteLinkGone: String { tr("This invite link does not work any more. Ask for a new one.") }
-    static var lostKey: String { tr("This iPhone does not have the key for this shared streak. Ask for a new invite link to join again.") }
+    /// Keys sync through iCloud Keychain: leaving on another iPhone of the same Apple ID removes them here too (code review #24).
+    static var lostKey: String { tr("This iPhone does not have the key for this shared streak. If you left it on another iPhone, remove it here. Otherwise ask for a new invite link to join again.") }
     static var photoNotAnImage: String { tr("This photo cannot be used. Try another one.") }
     static var photoNotSentYet: String { tr("Photo not sent yet. It goes out the next time you are online.") }
     static var oldInvite: String { tr("This invite is from an older version of Fun Streak. Ask for a new invite link.") }

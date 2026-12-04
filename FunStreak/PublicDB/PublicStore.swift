@@ -31,6 +31,9 @@ protocol PublicStore: AnyObject {
     func query(tag: String, creator: UserID?) async throws -> [PublicBox]
     /// Records with this tag, page by page, up to `maxPages` pages (the fallback when the creator is unknown).
     func scan(tag: String, maxPages: Int) async throws -> [PublicBox]
+    /// Names, creators and times only (`box` left empty), page by page: what an open listing a stranger could flood
+    /// may download (code review #4). Fetch the few boxes worth reading by name afterwards.
+    func names(tag: String, maxPages: Int) async throws -> [PublicBox]
     /// Deletes one of my records. Gone already = success.
     func delete(recordName: String) async throws
     /// Every record I created, all tags (for "Delete all my shared data", App Store 5.1.1(v)).
@@ -173,6 +176,13 @@ final class InMemoryPublicStore: PublicStore {
         return db.find(tag: tag, creator: nil, reader: user, limit: PublicStoreLimits.pageSize * maxPages)
     }
 
+    func names(tag: String, maxPages: Int) async throws -> [PublicBox] {
+        try db.takeFailure()
+        return db.find(tag: tag, creator: nil, reader: user, limit: PublicStoreLimits.pageSize * maxPages).map { b in
+            var b = b; b.box = Data(); return b
+        }
+    }
+
     func delete(recordName: String) async throws {
         let me = try await currentUser()
         try db.takeFailure()
@@ -222,7 +232,8 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
     }
 
     private func box(_ r: CKRecord) -> PublicBox? {
-        guard r.recordType == Self.recordType, let tag = r["tag"] as? String, let box = r["box"] as? Data else { return nil }
+        guard r.recordType == Self.recordType, let tag = r["tag"] as? String else { return nil }
+        let box = r["box"] as? Data ?? Data()                    // empty in a names-only listing
         return PublicBox(recordName: r.recordID.recordName, tag: tag, box: box,
                          creator: Self.creator(r.creatorUserRecordID?.recordName, me: lock.withLock { me }),
                          modifiedAt: r.modificationDate ?? Date(), photoData: r[Self.photoField] as? Data)
@@ -263,21 +274,26 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
         do {
             let results = try await db.records(for: recordNames.map { CKRecord.ID(recordName: $0) },
                                                desiredKeys: withPhoto ? nil : Self.smallKeys)
-            return results.values.compactMap { try? $0.get() }.compactMap(box)
+            // A missing name is normal (deleted, expired); any other per-record error fails the call.
+            return try results.values.compactMap { r -> CKRecord? in
+                do { return try r.get() } catch let e as CKError where e.code == .unknownItem { return nil }
+            }.compactMap(box)
         } catch { throw CKErrorMapper.map(error) }
     }
 
-    private func run(_ predicate: NSPredicate, maxPages: Int?) async throws -> [PublicBox] {
+    /// A query. A failed record fails the whole call (code review #5): a partial result must never look like
+    /// "the owner's hub is missing".
+    private func run(_ predicate: NSPredicate, maxPages: Int?, keys: [CKRecord.FieldKey] = CloudKitPublicStore.smallKeys) async throws -> [PublicBox] {
         let q = CKQuery(recordType: Self.recordType, predicate: predicate)
         var out: [PublicBox] = []
         var pages = 0
         do {
-            var (results, cursor) = try await db.records(matching: q, desiredKeys: Self.smallKeys, resultsLimit: PublicStoreLimits.pageSize)
+            var (results, cursor) = try await db.records(matching: q, desiredKeys: keys, resultsLimit: PublicStoreLimits.pageSize)
             while true {
-                out += results.compactMap { try? $0.1.get() }.compactMap(box)
+                out += try results.map { try $0.1.get() }.compactMap(box)
                 pages += 1
                 guard let next = cursor, maxPages.map({ pages < $0 }) ?? true else { break }
-                (results, cursor) = try await db.records(continuingMatchFrom: next, desiredKeys: Self.smallKeys,
+                (results, cursor) = try await db.records(continuingMatchFrom: next, desiredKeys: keys,
                                                          resultsLimit: PublicStoreLimits.pageSize)
             }
         } catch { throw CKErrorMapper.map(error) }
@@ -294,6 +310,10 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
 
     func scan(tag: String, maxPages: Int) async throws -> [PublicBox] {
         try await run(NSPredicate(format: "tag == %@", tag), maxPages: maxPages)
+    }
+
+    func names(tag: String, maxPages: Int) async throws -> [PublicBox] {
+        try await run(NSPredicate(format: "tag == %@", tag), maxPages: maxPages, keys: ["tag"])
     }
 
     func delete(recordName: String) async throws {

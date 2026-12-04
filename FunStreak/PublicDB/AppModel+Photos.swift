@@ -44,22 +44,24 @@ extension AppModel {
     func photoThumb(_ id: UUID, _ p: SharedPhoto) -> UIImage? {
         let key = p.name as NSString
         if let hit = Self.thumbs.object(forKey: key) { return hit }
-        guard let data = publicSync?.thumb(id, p), let image = UIImage(data: data) else { return nil }
+        guard let data = publicSync?.thumb(id, p),
+              let cg = SafeImage.decode(data, maxSide: PhotoLimits.maxThumbPixels,
+                                        maxArea: PhotoLimits.maxThumbPixels * PhotoLimits.maxThumbPixels, displayPixels: 256) else { return nil }
+        let image = UIImage(cgImage: cg)
         Self.thumbs.setObject(image, forKey: key)
         return image
     }
 
     @MainActor
     func fullPhoto(_ id: UUID, _ p: SharedPhoto) async -> UIImage? {
-        guard let ps = publicSync, let data = try? await ps.fullPhoto(id, p) else { return nil }
-        return UIImage(data: data)
+        guard let ps = publicSync, let data = try? await ps.fullPhoto(id, p),
+              let cg = SafeImage.decode(data, maxSide: PhotoLimits.maxPhotoPixels, maxArea: PhotoLimits.maxPhotoArea,
+                                        displayPixels: 2048) else { return nil }
+        return UIImage(cgImage: cg)
     }
 
     /// "Hide photos from this person": by creator ID, in every streak, kept in the data file.
-    func hidePhotos(from user: UserID) {
-        commit { d in if !d.hiddenPhotoCreators.contains(user) { d.hiddenPhotoCreators.append(user) } }
-        hiddenPhotosSync?.push(HiddenPhotosSync.merge(data.hiddenPhotoCreators, hiddenPhotosSync?.remote ?? []))
-    }
+    func hidePhotos(from user: UserID, name: String = "") { setHidden(user, name: name, hidden: true) }
 
     func acceptPhotoRules() { commit { $0.photoRulesAccepted = true } }
 

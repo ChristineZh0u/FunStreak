@@ -1,34 +1,43 @@
 import XCTest
 @testable import FunStreak
 
-/// P9: "Hide photos from this person" follows the iCloud account (key-value storage), with the local list as fallback.
+/// P9 / code review #19: hidden people follow the Apple ID (iCloud key-value storage); the newest change wins, so
+/// Unhide works too. Without iCloud the local list still works.
 final class HiddenPhotosSyncTests: XCTestCase {
-    func testLocalAndICloudListsMergeBothWays() {
+    func model(_ now: @escaping () -> Date = Date.init) -> AppModel {
+        AppModel(repository: InMemoryRepository(), now: now, backend: nil)
+    }
+
+    func testTheNewerListWinsBothWays() {
         let kvs = InMemoryKeyValueSync()
-        kvs.set(["_x"], forKey: HiddenPhotosSync.key)
-        let model = AppModel(repository: InMemoryRepository(), backend: nil)
-        model.update { $0.hiddenPhotoCreators = ["_y"] }
-        model.startHiddenPhotosSync(HiddenPhotosSync(store: kvs))
-        XCTAssertEqual(Set(model.data.hiddenPhotoCreators), ["_x", "_y"], "the other phone's list arrives")
-        XCTAssertEqual(Set(kvs.array(forKey: HiddenPhotosSync.key) as? [String] ?? []), ["_x", "_y"], "and mine goes up")
+        kvs.set(HiddenPeople(users: ["_x": "Sam"], at: Date(timeIntervalSince1970: 2_000)).plist, forKey: HiddenPeople.key)
+        let m = model { Date(timeIntervalSince1970: 3_000) }
+        m.startHiddenPhotosSync(HiddenPhotosSync(store: kvs))
+        XCTAssertEqual(m.data.hiddenPhotoCreators, ["_x"], "the other phone's newer list arrives")
+        XCTAssertEqual(m.data.hiddenPhotoNames["_x"], "Sam")
 
-        model.hidePhotos(from: "_z")
-        XCTAssertTrue((kvs.array(forKey: HiddenPhotosSync.key) as? [String] ?? []).contains("_z"))
+        m.hidePhotos(from: "_z", name: "Kai")
+        XCTAssertEqual(Set(HiddenPeople(plist: kvs.dictionary(forKey: HiddenPeople.key))?.users.keys ?? [:].keys), ["_x", "_z"])
 
-        model.mergeHiddenPhotos(["_w"])                       // another phone hid someone (external change)
-        XCTAssertTrue(model.data.hiddenPhotoCreators.contains("_w"))
-        XCTAssertEqual(model.data.hiddenPhotoCreators.count, 4, "union only, no duplicates")
+        m.setHidden("_x", name: "Sam", hidden: false)          // Unhide, and it stays unhidden in iCloud
+        XCTAssertEqual(m.data.hiddenPhotoCreators, ["_z"])
+        XCTAssertEqual(HiddenPeople(plist: kvs.dictionary(forKey: HiddenPeople.key))?.users.keys.sorted(), ["_z"])
+
+        m.receiveHiddenPeople(HiddenPeople(users: ["_old": ""], at: Date(timeIntervalSince1970: 1_000)))
+        XCTAssertEqual(m.data.hiddenPhotoCreators, ["_z"], "an older list never wins")
     }
 
     func testWithoutICloudTheLocalListStillWorks() {
-        let model = AppModel(repository: InMemoryRepository(), backend: nil)
-        XCTAssertNil(model.hiddenPhotosSync)
-        model.hidePhotos(from: "_z")
-        XCTAssertEqual(model.data.hiddenPhotoCreators, ["_z"])
+        let m = model()
+        XCTAssertNil(m.hiddenPhotosSync)
+        m.hidePhotos(from: "_z", name: "Kai")
+        XCTAssertEqual(m.data.hiddenPhotoCreators, ["_z"])
+        m.setHidden("_z", name: "Kai", hidden: false)
+        XCTAssertTrue(m.data.hiddenPhotoCreators.isEmpty)
     }
 
-    func testTheMergeKeepsOrderDropsBlanksAndIsCapped() {
-        XCTAssertEqual(HiddenPhotosSync.merge(["_a", "", "_b"], ["_b", "_c"]), ["_a", "_b", "_c"])
-        XCTAssertEqual(HiddenPhotosSync.merge((0..<600).map { "_\($0)" }, []).count, HiddenPhotosSync.cap)
+    func testABadICloudValueIsIgnored() {
+        XCTAssertNil(HiddenPeople(plist: ["users": 3]))
+        XCTAssertEqual(HiddenPeople(users: ["": "x", "_a": "A"], at: .distantPast).users.keys.sorted(), ["_a"])
     }
 }

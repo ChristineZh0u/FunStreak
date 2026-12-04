@@ -28,7 +28,7 @@ extension PublicStreakSync {
         edit(s.id) { $0.pub?.nextHubName = nextName }            // kept even if a save below fails
         var wraps: [String: Data] = [:]
         for m in pub.roster where m.state == .approved && m.userID != pub.myUserID {
-            wraps[Self.keyID(m.signingKey)] = try SealedToKey.wrap(next, for: m.agreementKey)
+            wraps[Self.keyID(m.signingKey)] = try SealedToKey.wrap(next, for: m.agreementKey, streak: s.id)
         }
         // 1. The new hub first, so a member never learns of a generation whose hub is not written yet (that would
         //    look like "owner hub gone" and start the takeover check). It gets the higher epoch of the two.
@@ -82,10 +82,11 @@ extension PublicStreakSync {
     /// Member: the hub I read closes its generation. Take my wrap of the next key, move my record and my subscription
     /// to the new tag, and forget the old key. False when there is no wrap for me (I am out, or it is not for me).
     func moveToNextGeneration(_ id: UUID, _ hub: HubPayload) async throws -> Bool {
-        guard let pub = streak(id)?.pub, pub.joinState == .joined, let n = hub.nextGeneration, n > pub.generation else { return false }
+        // Exactly one step (code review #23): a signed hub cannot send a phone looking for generation 999999.
+        guard let pub = streak(id)?.pub, pub.joinState == .joined, let n = hub.nextGeneration, n == pub.generation + 1 else { return false }
         let ident = try identity(id)
         guard let wrapped = hub.nextWraps[Self.keyID(ident.signingPublic)],
-              let k = try? SealedToKey.unwrap(wrapped, with: ident.agreement), k.generation == n else { return false }
+              let k = try? SealedToKey.unwrap(wrapped, with: ident.agreement, streak: id), k.generation == n else { return false }
         let old = try streakKey(id, generation: pub.generation)
         try keys.set(k.raw, for: KeyAccount.streakKey(id, generation: n))
         edit(id) { $0.pub?.generation = n; $0.pub?.publishedDigest = nil; $0.pub?.generationMovedAt = self.now() }

@@ -88,9 +88,37 @@ final class StreakCryptoTests: XCTestCase {
     func testTheStreakKeyIsWrappedForOneMemberOnly() throws {
         let member = StreakIdentity.random(), removed = StreakIdentity.random()
         let k2 = StreakKey.random(generation: 2)
-        let wrapped = try SealedToKey.wrap(k2, for: member.agreementPublic)
-        XCTAssertEqual(try SealedToKey.unwrap(wrapped, with: member.agreement), k2)
-        XCTAssertThrowsError(try SealedToKey.unwrap(wrapped, with: removed.agreement), "a removed person cannot unwrap")
+        let streak = UUID()
+        let wrapped = try SealedToKey.wrap(k2, for: member.agreementPublic, streak: streak)
+        XCTAssertEqual(try SealedToKey.unwrap(wrapped, with: member.agreement, streak: streak), k2)
+        XCTAssertThrowsError(try SealedToKey.unwrap(wrapped, with: removed.agreement, streak: streak), "a removed person cannot unwrap")
+        XCTAssertThrowsError(try SealedToKey.unwrap(wrapped, with: member.agreement, streak: UUID()), "bound to its streak")
+    }
+
+    /// Code review #1: a tiny sealed box that inflates to 50 MB is refused before inflating.
+    func testAZlibBombIsRefusedBeforeItInflates() throws {
+        let key = SymmetricKey(size: .bits256)
+        let ctx = BoxContext(tag: "t", recordName: "r", kind: "member", generation: 1)
+        let bomb = Data(count: 50_000_000)
+        // Build the sealed box by hand: honest header (50 MB) would be refused, so also try a lying header.
+        let deflated = try (bomb as NSData).compressed(using: .zlib) as Data
+        XCTAssertLessThan(deflated.count, 900_000)
+        for declared in [UInt32(bomb.count), UInt32(1000)] {
+            var payload = Data()
+            withUnsafeBytes(of: declared.bigEndian) { payload.append(contentsOf: $0) }
+            payload.append(deflated)
+            let sealed = try ChaChaPoly.seal(try Box.pad(payload), using: key, authenticating: ctx.aad).combined
+            XCTAssertThrowsError(try Box.open(sealed, key: key, context: ctx), "declared \(declared)")
+        }
+        XCTAssertThrowsError(try Box.seal(Data(count: Box.maxPlain + 1), key: key, context: ctx))
+        XCTAssertEqual(try Box.open(try Box.seal(Data("ok".utf8), key: key, context: ctx), key: key, context: ctx), Data("ok".utf8))
+    }
+
+    /// Test gap 10: an all-zero (low-order) ephemeral key is refused.
+    func testALowOrderEphemeralKeyIsRefused() {
+        let me = StreakIdentity.random()
+        let forged = Data(count: 32) + Data(count: 48)
+        XCTAssertThrowsError(try SealedToKey.open(forged, with: me.agreement, purpose: "join"))
     }
 
     // MARK: Signed hubs (review blocker 2)

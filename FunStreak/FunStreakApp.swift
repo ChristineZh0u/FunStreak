@@ -73,8 +73,10 @@ struct RootView: View {
             // A tapped invitation (iOS already asked "Join?"): accept it, then show the Groups tab.
             ShareLinkInbox.shared.url = nil
             tab = 0                                   // Today opens the group once it is accepted
-            // A funstreak://join link (Plan B, D2) opens the invite; anything else is an old CKShare link.
-            if let link = JoinLink.parse(url) { Task { await model.openJoinLink(link) } } else { Task { await model.acceptInvite(url: url) } }
+            // A funstreak://join link (Plan B, D2) opens the invite. Any other funstreak:// URL is ignored (another app may
+            // claim the scheme, code review #20). Only an iCloud share link gets the "older version" message.
+            if let link = JoinLink.parse(url) { Task { await model.openJoinLink(link) } }
+            else if url.scheme == "https", url.host?.hasSuffix("icloud.com") == true { Task { await model.acceptInvite(url: url) } }
         }
         .environment(\.locale, (AppLanguage(rawValue: languageRaw) ?? .system).locale)
     }

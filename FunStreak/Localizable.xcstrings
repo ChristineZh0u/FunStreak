@@ -1513,6 +1513,22 @@
         }
       }
     },
+    "Asked %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asked %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申请于 %@"
+          }
+        }
+      }
+    },
     "Attach the photo so the developer can look": {
       "localizations": {
         "en": {
@@ -3618,6 +3634,22 @@
         }
       }
     },
+    "Hidden people": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hidden people"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已隐藏的人"
+          }
+        }
+      }
+    },
     "Hide photos from %@": {
       "localizations": {
         "en": {
@@ -4315,6 +4347,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "变成真正的小组"
+          }
+        }
+      }
+    },
+    "Many unknown requests. Reset the invite link.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Many unknown requests. Reset the invite link."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有很多不认识的申请。请重置邀请链接。"
           }
         }
       }
@@ -6397,6 +6445,22 @@
         }
       }
     },
+    "Some shared data could not be deleted yet. It is tried again when you are online.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some shared data could not be deleted yet. It is tried again when you are online."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分共享数据还没删除，联网后会再次尝试。"
+          }
+        }
+      }
+    },
     "Something else": {
       "localizations": {
         "en": {
@@ -6947,6 +7011,22 @@
         }
       }
     },
+    "This iPhone does not have the key for this shared streak. If you left it on another iPhone, remove it here. Otherwise ask for a new invite link to join again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This iPhone does not have the key for this shared streak. If you left it on another iPhone, remove it here. Otherwise ask for a new invite link to join again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 没有这个共同打卡的密钥。如果你在另一台 iPhone 上已经退出，请在这里移除；否则请要一个新的邀请链接重新加入。"
+          }
+        }
+      }
+    },
     "This invitation is for someone else. Ask the group owner to invite you.": {
       "localizations": {
         "en": {
@@ -7331,6 +7411,38 @@
         }
       }
     },
+    "Unhide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unhide"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消隐藏"
+          }
+        }
+      }
+    },
+    "Unhide %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unhide %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消隐藏 %@"
+          }
+        }
+      }
+    },
     "Upcoming breaks": {
       "localizations": {
         "en": {
@@ -7606,6 +7718,22 @@
         }
       }
     },
+    "Was removed before": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was removed before"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以前被移出过"
+          }
+        }
+      }
+    },
     "Week %lld Together": {
       "localizations": {
         "en": {
@@ -7703,6 +7831,22 @@
         }
       }
     },
+    "You already asked to join this shared streak. Wait for the owner's answer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You already asked to join this shared streak. Wait for the owner's answer."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已经申请加入这个共同打卡，请等待创建者回复。"
+          }
+        }
+      }
+    },
     "You are already in this group.": {
       "localizations": {
         "en": {
@@ -7763,6 +7907,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "你完成了 %1$@ / %2$@。%3$@：%4$@。"
+          }
+        }
+      }
+    },
+    "You do not see their photos in any shared streak.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You do not see their photos in any shared streak."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在任何共同打卡里都不会看到他们的照片。"
           }
         }
       }

@@ -144,6 +144,8 @@ extension AppModel {
         case PublicSyncError.notOwner: return tr("Only the owner can do this.")
         case PublicSyncError.notMember: return tr("Only people in this shared streak can add a photo.")
         case PublicSyncError.photoGone: return tr("The photo could not be opened. It may have expired.")
+        case PublicSyncError.deleteIncomplete: return tr("Some shared data could not be deleted yet. It is tried again when you are online.")
+        case PublicSyncError.alreadyAsked: return tr("You already asked to join this shared streak. Wait for the owner's answer.")
         case SharingError.groupFull: return tr("A group can have up to 20 people.")
         case SharingError.notOwner: return tr("Only the group owner can invite people.")
         case SharingError.alreadyInGroup: return tr("You are already in this group.")

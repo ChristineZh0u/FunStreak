@@ -173,14 +173,14 @@ struct PhotoViewer: View {
             }
             .sheet(isPresented: $reporting) {
                 ReportPhotoSheet(streakID: streakID, photo: photo, image: image) {
-                    model.hidePhotos(from: photo.userID)          // hidden at once on this phone
+                    model.hidePhotos(from: photo.userID, name: who)          // hidden at once on this phone
                     reporting = false
                     dismiss()
                 }
                 .environmentObject(model)
             }
             .alert(tr("Hide photos from \(who)?"), isPresented: $confirmHide) {
-                Button(SharingTexts.yes, role: .destructive) { model.hidePhotos(from: photo.userID); dismiss() }
+                Button(SharingTexts.yes, role: .destructive) { model.hidePhotos(from: photo.userID, name: who); dismiss() }
                 Button(SharingTexts.no, role: .cancel) {}
             } message: { Text(tr("You will not see their photos in any shared streak on this phone.")) }
         }
@@ -329,6 +329,32 @@ struct MailComposer: UIViewControllerRepresentable {
         init(onDone: @escaping (Bool) -> Void) { self.onDone = onDone }
         func mailComposeController(_ controller: MFMailComposeViewController, didFinishWith result: MFMailComposeResult, error: Error?) {
             onDone(result == .sent || result == .saved)
+        }
+    }
+}
+
+/// Settings > Hidden people: everyone whose photos I hid, with Unhide (code review #19).
+struct HiddenPeopleSection: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        let people = model.hiddenPeople.users.sorted { ($0.value, $0.key) < ($1.value, $1.key) }
+        if !people.isEmpty {
+            Section {
+                ForEach(people, id: \.key) { user, name in
+                    HStack {
+                        Text(verbatim: name.isEmpty ? tr("Friend") : name).foregroundStyle(Theme.text)
+                        Spacer()
+                        Button(tr("Unhide")) { model.setHidden(user, name: name, hidden: false) }
+                            .accessibilityLabel(Text(tr("Unhide \(name.isEmpty ? tr("Friend") : name)")))
+                    }
+                }
+            } header: {
+                Text(tr("Hidden people")).foregroundStyle(Theme.textSecondary)
+            } footer: {
+                Text(tr("You do not see their photos in any shared streak.")).foregroundStyle(Theme.textSecondary)
+            }
+            .campfireRow()
         }
     }
 }

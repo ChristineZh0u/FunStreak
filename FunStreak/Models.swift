@@ -229,9 +229,12 @@ struct AppData: Codable, Equatable {
     /// P7 clean-up of old CKShare shared streaks: 0 to do, 1 done on this phone, 2 done in iCloud too.
     var legacySharingCleanup = 0
     /// P9: my photo records still to delete (left, removed, ended, expired while offline). Retried on each sync.
-    var photoDeletes: [String] = []
+    var recordDeletes: [String] = []
     /// P9: people whose photos I hid (creator IDs), in every streak.
     var hiddenPhotoCreators: [String] = []
+    /// The names they had when hidden (for Settings > Hidden people), and when the list last changed (newest wins).
+    var hiddenPhotoNames: [String: String] = [:]
+    var hiddenUpdatedAt: Date? = nil
     /// P9: the photo rules were shown and accepted once.
     var photoRulesAccepted = false
 
@@ -242,7 +245,7 @@ struct AppData: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case version, habits, groups, results, askedMissedDays, exceptions
         case earnedMilestones, earnedRunStart, savedDays, saveBalance, savesInitialized, sharedStreaks, groupsMigration
-        case legacySharingCleanup, photoDeletes, hiddenPhotoCreators, photoRulesAccepted
+        case legacySharingCleanup, recordDeletes, hiddenPhotoCreators, photoRulesAccepted, hiddenPhotoNames, hiddenUpdatedAt
     }
     init() {}
     init(habits: [Habit] = [], groups: [FriendGroup] = [], results: [DayResult] = []) {
@@ -265,9 +268,11 @@ struct AppData: Codable, Equatable {
         // Absent in files from before shared streaks. One bad entry does not lose the others.
         sharedStreaks = (try? c.decodeIfPresent([Lenient<SharedStreak>].self, forKey: .sharedStreaks))?.compactMap(\.value) ?? []
         legacySharingCleanup = (try? c.decodeIfPresent(Int.self, forKey: .legacySharingCleanup)) ?? 0
-        photoDeletes = (try? c.decodeIfPresent([String].self, forKey: .photoDeletes)) ?? []
+        recordDeletes = (try? c.decodeIfPresent([String].self, forKey: .recordDeletes)) ?? []
         hiddenPhotoCreators = (try? c.decodeIfPresent([String].self, forKey: .hiddenPhotoCreators)) ?? []
         photoRulesAccepted = (try? c.decodeIfPresent(Bool.self, forKey: .photoRulesAccepted)) ?? false
+        hiddenPhotoNames = (try? c.decodeIfPresent([String: String].self, forKey: .hiddenPhotoNames)) ?? [:]
+        hiddenUpdatedAt = try? c.decodeIfPresent(Date.self, forKey: .hiddenUpdatedAt)
         // Damaged: start over (the backup is written again and the question asked again), and say so in the log (#12).
         do { groupsMigration = try c.decodeIfPresent(GroupMigrationState.self, forKey: .groupsMigration) } catch {
             groupsMigration = nil

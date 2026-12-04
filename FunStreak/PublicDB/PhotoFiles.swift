@@ -44,8 +44,9 @@ final class PhotoFiles {
     // MARK: Pending (sealed, waiting to upload)
 
     func addPending(_ p: PendingPhoto) throws {
+        guard PhotoLimits.isValidName(p.ref.name) else { throw StreakCryptoError.badEnvelope }
         ready(pendingDir, backup: false)
-        try SharedCodec.encode(p).write(to: pendingDir.appendingPathComponent(p.ref.name + ".json"),
+        try SharedCodec.encodeStrict(p).write(to: pendingDir.appendingPathComponent(p.ref.name + ".json"),
                                         options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
@@ -55,21 +56,26 @@ final class PhotoFiles {
             .filter { streakID == nil || $0.streakID == streakID }
     }
 
-    func removePending(_ name: String) { try? fm.removeItem(at: pendingDir.appendingPathComponent(name + ".json")) }
+    func removePending(_ name: String) {
+        guard PhotoLimits.isValidName(name) else { return }
+        try? fm.removeItem(at: pendingDir.appendingPathComponent(name + ".json")) }
 
     // MARK: Cache (sealed)
 
     func cached(_ name: String, full: Bool) -> Data? {
-        try? Data(contentsOf: cacheDir.appendingPathComponent(name + (full ? ".full" : ".box")))
+        guard PhotoLimits.isValidName(name) else { return nil }
+        return try? Data(contentsOf: cacheDir.appendingPathComponent(name + (full ? ".full" : ".box")))
     }
 
     func cache(_ data: Data, name: String, full: Bool) {
+        guard PhotoLimits.isValidName(name) else { return }      // never a path from someone else's record (code review #2)
         ready(cacheDir, backup: false)
         try? data.write(to: cacheDir.appendingPathComponent(name + (full ? ".full" : ".box")),
                         options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     func uncache(_ name: String) {
+        guard PhotoLimits.isValidName(name) else { return }
         for ext in [".box", ".full"] { try? fm.removeItem(at: cacheDir.appendingPathComponent(name + ext)) }
     }
 

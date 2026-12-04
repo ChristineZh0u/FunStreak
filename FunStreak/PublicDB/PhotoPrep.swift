@@ -9,6 +9,9 @@ import UniformTypeIdentifiers
 enum PhotoPrep {
     static let maxBytes = 200_000
     static let thumbPixels = 160
+    /// A picked source over these is refused before decoding (code review #18).
+    static let maxSourceBytes = 30_000_000
+    static let maxSourceArea = 40_000_000
 
     enum PrepError: Error, Equatable { case notAnImage, tooBig }
 
@@ -18,8 +21,10 @@ enum PhotoPrep {
     }
 
     static func prepare(_ source: Data, allowHEIC: Bool = true) throws -> Prepared {
+        guard source.count <= maxSourceBytes else { throw PrepError.tooBig }
         guard let src = CGImageSourceCreateWithData(source as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
-              CGImageSourceGetCount(src) > 0 else { throw PrepError.notAnImage }
+              CGImageSourceGetCount(src) > 0, let (w, h) = SafeImage.size(src) else { throw PrepError.notAnImage }
+        guard w * h <= maxSourceArea else { throw PrepError.tooBig }
         let heic = allowHEIC && canEncode(.heic)
         for edge in [1600, 1280, 1024, 800] {
             guard let image = redraw(src, maxPixels: edge) else { throw PrepError.notAnImage }
@@ -66,5 +71,33 @@ enum PhotoPrep {
         CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
         guard CGImageDestinationFinalize(dest) else { return nil }
         return out as Data
+    }
+}
+
+/// Decoding another person's image bytes safely (code review #3): only JPEG or HEIC, the declared size checked
+/// before any pixel is decoded, and a bounded decode.
+enum SafeImage {
+    static let allowedTypes: Set<String> = [UTType.jpeg.identifier, UTType.heic.identifier]
+
+    static func size(_ src: CGImageSource) -> (Int, Int)? {
+        guard let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int, w > 0, h > 0 else { return nil }
+        return (w, h)
+    }
+
+    static func isSafe(_ data: Data, maxSide: Int, maxArea: Int) -> Bool {
+        guard let src = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let type = CGImageSourceGetType(src) as String?, allowedTypes.contains(type),
+              CGImageSourceGetCount(src) == 1, let (w, h) = size(src) else { return false }
+        return w <= maxSide && h <= maxSide && w * h <= maxArea
+    }
+
+    static func decode(_ data: Data, maxSide: Int, maxArea: Int, displayPixels: Int) -> CGImage? {
+        guard isSafe(data, maxSide: maxSide, maxArea: maxArea),
+              let src = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                     kCGImageSourceCreateThumbnailWithTransform: true,
+                                     kCGImageSourceThumbnailMaxPixelSize: displayPixels]
+        return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
     }
 }
