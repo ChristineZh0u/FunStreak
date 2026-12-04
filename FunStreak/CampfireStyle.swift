@@ -3,13 +3,21 @@ import SwiftUI
 /// Cream rounded container.
 struct CampfireCard<Content: View>: View {
     var radius: CGFloat = Theme.Radius.card
+    /// An accent wash over the cream fill, with a matching edge (Feed milestones).
+    var tint: Color? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
         content
             .padding(Theme.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: radius).fill(Theme.card))
+            .background {
+                RoundedRectangle(cornerRadius: radius).fill(Theme.card)
+                if let tint {
+                    RoundedRectangle(cornerRadius: radius).fill(tint)
+                    RoundedRectangle(cornerRadius: radius).strokeBorder(tint, lineWidth: 1.5)
+                }
+            }
     }
 }
 

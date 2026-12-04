@@ -20,6 +20,8 @@ final class FeedUITests: XCTestCase {
                       "Sam's 7-day milestone")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sam joined'")).firstMatch.exists)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'You checked in'")).firstMatch.exists)
+        // No "0 likes": a card with no likes shows just the heart.
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label == '0 likes'")).firstMatch.exists)
     }
 
     func testTheFeedHasAnEmptyStateWithoutSharedStreaks() {

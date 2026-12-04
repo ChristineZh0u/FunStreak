@@ -15,6 +15,9 @@ struct FeedView: View {
             let items = filter.map { f in all.filter { $0.streakID == f } } ?? all
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Theme.Space.m) {
+                    // Our own title right under the status bar, like Today: the system large title left an empty bar row above it.
+                    Text(verbatim: tr("Feed")).font(.largeTitle.bold()).foregroundStyle(Theme.text)
+                        .accessibilityAddTraits(.isHeader)
                     if streaks.count > 1 { pills }
                     if let error = model.sharingError {
                         Text(tr("Could not refresh. Pull to try again.")).font(.footnote.weight(.semibold)).foregroundStyle(Theme.warn)
@@ -40,7 +43,7 @@ struct FeedView: View {
             .accessibilityIdentifier("feed-list")
             .contentMargins(.bottom, 72, for: .scrollContent)
             .background(Theme.page.ignoresSafeArea())
-            .navigationTitle(tr("Feed"))
+            .toolbar(.hidden, for: .navigationBar)
             .refreshable {
                 // At most one pull per 20 s (plan 3.2).
                 guard Date().timeIntervalSince(lastPull) >= 20 else { return }
@@ -120,11 +123,13 @@ struct FeedCard: View {
     private var highlight: Bool { item.kind != .checkin && item.kind != .joined }
 
     var body: some View {
-        CampfireCard {
+        // Milestones and bests get the campfire tint and a flame, so they stand out from plain check-ins.
+        CampfireCard(tint: highlight ? Theme.warn.opacity(0.14) : nil) {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 Text(verbatim: String(item.name.prefix(1)).uppercased())
                     .font(.headline).foregroundStyle(Theme.text)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)        // a decoration: keep the letter inside its 40 pt circle
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(highlight ? Theme.warn.opacity(0.2) : Theme.row))
                     .accessibilityHidden(true)
@@ -139,6 +144,7 @@ struct FeedCard: View {
                     }
                 }
                 Spacer(minLength: 0)
+                if highlight { FlameImage(state: .done, size: 36).accessibilityHidden(true) }
                 if let photo = item.photo {
                     PhotoThumb(streakID: item.streakID, photo: photo, size: 56, blurred: !item.isMe)
                 }
@@ -223,9 +229,9 @@ enum FeedText {
 
     static func detail(_ i: FeedItem) -> String? {
         switch i.kind {
-        case .milestone: return "🔥 " + streakPhrase(i.n, i.unit)
+        case .milestone: return streakPhrase(i.n, i.unit)
         case .best: return bestPhrase(i.n, i.unit)
-        case .togetherMilestone, .togetherBest: return "🔥 " + togetherPhrase(i.n, i.unit)
+        case .togetherMilestone, .togetherBest: return togetherPhrase(i.n, i.unit)
         case .checkin, .joined: return nil
         }
     }
