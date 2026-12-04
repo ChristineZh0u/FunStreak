@@ -33,7 +33,7 @@ final class CloudErrorReportTests: XCTestCase {
         let share = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: hubZone)
         XCTAssertEqual(CKErrorMapper.map(partial([share: gap])), .schemaNotReady, "also inside a partial failure")
         XCTAssertEqual(AppModel.message(for: StepFailure(step: .createShare, error: CKErrorMapper.map(gap))),
-                       "iCloud setup is not finished for this app version. Please update the app.")
+                       SharingTexts.schemaNotReady)
         XCTAssertEqual(CKErrorMapper.map(CKError(.invalidArguments)), .other("CKError 12"), "a plain 12 stays as it was")
     }
 

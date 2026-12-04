@@ -43,6 +43,7 @@ enum SharingTexts {
         tr("Your iCloud storage is full. Free up a little space in Settings > [your name] > iCloud, then try again.")
     }
     static var copyDetails: String { tr("Copy details") }
+    static var schemaNotReady: String { tr("iCloud setup is not finished for this app version. Please update the app.") }
     static var migrationPendingNote: String {
         tr("It finishes when you are online. A group you started also waits until its oldest member takes it over.")
     }

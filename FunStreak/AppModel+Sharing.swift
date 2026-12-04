@@ -134,7 +134,7 @@ extension AppModel {
         switch error {
         case BackendError.offline, BackendError.rateLimited: return tr("You are offline. Try again when you are back online.")
         case BackendError.quota: return SharingTexts.iCloudFull
-        case BackendError.schemaNotReady: return tr("iCloud setup is not finished for this app version. Please update the app.")
+        case BackendError.schemaNotReady: return SharingTexts.schemaNotReady
         case BackendError.notInvited:
             return tr("This invitation is for someone else. Ask the group owner to invite you.")
         case BackendError.invalidShareURL, SharingError.noGroupInfo, SharingError.notAGroupInvite:
