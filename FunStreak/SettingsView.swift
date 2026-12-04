@@ -10,11 +10,15 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 // Our own title right under the status bar, like Today and Feed (no empty bar row above it).
-                Text(verbatim: tr("Settings")).font(.largeTitle.bold()).foregroundStyle(Theme.text)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("settings-title")
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+                Section {
+                    CampfireHeader(title: tr("Settings"))
+                        .accessibilityIdentifier("settings-title")
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                }
+                .listSectionSeparator(.hidden)
+                .edgeToEdgeSection()
                 Picker(tr("Language"), selection: $languageRaw) {
                     ForEach(AppLanguage.allCases) { Text(verbatim: $0.nativeName).foregroundStyle(Theme.text).tag($0.rawValue) }
                 }
@@ -79,6 +83,18 @@ struct SettingsView: View {
             .confirmationDialog(SharingTexts.deleteAllTitle, isPresented: $confirmDeleteAll, titleVisibility: .visible) {
                 Button(SharingTexts.deleteAllTitle, role: .destructive) { Task { await model.deleteAllSharedData() } }
             } message: { Text(SharingTexts.deleteAllMessage) }
+        }
+    }
+}
+
+private extension View {
+    /// A Form section with no side or top margin, so the shared header sits where it does on Today and Feed.
+    @ViewBuilder func edgeToEdgeSection() -> some View {
+        if #available(iOS 26, *) {
+            listSectionMargins(.horizontal, 0).listSectionMargins(.top, 0)
+        } else {
+            // shortcut: iOS 17/18 Forms keep a 16-20 pt side margin; undo the usual 16. Exact again once 26 is the minimum.
+            padding(.horizontal, -16)
         }
     }
 }

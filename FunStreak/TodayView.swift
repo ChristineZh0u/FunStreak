@@ -90,23 +90,17 @@ struct TodayView: View {
             // The grass fades into the page, so the sheet sits on a soft edge.
             LinearGradient(colors: [.clear, Color("PageBackground")], startPoint: .init(x: 0.5, y: 0.82), endPoint: .bottom)
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: vm.greeting).font(.title2.weight(.bold)).foregroundStyle(.white)
-                            .lineLimit(2).minimumScaleFactor(0.7)
-                        Text(verbatim: model.todayNow.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(locale)))
-                            .font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.92))
-                    }
-                    .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
-                    Spacer()
+                CampfireHeader(title: vm.greeting,
+                               subtitle: model.todayNow.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(locale)),
+                               onScene: true) {
                     headerButton("calendar", label: tr("History"), dot: model.hasPendingMissedDay) { showingCalendar = true }
                     headerButton("plus", label: tr("New habit"), dot: false) { showingNew = true }
                 }
                 Spacer(minLength: 0)
                 HeroStreakView(hero: vm.hero, reduceMotion: reduceMotion)
+                    .padding(.horizontal, 16)
             }
-            .padding(.top, top + 8)
-            .padding(.horizontal, 16)
+            .padding(.top, top)
             .padding(.bottom, 40)
         }
         .frame(height: height)

@@ -88,6 +88,43 @@ struct SheetHeader: View {
     }
 }
 
+/// The page title of a tab (Today, Feed, Settings): one font, one spot. Place it flush with the top safe area and
+/// the screen's leading edge; it brings its own padding, so all three tabs line up.
+struct CampfireHeader<Trailing: View>: View {
+    let title: String
+    var subtitle: String?
+    /// White with a soft shadow, over Today's campfire scene.
+    var onScene = false
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: title).font(.title.bold())
+                    .foregroundStyle(onScene ? Color.white : Theme.text)
+                    .lineLimit(2).minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                if let subtitle {
+                    Text(verbatim: subtitle).font(.subheadline.weight(.medium))
+                        .foregroundStyle(onScene ? Color.white.opacity(0.92) : Theme.textSecondary)
+                }
+            }
+            .shadow(color: onScene ? .black.opacity(0.35) : .clear, radius: 2, y: 1)
+            Spacer(minLength: 0)
+            trailing
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension CampfireHeader where Trailing == EmptyView {
+    init(title: String, subtitle: String? = nil, onScene: Bool = false) {
+        self.init(title: title, subtitle: subtitle, onScene: onScene) { EmptyView() }
+    }
+}
+
 extension View {
     /// Restyles a Form/List in place: page background, warm tint. Behavior is unchanged.
     func campfireScreen() -> some View {

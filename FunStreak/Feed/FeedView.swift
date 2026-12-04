@@ -14,10 +14,8 @@ struct FeedView: View {
             let all = model.feedItems
             let items = filter.map { f in all.filter { $0.streakID == f } } ?? all
             ScrollView {
+                CampfireHeader(title: tr("Feed"))                         // the same title spot as Today and Settings
                 LazyVStack(alignment: .leading, spacing: Theme.Space.m) {
-                    // Our own title right under the status bar, like Today: the system large title left an empty bar row above it.
-                    Text(verbatim: tr("Feed")).font(.largeTitle.bold()).foregroundStyle(Theme.text)
-                        .accessibilityAddTraits(.isHeader)
                     if streaks.count > 1 { pills }
                     if let error = model.sharingError {
                         Text(tr("Could not refresh. Pull to try again.")).font(.footnote.weight(.semibold)).foregroundStyle(Theme.warn)
@@ -38,7 +36,8 @@ struct FeedView: View {
                         Text(tr("Updated \(DateText.shortTime(at))")).font(.caption2).foregroundStyle(Theme.textSecondary)
                     }
                 }
-                .padding(Theme.Space.l)
+                .padding([.horizontal, .bottom], Theme.Space.l)
+                .padding(.top, Theme.Space.s)
             }
             .accessibilityIdentifier("feed-list")
             .contentMargins(.bottom, 72, for: .scrollContent)
