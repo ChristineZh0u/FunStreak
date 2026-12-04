@@ -14,7 +14,7 @@ enum PublicSyncError: Error, Equatable {
 /// Owner: share -> invite record (join tag, signed, sealed with Kj) + signed hub + my member record. Joiner: open the
 /// invite from the link -> a join request sealed to the owner -> Yes: the streak key wrapped to the joiner in the invite.
 /// Everyone: reconcile reads the signed hub (pinned owner key, highest epoch) and each roster member's own record
-/// (by creator), and imports them with the existing rules. Leave/end/remove/hand-off: P4. Rotation: P6.
+/// (by creator), and imports them with the existing rules. Leave/end/remove/hand-off: P4. Rotation and link reset: P6.
 final class PublicStreakSync {
     let store: PublicStore
     let local: LocalStore
@@ -114,20 +114,23 @@ final class PublicStreakSync {
                              box: SharedCodec.encode(PublicEnvelope(k: PublicEnvelope.invite, body: try env.encoded())))
     }
 
-    func writeHub(_ s: SharedStreak, pub: inout PublicShare, successor: PublicMember? = nil) async throws {
+    func writeHub(_ s: SharedStreak, pub: inout PublicShare, successor: PublicMember? = nil,
+                  next: (generation: Int, wraps: [String: Data])? = nil) async throws {
         let ident = try identity(s.id), k = try streakKey(s.id, generation: pub.generation)
         guard let name = pub.hubRecordName else { return }
         var wraps: [String: Data] = [:]
         for m in pub.roster where m.state == .approved { wraps[Self.keyID(m.signingKey)] = try SealedToKey.wrap(k, for: m.agreementKey) }
         let payload = HubPayload(streakID: s.id.uuidString, goal: SharedRecordRules.payload(s, owner: pub.ownerUserID), roster: pub.roster,
                                  periods: SharedRecordRules.payload(runs: s.ledger, streakID: s.id), wraps: wraps,
-                                 successorKey: successor?.signingKey, successorUserID: successor?.userID)
+                                 successorKey: successor?.signingKey, successorUserID: successor?.userID,
+                                 nextGeneration: next?.generation, nextWraps: next?.wraps ?? [:])
         pub.epoch += 1
         let ctx = BoxContext(tag: k.tag, recordName: name, kind: PublicEnvelope.hub, generation: k.generation, epoch: pub.epoch)
         let sealed = try Box.seal(SharedCodec.encode(payload), key: k.encKey, context: ctx)
         let env = try SignedEnvelope.sign(sealed: sealed, tag: k.tag, generation: k.generation, epoch: pub.epoch, by: ident)
         try await store.save(recordName: name, tag: k.tag,
                              box: SharedCodec.encode(PublicEnvelope(k: PublicEnvelope.hub, body: try env.encoded())))
+        pub.hubNames[k.generation] = name
     }
 
     // MARK: Join (link holder)
@@ -247,6 +250,7 @@ final class PublicStreakSync {
         if streak(id)?.pub?.isOwner == true {
             if !leavers.isEmpty { try await recordLeavers(id, leavers) }
             try await publishHubIfChanged(id)
+            await pruneHubs(id)
         }
     }
 
@@ -298,6 +302,11 @@ final class PublicStreakSync {
         if let found, let hub = openHub(found, key: k, id: id) {
             apply(hub, epoch: found.0.epoch, to: id)
             try await afterHub(id, hub)
+            // A closed generation (P6): move to the next key and read its hub. Each step raises the generation.
+            if hub.nextGeneration != nil {
+                if try await moveToNextGeneration(id, hub) { try await readHub(id) }
+                return
+            }
             if Self.isQuiet(found.1, now: now()) { try await considerTakeover(id, ownerHubMissing: false) }
         } else if !hasOwnerHub, pub.epoch > 0 {
             // Missing: lag, or the old owner deleted it after a hand-off. Only a hub signed by the deterministic

@@ -109,6 +109,11 @@ D3 key rotation in the first public-DB TestFlight.
   removed person), all in one save batch. The removed person sees only that a new tag exists; documented.
 - **Retention**: hubs and wraps of the last 3 generations stay; members move over and delete their own old-generation
   records. Old-tag records written by the removed person cannot be cleaned (purge). The tag is per generation (16b).
+  As built (P6): a closed hub is deleted only when it is past the last 3 **and** closed 30+ days ago, because a phone
+  that finds no owner hub under its tag would start the takeover check. Members move their own record by saving the
+  same record name under the new tag. The owner's two hub saves and the invite are three saves (not one batch); a
+  retry reuses the already stored next key, so members who moved already are not stranded.
+  Reset invite link: requests still waiting under the old link are dropped; those people ask again.
 
 ### V2.5 Link and install path (findings 11, 17)
 

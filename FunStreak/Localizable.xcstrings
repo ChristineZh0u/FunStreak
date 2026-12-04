@@ -2159,6 +2159,22 @@
         }
       }
     },
+    "Could not reset the link. Try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not reset the link. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法重置链接，请重试。"
+          }
+        }
+      }
+    },
     "Count my check-ins from": {
       "localizations": {
         "en": {
@@ -5399,6 +5415,54 @@
         }
       }
     },
+    "Reset invite link": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset invite link"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重置邀请链接"
+          }
+        }
+      }
+    },
+    "Reset link": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset link"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重置链接"
+          }
+        }
+      }
+    },
+    "Reset the invite link?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset the invite link?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重置邀请链接？"
+          }
+        }
+      }
+    },
     "STREAK AT RISK": {
       "extractionState": "stale",
       "localizations": {
@@ -6286,6 +6350,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "除非你分享备注，群组只会看到原因。"
+          }
+        }
+      }
+    },
+    "The old link stops working. People already in stay in. Anyone still waiting with the old link has to ask again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The old link stops working. People already in stay in. Anyone still waiting with the old link has to ask again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旧链接将失效。已加入的人不受影响。用旧链接申请、还在等待的人需要重新申请。"
           }
         }
       }

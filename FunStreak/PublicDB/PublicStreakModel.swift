@@ -56,6 +56,11 @@ struct PublicShare: Codable, Hashable {
     var requestRecordName: String? = nil
     /// Hash of what I published last, so an unchanged member record is not sent again.
     var publishedDigest: String? = nil
+    /// Owner: my hub record per generation, so the last 3 can be kept and older ones deleted (plan V2.4).
+    var hubNames: [Int: String] = [:]
+    /// Owner: when each generation was closed by a rotation. A closed hub goes only when it is past the last 3 AND 30
+    /// days old, so a phone that missed it can still walk forward instead of seeing "owner hub gone" (takeover).
+    var hubClosedAt: [Int: Date] = [:]
     /// When I left (for the 30-day clean-up cap) and when the owner ended it (the hub stays 30 more days).
     var leftAt: Date? = nil
     var endedAt: Date? = nil
@@ -116,6 +121,9 @@ struct HubPayload: Codable, Equatable {
     /// Hand-off: the old owner's signed hub names the next owner. Readers then pin that key and iCloud ID.
     var successorKey: Data? = nil
     var successorUserID: UserID? = nil
+    /// Rotation (P6): this generation is closed; the next key, wrapped for each remaining member by signing key.
+    var nextGeneration: Int? = nil
+    var nextWraps: [String: Data] = [:]
 }
 
 struct MemberPayload: Codable, Equatable {

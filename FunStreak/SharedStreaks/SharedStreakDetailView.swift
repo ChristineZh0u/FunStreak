@@ -172,7 +172,7 @@ struct SharedStreakDetailView: View {
         // Room below the last button, so it scrolls fully clear of the floating tab bar.
         .contentMargins(.bottom, 72, for: .scrollContent)
         .navigationTitle(s.goal.name)
-        .sheet(item: $inviteLink) { item in InviteLinkSheet(name: s.goal.name, link: item.link).environmentObject(model) }
+        .sheet(item: $inviteLink) { item in InviteLinkSheet(name: s.goal.name, link: item.link, streakID: s.pub?.isOwner == true ? s.id : nil).environmentObject(model) }
         .alert(answering.map { SharingTexts.joinQuestion($0.name.isEmpty ? tr("Friend") : $0.name, s.goal.name) } ?? "",
                isPresented: Binding(get: { answering != nil }, set: { if !$0 { answering = nil } })) {
             Button(SharingTexts.yes) {

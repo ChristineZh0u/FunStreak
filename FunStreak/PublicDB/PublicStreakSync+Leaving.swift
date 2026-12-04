@@ -65,8 +65,8 @@ extension PublicStreakSync {
     /// keys. `keepCopy`: the streak stays on this phone, read-only (removed, ended); otherwise it goes.
     func cleanUpMine(_ id: UUID, keepCopy: Bool) async {
         guard let pub = streak(id)?.pub else { return }
-        for name in [pub.myRecordName, pub.requestRecordName, pub.isOwner || pub.joinState == .leaving ? pub.hubRecordName : nil,
-                     pub.inviteRecordName].compactMap({ $0 }) {
+        let hubs = pub.isOwner || pub.joinState == .leaving ? [pub.hubRecordName] + pub.hubNames.values.map { $0 } : []
+        for name in Set(([pub.myRecordName, pub.requestRecordName, pub.inviteRecordName] + hubs).compactMap({ $0 })) {
             try? await store.delete(recordName: name)
         }
         if let k = try? streakKey(id, generation: pub.generation) { try? await store.unsubscribe(tag: k.tag) }
@@ -103,8 +103,8 @@ extension PublicStreakSync {
         edit(id) { $0.pub = nil }
     }
 
-    /// Takes someone out: the signed hub says `removed` and their wrap leaves the invite, so they stop counting at once
-    /// on every phone. Honest limit until rotation (P6): they still hold the streak key and could read new records.
+    /// Takes someone out: the last hub of this key says `removed`, and the next key (P6 rotation) is wrapped only for
+    /// the people still in, so they stop counting at once on every phone and cannot read anything written after.
     func remove(_ id: UUID, user: UserID) async throws {
         guard let s = streak(id), var pub = s.pub, pub.isOwner, pub.joinState == .joined else { throw PublicSyncError.notOwner }
         guard user != pub.myUserID, pub.roster.contains(where: { $0.userID == user && $0.state == .approved }) else { return }
@@ -112,8 +112,7 @@ extension PublicStreakSync {
             guard m.userID == user, m.state == .approved else { return m }
             var m = m; m.state = .removed; m.leftDay = today; return m
         }
-        try await cloudStep(.saveHubRecords) { try await writeHub(s, pub: &pub) }
-        try await cloudStep(.publicSave) { try await writeInvite(s, pub: &pub) }
+        try await rotateKey(s, pub: &pub)
         let final = pub
         edit(id) { $0.pub = final }
         try await reconcile(id)

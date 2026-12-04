@@ -11,9 +11,15 @@ struct InviteLinkItem: Identifiable {
 /// Owner: the invite message with its link. Share it with any app, or copy just the link (D2: funstreak:// only).
 struct InviteLinkSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var model: AppModel
     let name: String
-    let link: JoinLink
+    @State var link: JoinLink
+    /// The streak, for "Reset invite link" (P6). Nil hides the button.
+    var streakID: UUID? = nil
     @State private var copied = false
+    @State private var confirmReset = false
+    @State private var resetting = false
+    @State private var resetFailed: String?
 
     private var message: String { AppModel.inviteMessage(name: name, link: link) }
 
@@ -40,13 +46,45 @@ struct InviteLinkSheet: View {
                     .accessibilityIdentifier("invite-copy")
                     Text(tr("If the link is not tappable in a chat app, they can copy it and use Settings > Paste invite link."))
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
+                    if streakID != nil {
+                        Button(role: .destructive) { confirmReset = true } label: {
+                            Label(tr("Reset invite link"), systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.campfireSecondary)
+                        .disabled(resetting)
+                        .accessibilityIdentifier("invite-reset")
+                        if let resetFailed {
+                            Text(verbatim: resetFailed).font(.footnote).foregroundStyle(Theme.textSecondary)
+                        }
+                    }
                 }
                 .padding(Theme.Space.xl)
             }
             .background(Theme.page.ignoresSafeArea())
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
+            .confirmationDialog(tr("Reset the invite link?"), isPresented: $confirmReset, titleVisibility: .visible) {
+                Button(tr("Reset link"), role: .destructive) { reset() }
+                Button(tr("Cancel"), role: .cancel) {}
+            } message: {
+                Text(tr("The old link stops working. People already in stay in. Anyone still waiting with the old link has to ask again."))
+            }
         }
         .presentationDetents([.large])
+    }
+
+    private func reset() {
+        guard let streakID else { return }
+        resetting = true
+        Task {
+            defer { resetting = false }
+            if let new = await model.resetPublicInviteLink(streakID) {
+                link = new
+                copied = false
+                resetFailed = nil
+            } else {
+                resetFailed = model.sharingError ?? tr("Could not reset the link. Try again.")
+            }
+        }
     }
 }
 

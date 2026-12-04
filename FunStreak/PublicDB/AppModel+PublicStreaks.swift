@@ -68,6 +68,20 @@ extension AppModel {
         return try ps.link(id)
     }
 
+    /// Owner: "Reset invite link" (P6). The old link stops working; nil when it failed (the error is shown).
+    @MainActor
+    func resetPublicInviteLink(_ id: UUID) async -> JoinLink? {
+        guard let ps = publicSync else { return nil }
+        do {
+            let link = try await withSharingGate { try await ps.resetInviteLink(id) }
+            sharingError = nil
+            return link
+        } catch {
+            sharingError = Self.message(for: error)
+            return nil
+        }
+    }
+
     /// Reconcile every public-DB streak (called from `syncGroups`).
     @MainActor
     func syncPublicStreaks() async {
