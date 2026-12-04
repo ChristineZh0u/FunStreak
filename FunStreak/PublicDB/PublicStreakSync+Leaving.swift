@@ -76,13 +76,21 @@ extension PublicStreakSync {
         // Every other record name is queued in the data file BEFORE keys and state go (code review #7): a failed delete
         // is retried on each sync until it worked. Deleting by name needs no key.
         let hubs = pub.isOwner || pub.joinState == .leaving ? [pub.hubRecordName] + pub.hubNames.values.map { $0 } : []
-        queueDeletes(Array(Set(([pub.myRecordName, pub.requestRecordName, pub.inviteRecordName] + hubs).compactMap({ $0 }))))
+        let names = Array(Set(([pub.myRecordName, pub.requestRecordName, pub.inviteRecordName] + hubs).compactMap({ $0 })))
+            + pub.myPhotos.map(\.name)
+        queueDeletes(names)
         await flushDeletes()
+        let left = Set(local.snapshot.recordDeletes).intersection(names)
         if let k = try? streakKey(id, generation: pub.generation) { try? await store.unsubscribe(tag: k.tag) }
         try? await store.unsubscribe(tag: pub.joinTag)
-        for prefix in KeyAccount.all(id) { for account in keys.accounts(prefix: prefix) { keys.delete(account) } }
+        // Keys go only once every record delete worked; otherwise flushDeletes removes them later (code review #7).
+        if left.isEmpty { deleteKeys(id) } else { local.update { $0.keyCleanups[id.uuidString] = Array(left) } }
         if keepCopy { return }
         local.update { d in d.sharedStreaks.removeAll { $0.id == id } }
+    }
+
+    func deleteKeys(_ id: UUID) {
+        for prefix in KeyAccount.all(id) { for account in keys.accounts(prefix: prefix) { keys.delete(account) } }
     }
 
     // MARK: Owner: end, remove

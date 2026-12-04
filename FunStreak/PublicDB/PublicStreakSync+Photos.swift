@@ -100,6 +100,14 @@ extension PublicStreakSync {
             guard (try? await store.delete(recordName: name)) != nil else { continue }
             local.update { $0.recordDeletes.removeAll { $0 == name } }
         }
+        // Keys of streaks whose last record deletes just worked, unless that streak was joined again meanwhile.
+        let queue = Set(local.snapshot.recordDeletes)
+        for (sid, names) in local.snapshot.keyCleanups where queue.isDisjoint(with: names) {
+            guard let id = UUID(uuidString: sid) else { continue }
+            let state = streak(id)?.pub?.joinState
+            if state != .joined && state != .requested && state != .leaving { deleteKeys(id) }
+            local.update { $0.keyCleanups[sid] = nil }
+        }
     }
 
     // MARK: Reader

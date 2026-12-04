@@ -28,6 +28,9 @@ final class PublicStreakSync {
     let displayName: () -> String
     /// P9: sealed photo bytes on this phone (pending uploads, cache).
     let photos: PhotoFiles
+    /// When each streak's join requests were last listed (in memory). While a flood is seen, the listing backs off.
+    var requestsListedAt: [UUID: Date] = [:]
+    static let floodBackoff: TimeInterval = 600
 
     static let inviteCap = SharedStreakSharing.inviteCap
     static let resultsPublished = 60          // days of my own results in my record
@@ -439,6 +442,9 @@ final class PublicStreakSync {
     /// Owner: open the join requests (sealed to me, self-signed by the joiner), one per person, newest first.
     private func readRequests(_ id: UUID) async throws {
         guard let pub = streak(id)?.pub, pub.isOwner else { return }
+        // Rate limit under a flood (code review #4): at most one listing per 10 minutes while the last one hit the cap.
+        if pub.requestsFlooded, let last = requestsListedAt[id], now().timeIntervalSince(last) < Self.floodBackoff { return }
+        requestsListedAt[id] = now()
         let ident = try identity(id)
         // Names only first (a flood of big junk records costs little), then at most `requestCandidates` boxes by name,
         // the newest per person, never people already in (code review #4).

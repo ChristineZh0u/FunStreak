@@ -221,56 +221,6 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
 
     private func shareID(_ zone: ZoneRef) -> CKRecord.ID { CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: ckZone(zone)) }
 
-    private func permission(_ p: CKShare.ParticipantPermission) -> SharePermission {
-        switch p { case .readOnly: .readOnly; case .readWrite: .readWrite; default: .none }
-    }
-
-    private func fetchShare(_ zone: ZoneRef) async throws -> CKShare {
-        let db = zone.owner == (try await currentUser()) ? container.privateCloudDatabase : container.sharedCloudDatabase
-        guard let share = try await db.record(for: shareID(zone)) as? CKShare else { throw BackendError.notShared(zone) }
-        return share
-    }
-
-    /// P7 / code review #14: shared streaks no longer use CKShare. Writing a share is refused, so no caller can make
-    /// one by accident; the methods stay only because the protocol (and its in-memory fake for old-group tests) has them.
-    private static let shareWritingRemoved = BackendError.other("CKShare writing was removed (P7)")
-
-    func createShare(zone: ZoneRef, publicPermission: SharePermission, title: String) async throws -> URL {
-        throw Self.shareWritingRemoved
-    }
-
-    func shareURL(for zone: ZoneRef) async -> URL? { try? await fetchShare(zone).url }
-
-    func setPublicPermission(_ permission: SharePermission, zone: ZoneRef) async throws { throw Self.shareWritingRemoved }
-
-    func participants(of zone: ZoneRef) async throws -> [ParticipantInfo] {
-        try await fetchShare(zone).participants.compactMap { p in
-            guard p.role != .owner, let id = p.userIdentity.userRecordID?.recordName else { return nil }
-            // UNVERIFIED(U33): a person the owner invited is a .privateUser; someone who used a public link is a .publicUser.
-            let name = p.userIdentity.nameComponents.map { PersonNameComponentsFormatter().string(from: $0) }
-                ?? p.userIdentity.lookupInfo?.emailAddress ?? p.userIdentity.lookupInfo?.phoneNumber
-            return ParticipantInfo(userID: id, permission: permission(p.permission), accepted: p.acceptanceStatus == .accepted,
-                                   invited: p.role == .privateUser, displayName: name)
-        }
-    }
-
-    @discardableResult
-    func addParticipant(lookup: String, to zone: ZoneRef, permission: SharePermission) async throws -> UserID {
-        throw Self.shareWritingRemoved
-    }
-
-    func addParticipant(_ user: UserID, to zone: ZoneRef, permission: SharePermission) async throws { throw Self.shareWritingRemoved }
-
-    func removeParticipant(_ user: UserID, from zone: ZoneRef) async throws { throw Self.shareWritingRemoved }
-
-    func peekShare(_ url: URL) async throws -> ZoneRef {
-        _ = try await currentUser()
-        do {
-            let metadata = try await container.shareMetadata(for: url)
-            return zoneRef(metadata.share.recordID.zoneID)   // UNVERIFIED(U25): metadata is readable before accept
-        } catch { throw CKErrorMapper.map(error) }
-    }
-
     func ownedZones() async throws -> [ZoneRef] {
         _ = try await currentUser()
         do {
@@ -278,17 +228,6 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
                 .map { zoneRef($0.zoneID) }
                 .filter { $0.name != CKRecordZone.default().zoneID.zoneName }
         } catch { throw CKErrorMapper.map(error) }
-    }
-
-    func acceptShare(_ url: URL) async throws -> ZoneRef {
-        _ = try await currentUser()
-        let metadata = try await container.shareMetadata(for: url)
-        // UNVERIFIED(M0-3): accepting without the person tapping the link (we hold the URL ourselves).
-        _ = try await container.accept(metadata)
-        let ref = zoneRef(metadata.share.recordID.zoneID)
-        locked { zones.insert(ref); if cache[ref] == nil { cache[ref] = [:] }; saveCache() }
-        try await sharedEngine?.fetchChanges()
-        return ref
     }
 
     func leave(zone: ZoneRef) async throws {

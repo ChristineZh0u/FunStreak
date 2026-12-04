@@ -230,6 +230,8 @@ struct AppData: Codable, Equatable {
     var legacySharingCleanup = 0
     /// P9: my photo records still to delete (left, removed, ended, expired while offline). Retried on each sync.
     var recordDeletes: [String] = []
+    /// Streaks (id) whose keys wait until these of their record deletes worked (code review #7).
+    var keyCleanups: [String: [String]] = [:]
     /// P9: people whose photos I hid (creator IDs), in every streak.
     var hiddenPhotoCreators: [String] = []
     /// The names they had when hidden (for Settings > Hidden people), and when the list last changed (newest wins).
@@ -245,7 +247,7 @@ struct AppData: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case version, habits, groups, results, askedMissedDays, exceptions
         case earnedMilestones, earnedRunStart, savedDays, saveBalance, savesInitialized, sharedStreaks, groupsMigration
-        case legacySharingCleanup, recordDeletes, hiddenPhotoCreators, photoRulesAccepted, hiddenPhotoNames, hiddenUpdatedAt
+        case legacySharingCleanup, recordDeletes, keyCleanups, hiddenPhotoCreators, photoRulesAccepted, hiddenPhotoNames, hiddenUpdatedAt
     }
     init() {}
     init(habits: [Habit] = [], groups: [FriendGroup] = [], results: [DayResult] = []) {
@@ -269,6 +271,7 @@ struct AppData: Codable, Equatable {
         sharedStreaks = (try? c.decodeIfPresent([Lenient<SharedStreak>].self, forKey: .sharedStreaks))?.compactMap(\.value) ?? []
         legacySharingCleanup = (try? c.decodeIfPresent(Int.self, forKey: .legacySharingCleanup)) ?? 0
         recordDeletes = (try? c.decodeIfPresent([String].self, forKey: .recordDeletes)) ?? []
+        keyCleanups = (try? c.decodeIfPresent([String: [String]].self, forKey: .keyCleanups)) ?? [:]
         hiddenPhotoCreators = (try? c.decodeIfPresent([String].self, forKey: .hiddenPhotoCreators)) ?? []
         photoRulesAccepted = (try? c.decodeIfPresent(Bool.self, forKey: .photoRulesAccepted)) ?? false
         hiddenPhotoNames = (try? c.decodeIfPresent([String: String].self, forKey: .hiddenPhotoNames)) ?? [:]

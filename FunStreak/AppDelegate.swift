@@ -47,7 +47,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         return configuration
     }
 
-    #if DEBUG || M0_SPIKE
+    #if DEBUG
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         SpikeLog.shared.add(.info, "push", "registered for remote notifications")
     }
@@ -55,14 +55,24 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         SpikeLog.shared.add(.fail, "push", "registration failed: \(error.localizedDescription)")
     }
+    #endif
 
+    /// A silent push. Shared streaks subscribe to their public-database tags (`ss-<tag>`): sync now instead of waiting
+    /// for the next open. Private-database pushes are handled by CKSyncEngine itself.
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                      fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
         let note = CKNotification(fromRemoteNotificationDictionary: userInfo)
+        #if DEBUG
         SpikeLog.shared.add(.pass, "10b push received", "type \(note?.notificationType.rawValue ?? -1), subscription \(note?.subscriptionID ?? "nil")")
-        completionHandler(.newData)
+        #endif
+        guard note?.subscriptionID?.hasPrefix("ss-") == true else { completionHandler(.noData); return }
+        NotificationCenter.default.post(name: .publicStreakPush, object: nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { completionHandler(.newData) }   // time for the sync to run
     }
-    #endif
+}
+
+extension Notification.Name {
+    static let publicStreakPush = Notification.Name("fs.publicStreakPush")
 }
 
 enum AppBackend {

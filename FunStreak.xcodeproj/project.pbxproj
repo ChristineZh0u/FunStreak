@@ -663,7 +663,7 @@
 				PRODUCT_NAME = FunStreakTestFlight;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "NO_SCREEN_TIME M0_SPIKE $(inherited)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "NO_SCREEN_TIME $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -696,7 +696,7 @@
 				PRODUCT_NAME = FunStreakTestFlight;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "NO_SCREEN_TIME M0_SPIKE $(inherited)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "NO_SCREEN_TIME $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				TARGETED_DEVICE_FAMILY = 1;
 			};

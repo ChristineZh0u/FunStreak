@@ -619,17 +619,17 @@ reader ignores extras), 300 KB hard cap on the sealed asset (readers refuse bigg
 | 1 | Every box carries its plain length; open refuses more than 2 MB (photo box 32 KB, photo 300 KB) before inflating, then inflates into a buffer of exactly that size. Zlib-bomb test. |
 | 2 | Photo names must be `p-` + 32 hex (+`-1`) and the generation 1...current; `PhotoFiles` refuses any other name. |
 | 3 | Other people's images: JPEG/HEIC only, size read before decoding (photo <= 4096 px, 12 MP; thumb <= 256 px, 24 KB), bounded ImageIO decode. |
-| 4 | Join requests: names-only listing (10 pages), newest record per person, at most 50 boxes fetched by name, request boxes over 8 KB ignored; "Many unknown requests. Reset the invite link." when the cap is hit. `finishLeaving` reads only the owner's and the successor's records; the invite fallback lists names only. Residual: a determined flooder can still delay requests until the owner resets the link (documented). |
+| 4 | Join requests: names-only listing (10 pages), newest record per person, at most 50 boxes fetched by name, request boxes over 8 KB ignored; "Many unknown requests. Reset the invite link." when the cap is hit. `finishLeaving` reads only the owner's and the successor's records; the invite fallback lists names only. Residual: a determined flooder can still delay requests until the owner resets the link (documented). While a listing hits the cap, the owner lists at most once per 10 minutes (rate limit). |
 | 5 | A failed record in a query fails the whole query; the second look before a takeover propagates errors; the successor takes over a missing hub only after 24 h over at least two syncs. |
 | 6 | Every 6 h the owner checks the successor's records; a higher roster-signed hub means a takeover happened: the old owner follows it and deletes its dead invite and hub. |
-| 7 | Every record delete (leave, removal, end, delete-all, request give-up) is queued in the data file and retried on each sync. Delete-all reports "could not be deleted yet" and keeps keys until the queue is empty. |
+| 7 | Every record delete (leave, removal, end, delete-all, request give-up) is queued in the data file and retried on each sync. A streak's keys stay until its record deletes worked (`keyCleanups`); delete-all reports "could not be deleted yet" and keeps keys until the queue is empty. |
 | 8 | Before a hub write the owner reads its own newest hub epoch from the server and continues from the higher one. |
 | 9 | Copy invite link: this device only, expires after 10 minutes. |
 | 10 | Links need a non-empty owner ID; pasted text is cut to 4 KB and each link part to 100 characters before decoding. |
 | 11 | A second request while one waits is refused; an old declined/removed/ended copy is cleaned up first; keys are written only after the request saved. |
 | 12 | A request ends as "not let in" after 7 days with no invite visible or 30 days in all; its record is deleted. |
 | 13 | Requests show "Asked <day>"; someone removed before is marked "Was removed before" and listed last. The owner decides (not skipped). |
-| 14 | The real backend refuses every CKShare write (create, permission, participants). |
+| 14 | CKShare making, changing, peeking and accepting are gone from `SharingBackend` and `CloudKitBackend` (only the in-memory fake keeps them, for old-group tests). The M0 CKShare spike is Debug-only now: the TestFlight build no longer compiles it (`M0_SPIKE` removed). |
 | 15 | Everything sealed or signed is encoded with a throwing encoder. |
 | 16 | Copy details also removes record names, 32-hex tags and UUIDs. |
 | 17 | A corrupt cached box or photo is dropped and fetched again. |
@@ -640,3 +640,6 @@ reader ignores extras), 300 KB hard cap on the sealed asset (readers refuse bigg
 | 22 | Hubs carry when older generations closed, so a new owner builds the same key chain. |
 | 23 | A key move must be exactly one generation. |
 | 24 | Keys are in iCloud Keychain (synchronizable): leaving on one iPhone removes them on the others too. The "missing key" message now says so. Documented, not changed. |
+
+Also found while fixing #14: the app never acted on the public-database silent pushes (only the Debug spike logged them).
+`AppDelegate` now turns a push from an `ss-<tag>` subscription into a sync (U-P4 on a device still open).

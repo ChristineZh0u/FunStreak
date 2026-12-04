@@ -124,9 +124,13 @@ final class PublicDBCodeReviewTests: XCTestCase {
         await b.sync.cleanUpMine(id, keepCopy: true)
         XCTAssertEqual(b.data.recordDeletes.count, 1, "the failed delete is queued, not lost")
         XCTAssertEqual(db.records.values.filter { $0.box.creator == "_b" }.count, 1)
+        XCTAssertFalse(b.keys.accounts(prefix: "").isEmpty, "keys stay until the delete worked")
+        b.data.sharedStreaks[0].pub?.joinState = .removed
         _ = await b.sync.reconcileAll()
         XCTAssertTrue(db.records.values.filter { $0.box.creator == "_b" }.isEmpty, "retried on the next sync")
         XCTAssertTrue(b.data.recordDeletes.isEmpty)
+        XCTAssertTrue(b.keys.accounts(prefix: "").isEmpty, "then the keys go")
+        XCTAssertTrue(b.data.keyCleanups.isEmpty)
 
         let (a2, ps2, _, _) = try await group(["C"])
         let c = ps2[0]

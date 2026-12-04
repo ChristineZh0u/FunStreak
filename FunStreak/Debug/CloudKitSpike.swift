@@ -1,4 +1,4 @@
-#if DEBUG || M0_SPIKE
+#if DEBUG
 import CloudKit
 import SwiftUI
 import UIKit

@@ -79,6 +79,7 @@ struct RootView: View {
             else if url.scheme == "https", url.host?.hasSuffix("icloud.com") == true { Task { await model.acceptInvite(url: url) } }
         }
         .environment(\.locale, (AppLanguage(rawValue: languageRaw) ?? .system).locale)
+        .onReceive(NotificationCenter.default.publisher(for: .publicStreakPush)) { _ in Task { await model.syncGroups(force: true) } }
     }
 
     /// Shows the "did you forget?" sheet once per open, when some habit missed yesterday. Skips while one is open.
