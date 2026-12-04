@@ -57,7 +57,7 @@ final class PublicStreakRotationTests: XCTestCase {
         XCTAssertEqual(a.streak(id)?.pub?.generation, 2)
         XCTAssertEqual(b.streak(id)?.pub?.generation, 2, "B moved to the new key")
         XCTAssertEqual(c.streak(id)?.pub?.joinState, .removed)
-        XCTAssertNil(b.keys.get(KeyAccount.streakKey(id, generation: 1)), "B forgot the old key")
+        XCTAssertNotNil(b.keys.get(KeyAccount.streakKey(id, generation: 1)), "B keeps the old key for photos (key chain, P9)")
 
         // C still holds the old key: the last old hub opens, but no wrap of the next key opens with C's key.
         let lastOld = try XCTUnwrap(db.records.values.map(\.box).first { $0.tag == oldKey.tag && $0.creator == "_a"

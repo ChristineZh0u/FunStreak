@@ -11,6 +11,8 @@ struct PublicBox: Equatable {
     /// Who wrote it, as the server says. Never `__defaultOwner__`: stores map that to the signed-in user.
     var creator: UserID
     var modifiedAt: Date
+    /// P9: the sealed full photo, only when asked for (`fetch(..., withPhoto: true)`); queries never carry it.
+    var photoData: Data? = nil
 }
 
 protocol PublicStore: AnyObject {
@@ -19,6 +21,11 @@ protocol PublicStore: AnyObject {
     /// Creates or replaces one of MY records. Someone else's record name throws `.permissionDenied`.
     @discardableResult
     func save(recordName: String, tag: String, box: Data) async throws -> PublicBox
+    /// P9: a photo record (`box` + `photoData`). Same rules as `save`.
+    @discardableResult
+    func savePhoto(recordName: String, tag: String, box: Data, photoData: Data) async throws -> PublicBox
+    /// P9: records by name (no query, no index). Missing names are left out. `withPhoto` adds `photoData`.
+    func fetch(recordNames: [String], withPhoto: Bool) async throws -> [PublicBox]
     /// Records with this tag (and creator, when given). Without a creator at most `PublicStoreLimits.openPages` pages are
     /// read, so a flood of junk under a copied tag has a bounded cost (review finding 4). May lag behind recent writes.
     func query(tag: String, creator: UserID?) async throws -> [PublicBox]
@@ -104,12 +111,16 @@ final class InMemoryPublicDB {
                     records[name] = s
                     continue
                 }
-                out.append(s.box)
+                var b = s.box
+                b.photoData = nil                                       // queries leave the photo out (desiredKeys)
+                out.append(b)
                 if let limit, out.count >= limit { break }
             }
             return out
         }
     }
+
+    fileprivate func byName(_ names: [String]) -> [PublicBox] { locked { names.compactMap { records[$0]?.box } } }
 
     fileprivate func setSubscription(_ tag: String, on: Bool, for user: UserID) {
         locked { if on { subscriptions[user, default: []].insert(tag) } else { subscriptions[user]?.remove(tag) } }
@@ -137,6 +148,18 @@ final class InMemoryPublicStore: PublicStore {
         let me = try await currentUser()
         try db.takeFailure()
         return try db.put(PublicBox(recordName: recordName, tag: tag, box: box, creator: me, modifiedAt: db.now()), by: me)
+    }
+
+    @discardableResult
+    func savePhoto(recordName: String, tag: String, box: Data, photoData: Data) async throws -> PublicBox {
+        let me = try await currentUser()
+        try db.takeFailure()
+        return try db.put(PublicBox(recordName: recordName, tag: tag, box: box, creator: me, modifiedAt: db.now(), photoData: photoData), by: me)
+    }
+
+    func fetch(recordNames: [String], withPhoto: Bool) async throws -> [PublicBox] {
+        try db.takeFailure()
+        return db.byName(recordNames).map { b in var b = b; if !withPhoto { b.photoData = nil }; return b }
     }
 
     func query(tag: String, creator: UserID?) async throws -> [PublicBox] {
@@ -171,6 +194,10 @@ final class InMemoryPublicStore: PublicStore {
 /// The real public database. UNVERIFIED(U-P1, U-P2, U-P10..U-P13): run the P0 probe first.
 final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
     static let recordType = "SSBox"
+    /// P9: Bytes, added in Development before the first `SSBox` deploy (docs/PUBLIC_DB_PLAN.md 14.0 #5, #15).
+    static let photoField = "photoData"
+    /// Every query and the thumbnail fetch leave the photo out.
+    static let smallKeys: [CKRecord.FieldKey] = ["tag", "box"]
     private let container: CKContainer
     private var db: CKDatabase { container.publicCloudDatabase }
     private let lock = NSLock()
@@ -198,7 +225,7 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
         guard r.recordType == Self.recordType, let tag = r["tag"] as? String, let box = r["box"] as? Data else { return nil }
         return PublicBox(recordName: r.recordID.recordName, tag: tag, box: box,
                          creator: Self.creator(r.creatorUserRecordID?.recordName, me: lock.withLock { me }),
-                         modifiedAt: r.modificationDate ?? Date())
+                         modifiedAt: r.modificationDate ?? Date(), photoData: r[Self.photoField] as? Data)
     }
 
     @discardableResult
@@ -216,17 +243,42 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
         } catch { throw CKErrorMapper.map(error) }
     }
 
+    @discardableResult
+    func savePhoto(recordName: String, tag: String, box: Data, photoData: Data) async throws -> PublicBox {
+        let me = try await currentUser()
+        let r = CKRecord(recordType: Self.recordType, recordID: CKRecord.ID(recordName: recordName))
+        r["tag"] = tag as NSString
+        r["box"] = box as NSData
+        r[Self.photoField] = photoData as NSData
+        do {
+            let (saved, _) = try await db.modifyRecords(saving: [r], deleting: [], savePolicy: .allKeys)
+            guard let result = saved[r.recordID] else { throw BackendError.other("no save result") }
+            let rec = try result.get()
+            return self.box(rec) ?? PublicBox(recordName: recordName, tag: tag, box: box, creator: me, modifiedAt: Date())
+        } catch { throw CKErrorMapper.map(error) }
+    }
+
+    func fetch(recordNames: [String], withPhoto: Bool) async throws -> [PublicBox] {
+        guard !recordNames.isEmpty else { return [] }
+        do {
+            let results = try await db.records(for: recordNames.map { CKRecord.ID(recordName: $0) },
+                                               desiredKeys: withPhoto ? nil : Self.smallKeys)
+            return results.values.compactMap { try? $0.get() }.compactMap(box)
+        } catch { throw CKErrorMapper.map(error) }
+    }
+
     private func run(_ predicate: NSPredicate, maxPages: Int?) async throws -> [PublicBox] {
         let q = CKQuery(recordType: Self.recordType, predicate: predicate)
         var out: [PublicBox] = []
         var pages = 0
         do {
-            var (results, cursor) = try await db.records(matching: q, resultsLimit: PublicStoreLimits.pageSize)
+            var (results, cursor) = try await db.records(matching: q, desiredKeys: Self.smallKeys, resultsLimit: PublicStoreLimits.pageSize)
             while true {
                 out += results.compactMap { try? $0.1.get() }.compactMap(box)
                 pages += 1
                 guard let next = cursor, maxPages.map({ pages < $0 }) ?? true else { break }
-                (results, cursor) = try await db.records(continuingMatchFrom: next, resultsLimit: PublicStoreLimits.pageSize)
+                (results, cursor) = try await db.records(continuingMatchFrom: next, desiredKeys: Self.smallKeys,
+                                                         resultsLimit: PublicStoreLimits.pageSize)
             }
         } catch { throw CKErrorMapper.map(error) }
         return out

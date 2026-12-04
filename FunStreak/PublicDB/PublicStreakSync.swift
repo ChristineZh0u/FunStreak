@@ -8,6 +8,8 @@ enum PublicSyncError: Error, Equatable {
     case alreadyMember
     case full
     case declined
+    case notMember          // P9: only someone in the streak can add a photo
+    case photoGone          // P9: the photo expired, was deleted, or cannot be opened
 }
 
 /// Plan B P3 (docs/PUBLIC_DB_PLAN.md V2): shared streaks over the CloudKit public database.
@@ -22,6 +24,8 @@ final class PublicStreakSync {
     let now: () -> Date
     let timeZone: TimeZone
     let displayName: () -> String
+    /// P9: sealed photo bytes on this phone (pending uploads, cache).
+    let photos: PhotoFiles
 
     static let inviteCap = SharedStreakSharing.inviteCap
     static let resultsPublished = 60          // days of my own results in my record
@@ -29,8 +33,9 @@ final class PublicStreakSync {
     static let exceptionsPerMember = SharedStreakSharing.exceptionsPerMember
 
     init(store: PublicStore, local: LocalStore, keys: KeyStore, now: @escaping () -> Date, timeZone: TimeZone,
-         displayName: @escaping () -> String) {
+         displayName: @escaping () -> String, photos: PhotoFiles = PhotoFiles()) {
         self.store = store; self.local = local; self.keys = keys; self.now = now; self.timeZone = timeZone; self.displayName = displayName
+        self.photos = photos
     }
 
     var today: LocalDay { LocalDay(now(), in: timeZone) }
@@ -123,7 +128,8 @@ final class PublicStreakSync {
         let payload = HubPayload(streakID: s.id.uuidString, goal: SharedRecordRules.payload(s, owner: pub.ownerUserID), roster: pub.roster,
                                  periods: SharedRecordRules.payload(runs: s.ledger, streakID: s.id), wraps: wraps,
                                  successorKey: successor?.signingKey, successorUserID: successor?.userID,
-                                 nextGeneration: next?.generation, nextWraps: next?.wraps ?? [:])
+                                 nextGeneration: next?.generation, nextWraps: next?.wraps ?? [:],
+                                 keyChain: keyChain(s.id, pub: pub, key: k))
         pub.epoch += 1
         let ctx = BoxContext(tag: k.tag, recordName: name, kind: PublicEnvelope.hub, generation: k.generation, epoch: pub.epoch)
         let sealed = try Box.seal(SharedCodec.encode(payload), key: k.encKey, context: ctx)
@@ -225,6 +231,7 @@ final class PublicStreakSync {
 
     @discardableResult
     func reconcileAll() async -> [UUID: Error] {
+        await flushPhotoDeletes()
         var failures: [UUID: Error] = [:]
         for s in local.snapshot.sharedStreaks where s.pub != nil {
             do { try await reconcile(s.id) } catch { failures[s.id] = error }
@@ -245,6 +252,7 @@ final class PublicStreakSync {
         try await readHub(id)
         guard let now = streak(id)?.pub, now.joinState == .joined else { return }   // removed, ended or handed over while reading
         if now.isOwner { try await readRequests(id) }
+        await syncMyPhotos(id)
         try await cloudStep(.publish) { try await publishMine(id) }
         let leavers = try await importOthers(id)
         if streak(id)?.pub?.isOwner == true {
@@ -301,6 +309,7 @@ final class PublicStreakSync {
         if pub.isOwner { return }                          // the owner is the authority; its own copy is newer or equal
         if let found, let hub = openHub(found, key: k, id: id) {
             apply(hub, epoch: found.0.epoch, to: id)
+            absorbKeyChain(id, hub, key: k)
             try await afterHub(id, hub)
             // A closed generation (P6): move to the next key and read its hub. Each step raises the generation.
             if hub.nextGeneration != nil {
@@ -395,7 +404,8 @@ final class PublicStreakSync {
         let payload = MemberPayload(streakID: id.uuidString, signingKey: ident.signingPublic,
                                     link: StreakLinkPayload(streakID: id.uuidString, habitID: me.habitID, name: displayName(),
                                                             joinDay: me.joinDay, timeZoneID: timeZone.identifier),
-                                    heartbeat: heartbeat, results: results, exceptions: breaks, leftDay: leftDay)
+                                    heartbeat: heartbeat, results: results, exceptions: breaks, leftDay: leftDay,
+                                    photos: pub.myPhotos.filter { $0.day >= today.adding(-30) })
         let plain = SharedCodec.encode(payload)
         let digest = SHA256.hash(data: plain + Data(k.tag.utf8)).map { String(format: "%02x", $0) }.joined()
         guard digest != pub.publishedDigest else { return }
@@ -440,6 +450,7 @@ final class PublicStreakSync {
         var results: [DayResult] = []
         var exceptions: [StreakException] = []
         var readIDs = Set<UUID>()
+        var listedPhotos: [UserID: [PhotoRef]] = [:]
         for e in pub.roster where e.userID != pub.myUserID {
             let mid = SharedStreakSharing.memberID(e.userID, joinDay: e.joinDay, stint: e.stint)
             let known = s.members.first { $0.memberID == mid }
@@ -457,6 +468,7 @@ final class PublicStreakSync {
                           let p: MemberPayload = SharedCodec.decode(plain), p.streakID == id.uuidString,
                           p.signingKey == e.signingKey else { continue }            // another member's forgery under this creator? never
                     readIDs.insert(mid)
+                    listedPhotos[e.userID] = p.photos ?? []
                     if let left = p.leftDay, left >= e.joinDay, left <= today.adding(1) { leavers[e.userID] = left }   // their tombstone
                     if p.link.streakID == id.uuidString, p.link.joinDay >= s.createdDay.adding(-1), p.link.joinDay <= today.adding(1) {
                         habitID = p.link.habitID
@@ -497,6 +509,7 @@ final class PublicStreakSync {
                 else { d.results.append(incoming) }
             }
         }
+        await refreshPhotos(id, listed: listedPhotos)
         return leavers
     }
 }

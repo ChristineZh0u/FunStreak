@@ -32,6 +32,7 @@ extension PublicStreakSync {
         }
         // 1. The new hub first, so a member never learns of a generation whose hub is not written yet (that would
         //    look like "owner hub gone" and start the takeover check). It gets the higher epoch of the two.
+        pub.hubClosedAt[old.generation] = now()                 // closing now: the new hub's key chain carries it
         let base = pub.epoch, oldName = pub.hubRecordName
         pub.generation = next.generation
         pub.hubRecordName = nextName
@@ -42,7 +43,6 @@ extension PublicStreakSync {
         pub.hubRecordName = oldName
         pub.epoch = base
         try await cloudStep(.saveHubRecords) { try await writeHub(s, pub: &pub, next: (next.generation, wraps)) }  // base + 1
-        pub.hubClosedAt[old.generation] = now()
         // 3. Back on the new key: the invite with the new wraps (none for whoever is out).
         pub.generation = next.generation
         pub.hubRecordName = nextName
@@ -50,18 +50,22 @@ extension PublicStreakSync {
         pub.publishedDigest = nil
         try await cloudStep(.publicSave) { try await writeInvite(s, pub: &pub) }
         pub.nextHubName = nil
-        await pruneHubs(&pub)
+        await pruneHubs(&pub, id: s.id)
         try? await store.subscribe(tag: next.tag)
         try? await store.unsubscribe(tag: old.tag)
     }
 
     /// Owner: deletes closed hubs past the last 3 generations that were closed 30+ days ago.
-    func pruneHubs(_ pub: inout PublicShare) async {
+    func pruneHubs(_ pub: inout PublicShare, id: UUID) async {
         for (g, name) in pub.hubNames where g <= pub.generation - Self.hubsKept {
             guard let closed = pub.hubClosedAt[g], now().timeIntervalSince(closed) >= SharedStreakSharing.abandonAfter else { continue }
             try? await store.delete(recordName: name)
             pub.hubNames[g] = nil
             pub.hubClosedAt[g] = nil
+        }
+        // Old keys are kept 30 days after their generation closed, for photos; then they go.
+        for (g, closed) in pub.hubClosedAt where now().timeIntervalSince(closed) >= Self.photoLife {
+            keys.delete(KeyAccount.streakKey(id, generation: g))
         }
     }
 
@@ -69,7 +73,7 @@ extension PublicStreakSync {
     func pruneHubs(_ id: UUID) async {
         guard var pub = streak(id)?.pub, pub.isOwner else { return }
         let before = pub.hubNames
-        await pruneHubs(&pub)
+        await pruneHubs(&pub, id: id)
         guard pub.hubNames != before else { return }
         let final = pub
         edit(id) { $0.pub = final }
@@ -88,7 +92,7 @@ extension PublicStreakSync {
         try? await store.subscribe(tag: k.tag)
         try? await store.unsubscribe(tag: old.tag)
         try? await publishMine(id)                       // saves my record under the new tag (same name)
-        keys.delete(KeyAccount.streakKey(id, generation: old.generation))
+        // The old key stays for photos until the hub's key chain stops listing it (absorbKeyChain).
         return true
     }
 

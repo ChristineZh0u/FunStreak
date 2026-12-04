@@ -25,6 +25,9 @@ struct StreakKey: Equatable {
     var encKey: SymmetricKey { StreakKDF.derive(raw, info: "fs-enc-v2|g\(generation)") }
     /// The one queryable value of every record of this streak and generation (32 hex chars).
     var tag: String { StreakKDF.tag(raw, info: "fs-tag-v2|g\(generation)") }
+    /// P9: photo records' tag (never queried; keeps the AAD and schema uniform) and their deterministic names.
+    var photoTag: String { StreakKDF.tag(raw, info: "fs-photo-tag-v1|g\(generation)") }
+    func photoName(user: UserID, day: LocalDay) -> String { "p-" + StreakKDF.tag(raw, info: "fs-photo-name-v1|\(user)|\(day)") }
 }
 
 /// The invite secret `Kj`: lets a link holder find and open the invite record and nothing else.
@@ -66,21 +69,26 @@ enum Box {
     /// Well under CloudKit's 1 MB record limit (review finding 14).
     static let maxSealed = 900_000
 
-    static func seal(_ plaintext: Data, key: SymmetricKey, context: BoxContext) throws -> Data {
-        let packed = try pad(compress(plaintext))
+    /// P9 photos: 16 KB buckets (sizes land in a few steps) and a 300 KB cap readers also enforce.
+    static let photoBucket = 16_384
+    static let maxPhotoSealed = 300_000
+
+    static func seal(_ plaintext: Data, key: SymmetricKey, context: BoxContext, bucket: Int = bucket, max: Int = maxSealed) throws -> Data {
+        let packed = try pad(compress(plaintext), bucket: bucket)
         let sealed = try ChaChaPoly.seal(packed, using: key, authenticating: context.aad).combined
-        guard sealed.count <= maxSealed else { throw StreakCryptoError.tooLarge }
+        guard sealed.count <= max else { throw StreakCryptoError.tooLarge }
         return sealed
     }
 
-    static func open(_ sealed: Data, key: SymmetricKey, context: BoxContext) throws -> Data {
+    static func open(_ sealed: Data, key: SymmetricKey, context: BoxContext, bucket: Int = bucket, max: Int = maxSealed) throws -> Data {
+        guard sealed.count <= max else { throw StreakCryptoError.tooLarge }
         let box = try ChaChaPoly.SealedBox(combined: sealed)
         let packed = try ChaChaPoly.open(box, using: key, authenticating: context.aad)
-        return try decompress(unpad(packed))
+        return try decompress(unpad(packed, bucket: bucket))
     }
 
     /// 4-byte big-endian length, the data, zeros up to a multiple of `bucket`.
-    static func pad(_ data: Data) throws -> Data {
+    static func pad(_ data: Data, bucket: Int = bucket) throws -> Data {
         guard data.count < Int(UInt32.max) else { throw StreakCryptoError.tooLarge }
         var out = Data()
         withUnsafeBytes(of: UInt32(data.count).bigEndian) { out.append(contentsOf: $0) }
@@ -90,7 +98,7 @@ enum Box {
         return out
     }
 
-    static func unpad(_ data: Data) throws -> Data {
+    static func unpad(_ data: Data, bucket: Int = bucket) throws -> Data {
         guard data.count >= 4, data.count % bucket == 0 else { throw StreakCryptoError.badPadding }
         let n = data.prefix(4).reduce(0) { $0 << 8 | Int($1) }
         guard n <= data.count - 4 else { throw StreakCryptoError.badPadding }

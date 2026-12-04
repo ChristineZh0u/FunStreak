@@ -18,7 +18,9 @@ final class PublicStreakSyncTests: XCTestCase {
         init(_ user: UserID, db: InMemoryPublicDB, clock: TestClock) {
             self.user = user
             sync = PublicStreakSync(store: db.store(for: "_" + user.lowercased()), local: self, keys: keys, now: { clock.date },
-                                    timeZone: Self.tz, displayName: { user })
+                                    timeZone: Self.tz, displayName: { user },
+                                    photos: PhotoFiles(root: FileManager.default.temporaryDirectory
+                                        .appendingPathComponent("fs-photos-\(UUID().uuidString)", isDirectory: true)))
         }
         var snapshot: AppData { data }
         func update(_ change: (inout AppData) -> Void) { change(&data) }

@@ -25,6 +25,16 @@ and each phone set its name in Settings > "Your name in groups".
 | 11 | A | Detail > End for everyone > Yes | Both phones show it read-only; nothing can be checked in | - |
 | 12 | A, B | Settings > Delete all my shared data | Shared streaks become local copies; own habits stay; probe or Console shows no records left by that person | U-P3 |
 
+## Photo proof (P9, after TESTFLIGHT step 9 deployed `photoData`)
+
+| # | Phone | Do | Expect | U-items |
+|---|---|---|---|---|
+| P1 | B | Check in Walk > Take photo (first time: Photo rules > I agree) | Thumbnail under "Your progress" | U-P15 |
+| P2 | A | Open Walk | B's photo is blurred in Everyone and Photos; "Tap to view" shows it | U-P13, U-P20 |
+| P3 | A | Photo > Report photo > attach on > Send report | Mail opens to the support address with the record name; B's photos are hidden on A | U-P16 |
+| P4 | Developer | Console > Production > Records > delete that `p-...` record | B's photo is gone for everyone after a sync | U-P16 |
+| P5 | B | Choose photo from the library (a photo with location on) | Uploads; the photo A sees has no location (check with Photos info on a saved copy is not possible: trust the unit test) | U-P15 |
+
 ## Old CKShare streaks (only if a phone had a shared streak from build 65 or older)
 
 | # | Phone | Do | Expect | U-items |

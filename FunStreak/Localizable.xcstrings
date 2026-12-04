@@ -1235,6 +1235,22 @@
         }
       }
     },
+    "About": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关于"
+          }
+        }
+      }
+    },
     "Add a Habit": {
       "localizations": {
         "en": {
@@ -1247,6 +1263,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "添加习惯"
+          }
+        }
+      }
+    },
+    "Add a photo to show your check-in (optional). Photos are deleted after 30 days.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a photo to show your check-in (optional). Photos are deleted after 30 days."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以加一张照片展示你的打卡（可选）。照片会在 30 天后删除。"
           }
         }
       }
@@ -1477,6 +1509,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "申请加入"
+          }
+        }
+      }
+    },
+    "Attach the photo so the developer can look": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attach the photo so the developer can look"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附上这张照片，方便开发者查看"
           }
         }
       }
@@ -1853,6 +1901,38 @@
         }
       }
     },
+    "Bullying or harassment": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bullying or harassment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "霸凌或骚扰"
+          }
+        }
+      }
+    },
+    "Camera access is off": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera access is off"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相机权限已关闭"
+          }
+        }
+      }
+    },
     "Can you invite someone to our Fun Streak group “%@”? Only the owner can invite people.": {
       "extractionState": "stale",
       "localizations": {
@@ -1978,6 +2058,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择表情"
+          }
+        }
+      }
+    },
+    "Choose photo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose photo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择照片"
           }
         }
       }
@@ -3522,6 +3618,38 @@
         }
       }
     },
+    "Hide photos from %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide photos from %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏 %@ 的照片"
+          }
+        }
+      }
+    },
+    "Hide photos from %@?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide photos from %@?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏 %@ 的照片？"
+          }
+        }
+      }
+    },
     "History": {
       "localizations": {
         "en": {
@@ -3566,6 +3694,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "家务"
+          }
+        }
+      }
+    },
+    "I agree": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I agree"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我同意"
           }
         }
       }
@@ -4744,6 +4888,22 @@
         }
       }
     },
+    "Nudity or sexual content": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nudity or sexual content"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裸露或色情内容"
+          }
+        }
+      }
+    },
     "OK": {
       "localizations": {
         "en": {
@@ -4793,6 +4953,22 @@
         }
       }
     },
+    "Only people in this shared streak can add a photo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only people in this shared streak can add a photo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有这个共同打卡里的人可以添加照片。"
+          }
+        }
+      }
+    },
     "Only people you invite can join. A forwarded link does not work for anyone else.": {
       "extractionState": "stale",
       "localizations": {
@@ -4838,6 +5014,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "只有创建者可以这样做。"
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开设置"
           }
         }
       }
@@ -5107,6 +5299,134 @@
         }
       }
     },
+    "Photo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片"
+          }
+        }
+      }
+    },
+    "Photo added. You can change it until the day ends.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo added. You can change it until the day ends."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加照片。今天结束前都可以更换。"
+          }
+        }
+      }
+    },
+    "Photo not sent yet. It goes out the next time you are online.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo not sent yet. It goes out the next time you are online."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片还没发送，下次联网时会自动发送。"
+          }
+        }
+      }
+    },
+    "Photo of %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo of %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的照片"
+          }
+        }
+      }
+    },
+    "Photo rules": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo rules"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片规则"
+          }
+        }
+      }
+    },
+    "Photos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片"
+          }
+        }
+      }
+    },
+    "Photos are deleted after 30 days.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos are deleted after 30 days."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片会在 30 天后删除。"
+          }
+        }
+      }
+    },
+    "Photos are only for the people in this shared streak.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos are only for the people in this shared streak."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片只给这个共同打卡里的人看。"
+          }
+        }
+      }
+    },
     "Pick a start day today or later.": {
       "localizations": {
         "en": {
@@ -5362,6 +5682,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "重复"
+          }
+        }
+      }
+    },
+    "Report photo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report photo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报照片"
+          }
+        }
+      }
+    },
+    "Reported photos are answered within 24 hours.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reported photos are answered within 24 hours."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "被举报的照片会在 24 小时内处理。"
           }
         }
       }
@@ -5653,6 +6005,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看全部共同打卡"
+          }
+        }
+      }
+    },
+    "Send report": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send report"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送举报"
           }
         }
       }
@@ -6029,6 +6397,22 @@
         }
       }
     },
+    "Something else": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something else"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他问题"
+          }
+        }
+      }
+    },
     "Something went wrong with iCloud. Try again later.": {
       "localizations": {
         "en": {
@@ -6159,6 +6543,22 @@
         }
       }
     },
+    "Support": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持"
+          }
+        }
+      }
+    },
     "Symbols": {
       "localizations": {
         "en": {
@@ -6188,6 +6588,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "今天"
+          }
+        }
+      }
+    },
+    "Take photo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take photo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拍照"
           }
         }
       }
@@ -6254,6 +6670,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "点一下打卡"
+          }
+        }
+      }
+    },
+    "Tap to view": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to view"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点按查看"
           }
         }
       }
@@ -6399,6 +6831,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "创建者取消了你的邀请。"
+          }
+        }
+      }
+    },
+    "The photo could not be opened. It may have expired.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo could not be opened. It may have expired."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开这张照片，可能已经过期。"
           }
         }
       }
@@ -6611,6 +7059,38 @@
         }
       }
     },
+    "This photo cannot be used. Try another one.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo cannot be used. Try another one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这张照片无法使用，请换一张。"
+          }
+        }
+      }
+    },
+    "This sends this one photo to the developer. Without it, the report still asks for the photo to be removed. Reports are answered within 24 hours.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This sends this one photo to the developer. Without it, the report still asks for the photo to be removed. Reports are answered within 24 hours."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这会把这一张照片发给开发者。不附照片也可以举报，开发者仍会删除它。举报会在 24 小时内处理。"
+          }
+        }
+      }
+    },
     "This shared streak has ended.": {
       "localizations": {
         "en": {
@@ -6783,6 +7263,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "再试一次"
+          }
+        }
+      }
+    },
+    "Turn on camera access for Fun Streak in Settings to take a photo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on camera access for Fun Streak in Settings to take a photo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在“设置”中允许 Fun Streak 使用相机后再拍照。"
           }
         }
       }
@@ -6961,6 +7457,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "休假"
+          }
+        }
+      }
+    },
+    "Violence or harm": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Violence or harm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暴力或伤害"
           }
         }
       }
@@ -7539,6 +8051,22 @@
         }
       }
     },
+    "You will not see their photos in any shared streak on this phone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You will not see their photos in any shared streak on this phone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这台手机上，你将不会在任何共同打卡里看到对方的照片。"
+          }
+        }
+      }
+    },
     "Your bedtime tap counts in the morning, after your wake time.": {
       "localizations": {
         "en": {
@@ -7969,6 +8497,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "年连续打卡"
+          }
+        }
+      }
+    },
+    "• Anyone in the streak can report a photo or hide your photos. The owner can remove you.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• Anyone in the streak can report a photo or hide your photos. The owner can remove you."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• 共同打卡里的任何人都可以举报照片或隐藏你的照片。创建者可以把你移出。"
+          }
+        }
+      }
+    },
+    "• No nudity, violence, hate or bullying.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• No nudity, violence, hate or bullying."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• 不发裸露、暴力、仇恨或霸凌内容。"
+          }
+        }
+      }
+    },
+    "• Photos are sealed on your phone and deleted after 30 days.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• Photos are sealed on your phone and deleted after 30 days."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• 照片在你的手机上加密，30 天后删除。"
           }
         }
       }

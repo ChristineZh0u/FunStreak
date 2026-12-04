@@ -66,11 +66,72 @@ struct PublicShare: Codable, Hashable {
     var nextHubName: String? = nil
     /// Member: when I last moved to a new key. A hub not visible yet right after a move is lag, not a gone owner.
     var generationMovedAt: Date? = nil
+    /// P9: my photo records for this streak (last 30 days), listed in my member record.
+    var myPhotos: [PhotoRef] = []
     /// When I left (for the 30-day clean-up cap) and when the owner ended it (the hub stays 30 more days).
     var leftAt: Date? = nil
     var endedAt: Date? = nil
 
     var isOwner: Bool { myUserID == ownerUserID }
+
+    init(myUserID: UserID, ownerUserID: UserID, ownerSigningKey: Data, ownerName: String? = nil, joinTag: String,
+         joinState: JoinState, roster: [PublicMember] = [], myRecordName: String, hubRecordName: String? = nil,
+         inviteRecordName: String? = nil, requestRecordName: String? = nil) {
+        self.myUserID = myUserID; self.ownerUserID = ownerUserID; self.ownerSigningKey = ownerSigningKey
+        self.ownerName = ownerName; self.joinTag = joinTag; self.joinState = joinState; self.roster = roster
+        self.myRecordName = myRecordName; self.hubRecordName = hubRecordName; self.inviteRecordName = inviteRecordName
+        self.requestRecordName = requestRecordName
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case myUserID, ownerUserID, ownerSigningKey, ownerName, joinTag, generation, epoch, inviteEpoch, joinState, roster,
+             requests, declined, myRecordName, hubRecordName, inviteRecordName, requestRecordName, publishedDigest,
+             hubNames, hubClosedAt, nextHubName, generationMovedAt, myPhotos, leftAt, endedAt
+    }
+
+    /// Fields added after the first public-DB build are optional in the file, so an older copy still loads.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        myUserID = try c.decode(UserID.self, forKey: .myUserID)
+        ownerUserID = try c.decode(UserID.self, forKey: .ownerUserID)
+        ownerSigningKey = try c.decode(Data.self, forKey: .ownerSigningKey)
+        ownerName = try c.decodeIfPresent(String.self, forKey: .ownerName)
+        joinTag = try c.decode(String.self, forKey: .joinTag)
+        generation = try c.decodeIfPresent(Int.self, forKey: .generation) ?? 1
+        epoch = try c.decodeIfPresent(Int.self, forKey: .epoch) ?? 0
+        inviteEpoch = try c.decodeIfPresent(Int.self, forKey: .inviteEpoch) ?? 0
+        joinState = try c.decode(JoinState.self, forKey: .joinState)
+        roster = try c.decodeIfPresent([PublicMember].self, forKey: .roster) ?? []
+        requests = try c.decodeIfPresent([PublicJoinRequest].self, forKey: .requests) ?? []
+        declined = try c.decodeIfPresent([Data].self, forKey: .declined) ?? []
+        myRecordName = try c.decode(String.self, forKey: .myRecordName)
+        hubRecordName = try c.decodeIfPresent(String.self, forKey: .hubRecordName)
+        inviteRecordName = try c.decodeIfPresent(String.self, forKey: .inviteRecordName)
+        requestRecordName = try c.decodeIfPresent(String.self, forKey: .requestRecordName)
+        publishedDigest = try c.decodeIfPresent(String.self, forKey: .publishedDigest)
+        hubNames = (try? c.decodeIfPresent([Int: String].self, forKey: .hubNames)) ?? [:]
+        hubClosedAt = (try? c.decodeIfPresent([Int: Date].self, forKey: .hubClosedAt)) ?? [:]
+        nextHubName = try? c.decodeIfPresent(String.self, forKey: .nextHubName)
+        generationMovedAt = try? c.decodeIfPresent(Date.self, forKey: .generationMovedAt)
+        myPhotos = (try? c.decodeIfPresent([PhotoRef].self, forKey: .myPhotos)) ?? []
+        leftAt = try? c.decodeIfPresent(Date.self, forKey: .leftAt)
+        endedAt = try? c.decodeIfPresent(Date.self, forKey: .endedAt)
+    }
+}
+
+/// P9: one photo record, as its writer lists it in their member record.
+struct PhotoRef: Codable, Hashable {
+    var day: LocalDay
+    var name: String
+    var gen: Int
+}
+
+/// P9: inside a photo record's `box` (sealed). The full photo is in `photoData`, sealed separately.
+struct PhotoPayload: Codable, Equatable {
+    var streakID: String
+    var signingKey: Data
+    var day: LocalDay
+    var thumb: Data
 }
 
 /// What a link holder (before approval) may see: only what the owner chose to put in the invite.
@@ -129,6 +190,8 @@ struct HubPayload: Codable, Equatable {
     /// Rotation (P6): this generation is closed; the next key, wrapped for each remaining member by signing key.
     var nextGeneration: Int? = nil
     var nextWraps: [String: Data] = [:]
+    /// P9 key chain: older keys still needed for photos (by generation), each sealed under this hub's key.
+    var keyChain: [String: Data]? = nil
 }
 
 struct MemberPayload: Codable, Equatable {
@@ -139,4 +202,6 @@ struct MemberPayload: Codable, Equatable {
     var results: [ResultPayload]
     var exceptions: [ExceptionPayload]
     var leftDay: LocalDay? = nil
+    /// P9: my photo records of the last 30 days.
+    var photos: [PhotoRef]? = nil
 }

@@ -228,6 +228,12 @@ struct AppData: Codable, Equatable {
     var groupsMigration: GroupMigrationState?
     /// P7 clean-up of old CKShare shared streaks: 0 to do, 1 done on this phone, 2 done in iCloud too.
     var legacySharingCleanup = 0
+    /// P9: my photo records still to delete (left, removed, ended, expired while offline). Retried on each sync.
+    var photoDeletes: [String] = []
+    /// P9: people whose photos I hid (creator IDs), in every streak.
+    var hiddenPhotoCreators: [String] = []
+    /// P9: the photo rules were shown and accepted once.
+    var photoRulesAccepted = false
 
     /// The device owner. A fixed id so the owner is the same person in every group.
     static let meID = UUID(uuidString: "00000000-0000-0000-0000-00000000000E")!
@@ -236,7 +242,7 @@ struct AppData: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case version, habits, groups, results, askedMissedDays, exceptions
         case earnedMilestones, earnedRunStart, savedDays, saveBalance, savesInitialized, sharedStreaks, groupsMigration
-        case legacySharingCleanup
+        case legacySharingCleanup, photoDeletes, hiddenPhotoCreators, photoRulesAccepted
     }
     init() {}
     init(habits: [Habit] = [], groups: [FriendGroup] = [], results: [DayResult] = []) {
@@ -259,6 +265,9 @@ struct AppData: Codable, Equatable {
         // Absent in files from before shared streaks. One bad entry does not lose the others.
         sharedStreaks = (try? c.decodeIfPresent([Lenient<SharedStreak>].self, forKey: .sharedStreaks))?.compactMap(\.value) ?? []
         legacySharingCleanup = (try? c.decodeIfPresent(Int.self, forKey: .legacySharingCleanup)) ?? 0
+        photoDeletes = (try? c.decodeIfPresent([String].self, forKey: .photoDeletes)) ?? []
+        hiddenPhotoCreators = (try? c.decodeIfPresent([String].self, forKey: .hiddenPhotoCreators)) ?? []
+        photoRulesAccepted = (try? c.decodeIfPresent(Bool.self, forKey: .photoRulesAccepted)) ?? false
         // Damaged: start over (the backup is written again and the question asked again), and say so in the log (#12).
         do { groupsMigration = try c.decodeIfPresent(GroupMigrationState.self, forKey: .groupsMigration) } catch {
             groupsMigration = nil

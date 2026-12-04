@@ -237,6 +237,15 @@ final class SharedStreakUITests: XCTestCase {
         XCTAssertTrue(alert.buttons["OK"].tapUntil { !alert.exists })
     }
 
+    /// P9 / App Review 1.2: Settings > About shows how to reach the developer.
+    func testSettingsShowsTheSupportContact() throws {
+        XCTAssertTrue(app.tabBars.buttons["Settings"].tapUntil { app.navigationBars["Settings"].exists })
+        let mail = app.links["xinyinaonao@gmail.com"].exists ? app.links["xinyinaonao@gmail.com"] : app.buttons["xinyinaonao@gmail.com"]
+        for _ in 0..<8 where !mail.exists || !mail.isHittable { app.swipeUp() }
+        XCTAssertTrue(mail.exists, "no support email in Settings")
+        XCTAssertTrue(app.staticTexts["Reported photos are answered within 24 hours."].exists)
+    }
+
     /// The detail screen's last button scrolls fully clear of the floating tab bar.
     func testTheLastDetailButtonClearsTheTabBar() throws {
         app.terminate()

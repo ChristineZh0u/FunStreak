@@ -42,3 +42,21 @@ random record names, the creator's opaque iCloud ID, sizes and times. We cannot 
 Draft answer stays **Data Not Collected**, because Apple's definition counts data we can access, and the content is
 end-to-end encrypted. UNVERIFIED: whether App Review treats the opaque creator ID as "User ID". If they ask, answer
 "User ID, App Functionality, not linked to identity for tracking". Re-check if proof photos (P9) ship.
+
+
+## Update for P9 (photo proof, user decision P9-D2)
+
+Photos people add to a shared-streak check-in are end-to-end sealed like the rest (we cannot see them), but the user
+chose to declare them:
+
+| App Store Connect question | Answer |
+|---|---|
+| Data type | User Content > **Photos or Videos** |
+| Purpose | App Functionality |
+| Linked to the user | No |
+| Used for tracking | No |
+
+`PrivacyInfo.xcprivacy` declares the same (`NSPrivacyCollectedDataTypePhotosorVideos`, not linked, no tracking, App
+Functionality). The privacy policy page must say: photos are optional, seen only by the streak's members, sealed on the
+phone, deleted after 30 days, and a reported photo may be sent to the developer only if the reporter attaches it.
+Age rating: answer "Yes" to user-generated content when the P9 build is submitted.

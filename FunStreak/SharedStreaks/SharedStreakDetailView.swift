@@ -97,10 +97,16 @@ struct SharedStreakDetailView: View {
                                 .accessibilityLabel(Text(verbatim: "\(doneToday ? tr("Completed") : tr("Complete")), \(model.habit(mine.habitID)?.name ?? s.goal.name)"))
                                 .accessibilityIdentifier("shared-checkin")
                         }
+                        // P9: an optional photo for today's check-in (shared streaks on the public DB only).
+                        if s.pub?.joinState == .joined, model.photosEnabled,
+                           model.isCheckedInToday(habit: mine.habitID, member: AppData.meID) {
+                            PhotoProofControls(streak: s)
+                        }
                     }
                 }
                 block(tr("Everyone")) {
                     ForEach(card.lines) { line in
+                        HStack {
                         HStack {
                             Text(verbatim: line.isMe ? tr("Me") : line.name).foregroundStyle(Theme.text)
                             Spacer()
@@ -108,6 +114,12 @@ struct SharedStreakDetailView: View {
                                 .foregroundStyle(line.met ? Theme.good : Theme.textSecondary)
                         }
                         .accessibilityElement(children: .combine)
+                        // P9: today's photo of this person, blurred until tapped (mine is not blurred).
+                        let user = line.isMe ? s.pub?.myUserID : s.members.first(where: { $0.memberID == line.id })?.userID
+                        if let photo = model.todayPhoto(s, user: user) {
+                            PhotoThumb(streakID: s.id, photo: photo, size: 36, blurred: !line.isMe)
+                        }
+                        }
                         .contextMenu {
                             if (s.pub?.isOwner == true && s.pub?.joinState == .joined), !line.isMe,
                                let m = s.members.first(where: { $0.memberID == line.id }), m.userID != nil, m.leftDay == nil {
@@ -117,6 +129,17 @@ struct SharedStreakDetailView: View {
                     }
                     if let total = card.total {
                         Text(tr("\(total.done) / \(total.target) check-ins")).font(.caption).foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                let recent = Array(model.visiblePhotos(s).sorted { $0.day > $1.day }.prefix(12))
+                if !recent.isEmpty {
+                    block(tr("Photos")) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                            ForEach(recent, id: \.name) { p in
+                                PhotoThumb(streakID: s.id, photo: p, size: 64, blurred: p.userID != s.pub?.myUserID)
+                            }
+                        }
+                        Text(tr("Photos are deleted after 30 days.")).font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 let runs: [SharedPeriodRun] = s.pub?.joinState == .requested ? [] : Array(model.sharedRules.effectiveLedger(s).suffix(5).reversed())

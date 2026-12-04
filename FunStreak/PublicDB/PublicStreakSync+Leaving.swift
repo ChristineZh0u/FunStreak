@@ -64,7 +64,13 @@ extension PublicStreakSync {
     /// Deletes my records for this streak (member, request, and the owner's hub and invite), my subscriptions and
     /// keys. `keepCopy`: the streak stays on this phone, read-only (removed, ended); otherwise it goes.
     func cleanUpMine(_ id: UUID, keepCopy: Bool) async {
-        guard let pub = streak(id)?.pub else { return }
+        guard let s0 = streak(id), let pub = s0.pub else { return }
+        // P9: my photo records go first (queued, so an offline phone deletes them later), then the record listing them.
+        queuePhotoDeletes(pub.myPhotos.map(\.name))
+        await flushPhotoDeletes()
+        for p in photos.pending(id) { photos.removePending(p.ref.name) }
+        for name in (s0.photos.map(\.name) + pub.myPhotos.map(\.name)) { photos.uncache(name) }
+        edit(id) { $0.photos = []; $0.pub?.myPhotos = [] }
         let hubs = pub.isOwner || pub.joinState == .leaving ? [pub.hubRecordName] + pub.hubNames.values.map { $0 } : []
         for name in Set(([pub.myRecordName, pub.requestRecordName, pub.inviteRecordName] + hubs).compactMap({ $0 })) {
             try? await store.delete(recordName: name)

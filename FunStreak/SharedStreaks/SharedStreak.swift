@@ -147,6 +147,16 @@ struct SharedPeriodRun: Codable, Hashable {
     var outcome: SharedPeriodOutcome
 }
 
+/// P9: a photo another member posted, after every check (listed, right creator, right key, not expired).
+struct SharedPhoto: Codable, Hashable {
+    var userID: UserID
+    var day: LocalDay
+    var name: String
+    var gen: Int
+    /// Server time of the record; the photo expires 30 x 24 h later on every phone.
+    var createdAt: Date
+}
+
 struct SharedStreak: Codable, Hashable, Identifiable {
     var id: UUID
     var goal: SharedStreakGoal
@@ -169,6 +179,8 @@ struct SharedStreak: Codable, Hashable, Identifiable {
     var pub: PublicShare? = nil
     /// P7: an old CKShare streak made local-only. The detail says the together history starts fresh.
     var legacyFresh: Bool? = nil
+    /// P9: other people's checked photos (metadata only; the sealed bytes are in PhotoCache).
+    var photos: [SharedPhoto] = []
 
     init(id: UUID, goal: SharedStreakGoal, members: [SharedStreakMember], ledger: [SharedPeriodRun] = [],
          ownerLedger: [SharedPeriodRun]? = nil, createdDay: LocalDay, endedDay: LocalDay? = nil, unsupported: Bool = false,
@@ -177,7 +189,7 @@ struct SharedStreak: Codable, Hashable, Identifiable {
         self.createdDay = createdDay; self.endedDay = endedDay; self.unsupported = unsupported; self.cloud = cloud
     }
 
-    private enum CodingKeys: String, CodingKey { case id, goal, members, ledger, ownerLedger, createdDay, endedDay, unsupported, cloud, creatorUserID, pub, legacyFresh }
+    private enum CodingKeys: String, CodingKey { case id, goal, members, ledger, ownerLedger, createdDay, endedDay, unsupported, cloud, creatorUserID, pub, legacyFresh, photos }
 
     /// Every field that has a default is optional in the file, and a bad member, run or cloud part does not drop the
     /// whole streak (review M2d #4): the next save would erase it.
@@ -195,6 +207,7 @@ struct SharedStreak: Codable, Hashable, Identifiable {
         creatorUserID = try? c.decodeIfPresent(UserID.self, forKey: .creatorUserID)
         pub = try? c.decodeIfPresent(PublicShare.self, forKey: .pub)
         legacyFresh = try? c.decodeIfPresent(Bool.self, forKey: .legacyFresh)
+        photos = (try? c.decodeIfPresent([SharedPhoto].self, forKey: .photos)) ?? []
     }
 
     /// Judging this streak is not safe on this build (a newer rule or schema): only link, heartbeat and leave run.

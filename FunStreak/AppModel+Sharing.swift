@@ -140,6 +140,8 @@ extension AppModel {
         case PublicSyncError.declined: return tr("The owner did not let you in.")
         case PublicSyncError.noKeys: return SharingTexts.lostKey
         case PublicSyncError.notOwner: return tr("Only the owner can do this.")
+        case PublicSyncError.notMember: return tr("Only people in this shared streak can add a photo.")
+        case PublicSyncError.photoGone: return tr("The photo could not be opened. It may have expired.")
         case SharingError.groupFull: return tr("A group can have up to 20 people.")
         case SharingError.notOwner: return tr("Only the group owner can invite people.")
         case SharingError.alreadyInGroup: return tr("You are already in this group.")

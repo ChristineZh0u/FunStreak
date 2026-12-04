@@ -94,6 +94,7 @@ the phone; the server sees only random-looking tags and encrypted bytes. The old
 |---|---|---|---|---|
 | `SSBox` | `tag` | String | QUERYABLE | in Development (done 2026-12-04), **not deployed yet** |
 | `SSBox` | `box` | Bytes | none | in Development (done 2026-12-04), **not deployed yet** |
+| `SSBox` | `photoData` | Bytes | none | **add it in Development now** (P9 photos), before the first deploy |
 | `SSBox` | `___createdBy` (system) | Reference | QUERYABLE | in Development (done 2026-12-04), **not deployed yet** |
 | `FSRecord` | `kind`, `payload` (Bytes (List)) | | none | in Production already; only old people-groups use it |
 
@@ -103,7 +104,8 @@ the phone; the server sees only random-looking tags and encrypted bytes. The old
   delete their own record) is what the app expects.
 
 **8a. Check `SSBox` in Development.** CloudKit Console > container `iCloud.com.christinezhou.funstreak` > **Development**
-> Schema > Record Types > `SSBox`: fields `tag` (String) and `box` (Bytes). Indexes: `tag` QUERYABLE and `___createdBy`
+> Schema > Record Types > `SSBox`: fields `tag` (String), `box` (Bytes) and `photoData` (Bytes; add it with
+**Add Field** if missing: name `photoData`, type **Bytes**, not a list, no index). Indexes: `tag` QUERYABLE and `___createdBy`
 QUERYABLE. If anything differs, fix it in Development first.
 
 **8b. Optional check on the simulator.** Settings > Developer > Public DB probe > Run (Debug build, iCloud signed in).
@@ -112,7 +114,7 @@ Every line should say PASS (done 2026-12-04: all 11 checks passed).
 ## Step 9. Deploy the schema to Production (YOU DO THIS, 5 minutes)
 
 1. CloudKit Console > container > **Deploy Schema Changes...**. The list should show the `SSBox` type, its two fields and
-   its two indexes (and nothing you did not expect) > **Deploy**. You need Admin rights on the team
+   its three fields (`tag`, `box`, `photoData`) and two indexes (and nothing you did not expect) > **Deploy**. You need Admin rights on the team
    ([Deploying a schema](https://developer.apple.com/documentation/cloudkit/deploying-an-icloud-container-s-schema)).
 2. **This cannot be undone.** Production schema is add-only: a deployed type or field can never be removed or renamed.
    If the list shows a type or field you do not recognise, stop and ask before deploying.
