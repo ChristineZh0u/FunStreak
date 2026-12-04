@@ -43,8 +43,8 @@ There is also a free "Christine Zhou (Personal Team)" `LCHJ78Z78R`. **A free Per
 4. **Product > Archive**. Wait for the Organizer window.
 5. Do **not** archive or run the normal `FunStreak` scheme on a device with this team. It asks for Family Controls and can mark your App ID so that App Store Connect later complains.
 
-Build check (2026-12-04, commit 111739d, unsigned Release archive of **FunStreak-TestFlight**, build 84): archive
-succeeded. The app links no FamilyControls / DeviceActivity / ManagedSettings and has no Monitor extension. Entitlements
+Build check (2026-12-04, commit eaebe9a, unsigned Release archive of **FunStreak-TestFlight**, version 1.0, build 88):
+archive succeeded. The app links no FamilyControls / DeviceActivity / ManagedSettings and has no Monitor extension. Entitlements
 file: CloudKit container, key-value storage, `aps-environment` = development (the App Store / TestFlight export swaps it
 to production from the distribution profile; check Organizer > Validate shows no push warning). Info.plist has
 `NSCameraUsageDescription` (en + zh-Hans in `zh-Hans.lproj/InfoPlist.strings`); no photo-library key is needed
@@ -88,55 +88,57 @@ Not needed for 2 phones.
 2. Open the invitation email on the phone (or the TestFlight app shows the app) > **Accept** > **Install**.
 3. Make sure iCloud is on for both Apple IDs (Settings > your name > iCloud).
 
-## Step 8. Create the schema in Development (YOU DO THIS, 20 minutes)
+## Release 1.0 order (do these in this order)
+
+1. **Deploy the schema** to Production (step 9 below). Without it, every Invite fails on TestFlight.
+2. **Archive** FunStreak-TestFlight in Xcode (step 2): version **1.0**, build = git commit count (88 or higher).
+3. **Upload** (step 3), wait for processing (step 4), export compliance if asked (step 5).
+4. **Test on 2 iPhones**: `docs/DEVICE_TEST.md`, all 12 main steps plus the photo steps P1-P5.
+
+Feed is **not** in 1.0 (it ships in 1.1).
+
+## Step 8. Check the schema in Development (YOU DO THIS, 10 minutes)
 
 Why: a TestFlight build always uses CloudKit **Production**. Production cannot create record types or indexes on the
-fly. So every type must exist in **Development** first, then be **deployed** (step 9).
+fly, so everything must exist in **Development** first and then be **deployed** (step 9). Shared streaks use the CloudKit
+**public** database; everything in it is sealed on the phone.
 
-Shared streaks now use the CloudKit **public** database (Plan B, `docs/PUBLIC_DB_PLAN.md`). The data in it is sealed on
-the phone; the server sees only random-looking tags and encrypted bytes. The old CKShare path is gone (P7), so
-`cloudkit.share` is no longer needed by new builds (it may stay in the schema; Production types cannot be removed).
+CloudKit Console > container `iCloud.com.christinezhou.funstreak` > **Development** > Schema. It must show exactly this
+(all done in Development as of 2026-12-04):
 
-| Record type | Field | Type | Index | State |
-|---|---|---|---|---|
-| `SSBox` | `tag` | String | QUERYABLE | in Development (done 2026-12-04), **not deployed yet** |
-| `SSBox` | `box` | Bytes | none | in Development (done 2026-12-04), **not deployed yet** |
-| `SSBox` | `photoData` | Bytes | none | **add it in Development now** (P9 photos), before the first deploy |
-| `SSBox` | `___createdBy` (system) | Reference | QUERYABLE | in Development (done 2026-12-04), **not deployed yet** |
-| `FSRecord` | `kind`, `payload` (Bytes (List)) | | none | in Production already; only old people-groups use it |
+| Record type | Field | Type | Index |
+|---|---|---|---|
+| `SSBox` | `tag` | String | QUERYABLE |
+| `SSBox` | `box` | Bytes (one value, not a list) | none |
+| `SSBox` | `photoData` | Bytes (one value, not a list) | none |
+| `SSBox` | `createdUserRecordName` (system, shown as `___createdBy`) | Reference | QUERYABLE |
+| `cloudkit.share` | system fields | system | none (already in Development; no build uses it any more) |
+| `FSRecord` | `kind` String, `payload` Bytes (List) | | none (already in Production; old people-groups only) |
 
-- `box` is plain **Bytes** (one value, not a list). Check this before deploying: a Production field can never change type.
-- `___createdBy` is the record's creator. The app asks "records with this tag made by this person", so the index is needed.
-- No security-role change: the default public-database rule (anyone signed in may create; only the creator may change or
-  delete their own record) is what the app expects.
+- Field types are permanent in Production: check that `box` and `photoData` are **Bytes**, not "Bytes (List)", and not Asset.
+- Security roles: leave the defaults (anyone signed in may create; only the creator may change or delete their own record).
+- Optional: Debug build on the simulator > Settings > Developer > Public DB probe > Run: every line PASS (done 2026-12-04).
 
-**8a. Check `SSBox` in Development.** CloudKit Console > container `iCloud.com.christinezhou.funstreak` > **Development**
-> Schema > Record Types > `SSBox`: fields `tag` (String), `box` (Bytes) and `photoData` (Bytes; add it with
-**Add Field** if missing: name `photoData`, type **Bytes**, not a list, no index). Indexes: `tag` QUERYABLE and `___createdBy`
-QUERYABLE. If anything differs, fix it in Development first.
-
-**8b. Optional check on the simulator.** Settings > Developer > Public DB probe > Run (Debug build, iCloud signed in).
-Every line should say PASS (done 2026-12-04: all 11 checks passed).
-
-**8c. Key-value storage (P9 hide list).** The app now asks for iCloud key-value storage
-(`com.apple.developer.ubiquity-kvstore-identifier`). With automatic signing Xcode adds it to the App ID and profile when
-you archive. If Xcode shows a signing error about it: Xcode > target **FunStreak-TestFlight** > Signing & Capabilities >
-iCloud > tick **Key-value storage**, then archive again.
+**Key-value storage (hide list).** The app uses iCloud key-value storage (`com.apple.developer.ubiquity-kvstore-identifier`).
+Automatic signing adds it when you archive. If Xcode shows a signing error about it: target **FunStreak-TestFlight** >
+Signing & Capabilities > iCloud > tick **Key-value storage**, then archive again.
 
 ## Step 9. Deploy the schema to Production (YOU DO THIS, 5 minutes)
 
-1. CloudKit Console > container > **Deploy Schema Changes...**. The list should show the `SSBox` type, its two fields and
-   its three fields (`tag`, `box`, `photoData`) and two indexes (and nothing you did not expect) > **Deploy**. You need Admin rights on the team
+1. CloudKit Console > container > **Deploy Schema Changes...**. The list must be exactly:
+   - new record type `SSBox` with fields `tag` (String), `box` (Bytes), `photoData` (Bytes);
+   - index `tag` QUERYABLE and index `createdUserRecordName` (`___createdBy`) QUERYABLE on `SSBox`;
+   - `cloudkit.share` (it exists in Development; deploying it is harmless).
+   Anything else on the list: stop and ask before deploying. Then **Deploy**. You need Admin rights on the team
    ([Deploying a schema](https://developer.apple.com/documentation/cloudkit/deploying-an-icloud-container-s-schema)).
-2. **This cannot be undone.** Production schema is add-only: a deployed type or field can never be removed or renamed.
-   If the list shows a type or field you do not recognise, stop and ask before deploying.
-3. Then upload a new TestFlight build made after P7 (the public-DB sharing). Older builds still use CKShare.
+2. **This cannot be undone.** Production schema is add-only: a deployed type, field or index can never be removed or renamed.
+3. Check: Console > **Production** > Schema > Record Types shows `SSBox` with the three fields and two indexes.
 
 ## Step 10. Test Shared Streaks (YOU DO THIS, 45 minutes)
 
 Go to `docs/DEVICE_TEST.md` and follow it on both phones: invite link, paste, ask to join, Yes/No, both check in, the
-Together count, remove (new key), reset invite link, leave, end, and the old-streak clean-up. It lists the U-items each
-step ticks off. If an invite fails with "iCloud setup is not finished", step 9 has not finished yet: wait a few minutes.
+Together count, remove (new key), reset invite link, leave, end, photos, and the old-streak clean-up. It lists the U-items
+each step ticks off. If an invite fails with "iCloud setup is not finished", step 9 has not finished yet: wait a few minutes.
 
 ## Things to know
 
