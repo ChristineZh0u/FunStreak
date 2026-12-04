@@ -81,6 +81,9 @@ enum BackendError: Error, Equatable {
     case invalidShareURL
     case notOwner(ZoneRef)
     case serverRecordChanged(ZoneRef, String)   // a save hit a stale tag; retry after merge
+    /// The Production schema is missing a type or field this build writes ("Cannot create new type ... in production
+    /// schema"). Only a schema deploy (or an app update) fixes it.
+    case schemaNotReady
     case other(String)
 
     /// True for errors that go away on their own; the caller should retry later and stay quiet in the UI.

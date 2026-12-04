@@ -49,10 +49,23 @@ enum CKErrorMapper {
     /// A partial failure is judged by what failed inside it: a full iCloud inside it is `.quota` (it was "Something went
     /// wrong" before), otherwise the first real inner error. `batchRequestFailed` only means "another item failed".
     static func map(_ ck: CKError, zone: ZoneRef?) -> BackendError {
-        guard ck.code == .partialFailure else { return map(ck.code, zone: zone) }
+        guard ck.code == .partialFailure else {
+            return isSchemaGap(ck) ? .schemaNotReady : map(ck.code, zone: zone)
+        }
         let inner = (ck.partialErrorsByItemID.map { Array($0.values) } ?? []).compactMap { $0 as? CKError }
         if inner.contains(where: { $0.code == .quotaExceeded }) { return .quota }
+        if inner.contains(where: isSchemaGap) { return .schemaNotReady }
         if let first = inner.first(where: { $0.code != .batchRequestFailed }) { return map(first.code, zone: zone) }
         return map(ck.code, zone: zone)
+    }
+
+    /// Production refused a type or field it does not have, e.g. "Cannot create new type cloudkit.share in production
+    /// schema" (build 65, CKError 12) or "Cannot create or modify field ... in production schema". CloudKit gives no
+    /// code of its own for this, so the server's text is the only sign.
+    static func isSchemaGap(_ ck: CKError) -> Bool {
+        guard ck.code == .invalidArguments || ck.code == .serverRejectedRequest else { return false }
+        let text = [ck.localizedDescription, (ck as NSError).userInfo[NSDebugDescriptionErrorKey] as? String ?? ""]
+            .joined(separator: " ").lowercased()
+        return text.contains("production schema") || text.contains("cannot create new type")
     }
 }

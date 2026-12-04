@@ -7076,6 +7076,7 @@
       }
     },
     "Your iCloud storage is full. Free up space to keep sharing.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7328,6 +7329,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "已请假"
+          }
+        }
+      }
+    },
+    "iCloud setup is not finished for this app version. Please update the app.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud setup is not finished for this app version. Please update the app."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个版本的 App 还没有完成 iCloud 设置。请更新 App。"
           }
         }
       }

@@ -23,6 +23,20 @@ final class CloudErrorReportTests: XCTestCase {
         XCTAssertTrue(SharingTexts.iCloudFull.contains("iCloud"))
     }
 
+    /// Build 65 on a phone: "Cannot create new type cloudkit.share in production schema" (CKError 12).
+    func testAMissingProductionTypeSaysUpdateTheApp() {
+        let text = "Error saving record cloudkit.zoneshare: Cannot create new type cloudkit.share in production schema"
+        let gap = CKError(.invalidArguments, userInfo: [NSLocalizedDescriptionKey: text])
+        XCTAssertEqual(CKErrorMapper.map(gap), .schemaNotReady)
+        let field = CKError(.serverRejectedRequest, userInfo: [NSDebugDescriptionErrorKey: "Cannot create or modify field 'x' in record 'FSRecord' in production schema"])
+        XCTAssertEqual(CKErrorMapper.map(field), .schemaNotReady)
+        let share = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: hubZone)
+        XCTAssertEqual(CKErrorMapper.map(partial([share: gap])), .schemaNotReady, "also inside a partial failure")
+        XCTAssertEqual(AppModel.message(for: StepFailure(step: .createShare, error: CKErrorMapper.map(gap))),
+                       "iCloud setup is not finished for this app version. Please update the app.")
+        XCTAssertEqual(CKErrorMapper.map(CKError(.invalidArguments)), .other("CKError 12"), "a plain 12 stays as it was")
+    }
+
     func testAPartialFailureUsesItsRealInnerError() {
         let goal = CKRecord.ID(recordName: "goal", zoneID: hubZone)
         let other = CKRecord.ID(recordName: "x", zoneID: hubZone)
