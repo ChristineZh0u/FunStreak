@@ -239,6 +239,10 @@ struct AppData: Codable, Equatable {
     var hiddenUpdatedAt: Date? = nil
     /// P9: the photo rules were shown and accepted once.
     var photoRulesAccepted = false
+    /// Feed: when this phone first saw each item (the tab dot uses this, not the item's day, v2 #7), and when the Feed
+    /// was last looked at.
+    var feedFirstSeen: [String: Date] = [:]
+    var feedSeenAt: Date? = nil
 
     /// The device owner. A fixed id so the owner is the same person in every group.
     static let meID = UUID(uuidString: "00000000-0000-0000-0000-00000000000E")!
@@ -247,7 +251,7 @@ struct AppData: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case version, habits, groups, results, askedMissedDays, exceptions
         case earnedMilestones, earnedRunStart, savedDays, saveBalance, savesInitialized, sharedStreaks, groupsMigration
-        case legacySharingCleanup, recordDeletes, keyCleanups, hiddenPhotoCreators, photoRulesAccepted, hiddenPhotoNames, hiddenUpdatedAt
+        case legacySharingCleanup, recordDeletes, keyCleanups, hiddenPhotoCreators, photoRulesAccepted, hiddenPhotoNames, hiddenUpdatedAt, feedFirstSeen, feedSeenAt
     }
     init() {}
     init(habits: [Habit] = [], groups: [FriendGroup] = [], results: [DayResult] = []) {
@@ -276,6 +280,8 @@ struct AppData: Codable, Equatable {
         photoRulesAccepted = (try? c.decodeIfPresent(Bool.self, forKey: .photoRulesAccepted)) ?? false
         hiddenPhotoNames = (try? c.decodeIfPresent([String: String].self, forKey: .hiddenPhotoNames)) ?? [:]
         hiddenUpdatedAt = try? c.decodeIfPresent(Date.self, forKey: .hiddenUpdatedAt)
+        feedFirstSeen = (try? c.decodeIfPresent([String: Date].self, forKey: .feedFirstSeen)) ?? [:]
+        feedSeenAt = try? c.decodeIfPresent(Date.self, forKey: .feedSeenAt)
         // Damaged: start over (the backup is written again and the question asked again), and say so in the log (#12).
         do { groupsMigration = try c.decodeIfPresent(GroupMigrationState.self, forKey: .groupsMigration) } catch {
             groupsMigration = nil

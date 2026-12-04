@@ -1,6 +1,22 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ checked in": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ checked in"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@打卡了"
+          }
+        }
+      }
+    },
     "%@ checked in today": {
       "extractionState": "stale",
       "localizations": {
@@ -46,6 +62,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 没有同意你加入。你可以把它从这台手机上移除。"
+          }
+        }
+      }
+    },
+    "%@ has a new best": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ has a new best"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@创造了新纪录"
+          }
+        }
+      }
+    },
+    "%@ joined": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ joined"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@加入了"
           }
         }
       }
@@ -1334,6 +1382,22 @@
         }
       }
     },
+    "All": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部"
+          }
+        }
+      }
+    },
     "All 14 available.": {
       "localizations": {
         "en": {
@@ -2046,6 +2110,22 @@
         }
       }
     },
+    "Check in to be the first.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check in to be the first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打卡做第一个吧。"
+          }
+        }
+      }
+    },
     "Choose apps to watch": {
       "localizations": {
         "en": {
@@ -2267,6 +2347,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法加入"
+          }
+        }
+      }
+    },
+    "Could not refresh. Pull to try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not refresh. Pull to try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法刷新，下拉重试。"
           }
         }
       }
@@ -3110,6 +3206,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "家庭连续打卡"
+          }
+        }
+      }
+    },
+    "Feed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动态"
           }
         }
       }
@@ -4513,6 +4625,22 @@
         }
       }
     },
+    "New best together": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New best together"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起创造了新纪录"
+          }
+        }
+      }
+    },
     "New best together!": {
       "localizations": {
         "en": {
@@ -4740,6 +4868,22 @@
         }
       }
     },
+    "No shared streaks yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No shared streaks yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有共同打卡"
+          }
+        }
+      }
+    },
     "No streak yet": {
       "localizations": {
         "en": {
@@ -4932,6 +5076,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "所有数据都不会离开你的 iPhone。"
+          }
+        }
+      }
+    },
+    "Nothing yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有动态"
           }
         }
       }
@@ -7475,6 +7635,22 @@
         }
       }
     },
+    "Updated %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新于 %@"
+          }
+        }
+      }
+    },
     "Use Fun Streak on another iPhone or iPad too? Update it there as well.": {
       "localizations": {
         "en": {
@@ -7827,6 +8003,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "是的，我做了"
+          }
+        }
+      }
+    },
+    "Yesterday": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yesterday"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "昨天"
           }
         }
       }
@@ -8255,6 +8447,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "睡觉打卡会在早上、起床时间之后结算。"
+          }
+        }
+      }
+    },
+    "Your group's activity shows up here. Make a shared streak on Today with +.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your group's activity shows up here. Make a shared streak on Today with +."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "伙伴们的动态会显示在这里。在“今天”页面点 + 创建一个共同打卡。"
           }
         }
       }

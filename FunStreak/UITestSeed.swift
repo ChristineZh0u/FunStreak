@@ -96,6 +96,33 @@ enum UITestSeed {
             data.saveBalance = 1
             data.savesInitialized = true
             return data
+        case "feed":
+            // Feed (1.1): a public-DB shared streak with a placeholder friend, Sam, who checked in on 3 days and reached 7.
+            let read = Habit(name: "Read", emoji: "📖")
+            let tz = cal.timeZone.identifier
+            let started = today.adding(-10)
+            let sam = SharedStreakMember(memberID: UUID(), userID: "_sam", name: "Sam", habitID: UUID(), joinDay: started,
+                                         timeZoneID: tz, heartbeatDays: Set((0...10).map { today.adding(-$0) }))
+            let me = SharedStreakMember(memberID: AppData.meID, userID: "_me", name: "Me", habitID: read.id, joinDay: started,
+                                        isCreator: true, timeZoneID: tz)
+            var s = SharedStreak(id: UUID(), goal: SharedStreakGoal(name: "Read Together", emoji: "📖", schedule: .daily, startDay: started,
+                                                                    firstWeekday: cal.firstWeekday),
+                                 members: [me, sam], createdDay: started)
+            var pub = PublicShare(myUserID: "_me", ownerUserID: "_me", ownerSigningKey: Data(count: 32), joinTag: "seed",
+                                  joinState: .joined, myRecordName: "seed")
+            pub.roster = [PublicMember(userID: "_me", name: "Me", signingKey: Data(count: 32), agreementKey: Data(count: 32), state: .approved,
+                                       joinedAt: Date(), joinDay: started, timeZoneID: tz),
+                          PublicMember(userID: "_sam", name: "Sam", signingKey: Data(repeating: 1, count: 32), agreementKey: Data(count: 32),
+                                       state: .approved, joinedAt: Date(), joinDay: today.adding(-2), timeZoneID: tz)]
+            s.pub = pub
+            s.feedMarks = ["_sam": FeedMarks(cur: 7, best: 7, marks: [.init(kind: "m", n: 7, day: today.adding(-1))])]
+            var r = results(read.id, days: 3).filter { $0.day < today }
+            r += (0...2).map { DayResult(memberID: sam.memberID, habitID: sam.habitID, day: today.adding(-$0), status: .done,
+                                         updatedAt: Date(), timeZoneID: tz) }
+            var data = AppData(habits: [read], groups: [], results: r)
+            data.sharedStreaks = [s]
+            data.savesInitialized = true
+            return data
         default:
             return AppData()
         }

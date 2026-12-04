@@ -41,11 +41,15 @@ struct RootView: View {
     @State private var migrationShowingResult = false
 
     var body: some View {
-        // Two tabs. History and groups are reached from Today (calendar button, family rows, "See all groups").
+        // Three tabs: Today, Feed (1.1) and Settings. History is reached from Today (calendar button).
         TabView(selection: $tab) {
             TodayView()
                 .tabItem { Label(tr("Today"), systemImage: "house.fill") }
                 .tag(0)
+            FeedView()
+                .tabItem { Label(tr("Feed"), systemImage: "bubble.left.and.bubble.right") }
+                .badge(model.feedNewCount)
+                .tag(1)
             SettingsView()
                 .tabItem { Label(tr("Settings"), systemImage: "gearshape") }
                 .tag(2)
@@ -55,7 +59,7 @@ struct RootView: View {
         .id(languageRaw)
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await model.onBecameActive(); showMissedIfAny() } } }
         .task { await model.onBecameActive(); showMissedIfAny() }
-        .onAppear { if tab != 0 && tab != 2 { tab = 0 } }       // an old Groups / History tab choice
+        .onAppear { if ![0, 1, 2].contains(tab) { tab = 0 } }   // an old Groups / History tab choice
         .sheet(item: $model.pendingPublicJoin) { p in PublicJoinSheet(pending: p).environmentObject(model) }
         .alert(tr("Could not join"), isPresented: Binding(get: { model.joinError != nil }, set: { if !$0 { model.joinError = nil } })) {
             Button(tr("OK"), role: .cancel) { model.joinError = nil }

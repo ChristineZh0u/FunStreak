@@ -1,0 +1,29 @@
+import XCTest
+
+/// Feed F2: the tab, its items and its empty state (seeded data, no iCloud).
+final class FeedUITests: XCTestCase {
+    func launch(_ seed: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        // The Feed tab by launch argument (a tap is undone when the root redraws with `-selectedTab`, test-only).
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "1", "-noCloud", "-uiTestSeed", seed]
+        app.launch()
+        if app.buttons["Not now"].waitForExistence(timeout: 2) { app.buttons["Not now"].tap() }
+        return app
+    }
+
+    func testTheFeedShowsGroupActivity() {
+        let app = launch("feed")
+        XCTAssertTrue(app.tabBars.buttons["Feed"].waitForExistence(timeout: 5))
+        let sam = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sam checked in'")).firstMatch
+        XCTAssertTrue(sam.waitForExistence(timeout: 5), "Sam's check-in is in the Feed")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '7 day streak'")).firstMatch.exists,
+                      "Sam's 7-day milestone")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sam joined'")).firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'You checked in'")).firstMatch.exists)
+    }
+
+    func testTheFeedHasAnEmptyStateWithoutSharedStreaks() {
+        let app = launch("one")
+        XCTAssertTrue(app.descendants(matching: .any)["feed-empty"].waitForExistence(timeout: 5))
+    }
+}

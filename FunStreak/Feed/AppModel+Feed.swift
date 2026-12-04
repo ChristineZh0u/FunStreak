@@ -20,4 +20,24 @@ extension AppModel {
         return FeedBuilder.items(.init(streaks: data.sharedStreaks, results: data.results, myMarks: myMarks, photos: photos,
                                        hidden: Set(data.hiddenPhotoCreators), today: todayKey, meName: tr("You"), rules: sharedRules))
     }
+
+    /// After a sync: note when each item was first seen here (old keys go). The very first time, nothing counts as new.
+    func noteFeedItems() {
+        let keys = Set(feedItems.map(\.id))
+        let t = currentTime
+        commit { d in
+            var seen = d.feedFirstSeen.filter { keys.contains($0.key) }
+            for k in keys where seen[k] == nil { seen[k] = t }
+            d.feedFirstSeen = seen
+            if d.feedSeenAt == nil { d.feedSeenAt = t }
+        }
+    }
+
+    /// Items first seen after the Feed was last looked at (the tab badge).
+    var feedNewCount: Int {
+        guard let seenAt = data.feedSeenAt else { return 0 }
+        return data.feedFirstSeen.values.filter { $0 > seenAt }.count
+    }
+
+    func markFeedSeen() { commit { $0.feedSeenAt = currentTime } }
 }

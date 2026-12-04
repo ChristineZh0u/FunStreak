@@ -69,6 +69,13 @@ enum DateText {
     }
 }
 
+extension DateText {
+    /// "11:05 PM" / "23:05" in the app language.
+    static func shortTime(_ date: Date, language: AppLanguage = L10n.current) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(language.locale))
+    }
+}
+
 /// Times of day shown in the chosen app language.
 enum TimeText {
     static func minutes(_ minutes: Int) -> String {

@@ -1,0 +1,173 @@
+import SwiftUI
+
+/// Feed F2 (docs/FEED_PLAN.md 6, v2): group activity across my shared streaks for the last 30 days. Campfire theme,
+/// en + zh-Hans. Read only in F2; likes come in F3/F4.
+struct FeedView: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var filter: UUID?
+    @State private var lastPull: Date = .distantPast
+
+    private var streaks: [SharedStreak] { model.data.sharedStreaks.filter { $0.pub != nil } }
+
+    var body: some View {
+        NavigationStack {
+            let all = model.feedItems
+            let items = filter.map { f in all.filter { $0.streakID == f } } ?? all
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: Theme.Space.m) {
+                    if streaks.count > 1 { pills }
+                    if let error = model.sharingError {
+                        Text(tr("Could not refresh. Pull to try again.")).font(.footnote.weight(.semibold)).foregroundStyle(Theme.warn)
+                            .accessibilityHint(Text(verbatim: error))
+                    }
+                    if streaks.isEmpty {
+                        empty(tr("No shared streaks yet"), tr("Your group's activity shows up here. Make a shared streak on Today with +."))
+                    } else if items.isEmpty {
+                        empty(tr("Nothing yet"), tr("Check in to be the first."))
+                    } else {
+                        ForEach(days(items), id: \.day) { group in
+                            Text(verbatim: header(group.day)).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                                .textCase(.uppercase).accessibilityAddTraits(.isHeader)
+                            ForEach(group.items) { FeedCard(item: $0) }
+                        }
+                    }
+                    if let at = model.lastSyncAt {
+                        Text(tr("Updated \(DateText.shortTime(at))")).font(.caption2).foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                .padding(Theme.Space.l)
+            }
+            .accessibilityIdentifier("feed-list")
+            .contentMargins(.bottom, 72, for: .scrollContent)
+            .background(Theme.page.ignoresSafeArea())
+            .navigationTitle(tr("Feed"))
+            .refreshable {
+                // At most one pull per 20 s (plan 3.2).
+                guard Date().timeIntervalSince(lastPull) >= 20 else { return }
+                lastPull = Date()
+                await model.syncGroups(force: true)
+            }
+            .task {
+                try? await Task.sleep(for: .seconds(2))           // seen once the tab was open for 2 s
+                model.markFeedSeen()
+            }
+        }
+    }
+
+    private var pills: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Theme.Space.s) {
+                pill(tr("All"), selected: filter == nil) { filter = nil }
+                ForEach(streaks) { s in pill("\(s.goal.emoji) \(s.goal.name)", selected: filter == s.id) { filter = s.id } }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func pill(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(verbatim: title).font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(Capsule().fill(selected ? Theme.accent.opacity(0.18) : Theme.row))
+                .foregroundStyle(Theme.text)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+
+    private func empty(_ title: String, _ text: String) -> some View {
+        CampfireCard {
+            VStack(spacing: Theme.Space.s) {
+                FlameImage(state: .normal, size: 48)
+                Text(verbatim: title).font(.headline).foregroundStyle(Theme.text)
+                Text(verbatim: text).font(.subheadline).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("feed-empty")
+    }
+
+    private func days(_ items: [FeedItem]) -> [(day: LocalDay, items: [FeedItem])] {
+        let today = model.todayKey
+        var order: [LocalDay] = []
+        var byDay: [LocalDay: [FeedItem]] = [:]
+        for i in items {
+            let d = min(i.day, today)                            // a day ahead of mine shows under Today
+            if byDay[d] == nil { order.append(d) }
+            byDay[d, default: []].append(i)
+        }
+        return order.map { ($0, byDay[$0]!) }
+    }
+
+    private func header(_ day: LocalDay) -> String {
+        let today = model.todayKey
+        if day == today { return tr("Today") }
+        if day == today.adding(-1) { return tr("Yesterday") }
+        return DateText.shortDay(day)
+    }
+}
+
+/// One item. The whole card is one accessibility element with a full sentence.
+struct FeedCard: View {
+    @EnvironmentObject private var model: AppModel
+    let item: FeedItem
+
+    private var streak: SharedStreak? { model.sharedStreak(item.streakID) }
+    private var highlight: Bool { item.kind != .checkin && item.kind != .joined }
+
+    var body: some View {
+        CampfireCard {
+            HStack(alignment: .top, spacing: Theme.Space.m) {
+                Text(verbatim: String(item.name.prefix(1)).uppercased())
+                    .font(.headline).foregroundStyle(Theme.text)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(highlight ? Theme.warn.opacity(0.2) : Theme.row))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: FeedText.title(item)).font(highlight ? .headline : .subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.text)
+                    if let sub = FeedText.detail(item) {
+                        Text(verbatim: sub).font(.subheadline).foregroundStyle(highlight ? Theme.warn : Theme.textSecondary)
+                    }
+                    if let s = streak {
+                        Text(verbatim: "\(s.goal.emoji) \(s.goal.name)").font(.caption).foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                if let photo = item.photo {
+                    PhotoThumb(streakID: item.streakID, photo: photo, size: 56, blurred: !item.isMe)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: FeedText.sentence(item, streak: streak?.goal.name)))
+        .accessibilityIdentifier("feed-item")
+    }
+}
+
+enum FeedText {
+    static func title(_ i: FeedItem) -> String {
+        switch i.kind {
+        case .checkin: return tr("\(i.name) checked in")
+        case .milestone: return i.name
+        case .best: return tr("\(i.name) has a new best")
+        case .togetherMilestone: return i.name
+        case .togetherBest: return tr("New best together")
+        case .joined: return tr("\(i.name) joined")
+        }
+    }
+
+    static func detail(_ i: FeedItem) -> String? {
+        switch i.kind {
+        case .milestone: return "🔥 " + streakPhrase(i.n, i.unit)
+        case .best: return bestPhrase(i.n, i.unit)
+        case .togetherMilestone, .togetherBest: return "🔥 " + togetherPhrase(i.n, i.unit)
+        case .checkin, .joined: return nil
+        }
+    }
+
+    static func sentence(_ i: FeedItem, streak: String?) -> String {
+        [title(i), detail(i), streak, i.photo != nil ? tr("Photo") : nil].compactMap { $0 }.joined(separator: ", ")
+    }
+}

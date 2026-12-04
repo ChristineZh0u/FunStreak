@@ -92,6 +92,7 @@ extension AppModel {
         if !force, let last = lastSyncAt, currentTime.timeIntervalSince(last) < 2 { return }
         if !sharingBusy { await syncPublicStreaks() }
         lastSyncAt = currentTime
+        if hasPublicStreaks { noteFeedItems() }
         refresh()    // finished shared periods are written to the ledger
     }
 
