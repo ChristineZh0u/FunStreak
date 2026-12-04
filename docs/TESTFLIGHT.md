@@ -92,8 +92,10 @@ hello, breaks) is an `FSRecord`; its `kind` field says which one, and its `paylo
 | Record type | Field | Type | Index |
 |---|---|---|---|
 | `FSRecord` | `kind` | String | none |
-| `FSRecord` | `payload` | Bytes | none |
+| `FSRecord` | `payload` | Bytes (List) | none |
 
+- `payload` is **Bytes (List)** because that is how it was deployed to Production, and a Production field can never
+  change type. The app writes a one-element list (from build 64 on) and also reads plain Bytes.
 - No index: the app never runs a query. It reads whole zones with CKSyncEngine and fetches by record ID.
 - `cloudkit.share` (CKShare) is built in. Nothing to add.
 - Zones (`ss-hub-`, `ss-m-`, `ss-inbox-`) and subscriptions are made at run time. Production allows that.
@@ -101,8 +103,9 @@ hello, breaks) is an `FSRecord`; its `kind` field says which one, and its `paylo
 
 Do it by hand:
 1. Open [CloudKit Console](https://icloud.developer.apple.com/dashboard) > container `iCloud.com.christinezhou.funstreak` > **Development**.
-2. **Schema > Record Types**. If `FSRecord` is already listed with `kind` (String) and `payload` (Bytes), go to step 9.
-3. Otherwise click **+**, name it `FSRecord`, then add field `kind`, type **String**, and field `payload`, type **Bytes**. Save.
+2. **Schema > Record Types**. If `FSRecord` is already listed with `kind` (String) and `payload` (Bytes (List)), go to step 9.
+   (Already done and deployed on 2026-12-03.)
+3. Otherwise click **+**, name it `FSRecord`, then add field `kind`, type **String**, and field `payload`, type **Bytes (List)**. Save.
    Names are case-sensitive. Add no indexes.
 
 ## Step 9. Deploy the schema to Production (YOU DO THIS, 5 minutes)

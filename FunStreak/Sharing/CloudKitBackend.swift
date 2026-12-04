@@ -436,7 +436,7 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
                         // We are the only writer of our own records, so our version wins: copy our fields onto the
                         // server's copy and send again (docs: serverRecordChanged).
                         if let server = f.error.serverRecord, let ours = pendingRecords[id] {
-                            Self.fill(server, kind: ours["kind"] as? String ?? "", payload: ours["payload"] as? Data ?? Data())
+                            Self.fill(server, kind: ours["kind"] as? String ?? "", payload: PayloadField.data(from: ours["payload"]) ?? Data())
                             pendingRecords[id] = server
                             retry.append(.saveRecord(id))
                         }
@@ -446,7 +446,7 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
                         systemFields[id] = nil
                         if let ours = pendingRecords[id] {
                             let fresh = CKRecord(recordType: Self.recordType, recordID: id)
-                            Self.fill(fresh, kind: ours["kind"] as? String ?? "", payload: ours["payload"] as? Data ?? Data())
+                            Self.fill(fresh, kind: ours["kind"] as? String ?? "", payload: PayloadField.data(from: ours["payload"]) ?? Data())
                             pendingRecords[id] = fresh
                             retry.append(.saveRecord(id))
                         }
@@ -476,9 +476,9 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
 
     // MARK: Record conversion
 
-    private static func fill(_ record: CKRecord, kind: String, payload: Data) {
+    static func fill(_ record: CKRecord, kind: String, payload: Data) {
         record["kind"] = kind
-        record["payload"] = payload
+        record["payload"] = PayloadField.value(payload)
     }
 
     /// Resolves a CloudKit user record name to a stable `UserID` (review point 12). `__defaultOwner__` means "the owner
@@ -491,7 +491,7 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
     }
 
     private static func backendRecord(_ r: CKRecord, zone: ZoneRef, me: UserID, mine: Bool) -> BackendRecord? {
-        guard let kind = r["kind"] as? String, let payload = r["payload"] as? Data else { return nil }
+        guard let kind = r["kind"] as? String, let payload = PayloadField.data(from: r["payload"]) else { return nil }
         // UNVERIFIED(M0-7): `creatorUserRecordID` / `lastModifiedUserRecordID` name the real writer, even in shared zones.
         return BackendRecord(zone: zone, name: r.recordID.recordName, kind: kind, payload: payload,
                              creator: resolveUser(r.creatorUserRecordID?.recordName, zoneOwner: zone.owner, me: me),
@@ -568,5 +568,19 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
             cache[r.zone, default: [:]][r.name] = BackendRecord(zone: r.zone, name: r.name, kind: r.kind, payload: r.payload,
                                                                 creator: r.creator, lastModifiedBy: r.lastModifiedBy, modifiedAt: r.modifiedAt)
         }
+    }
+}
+
+/// The `payload` field as deployed to Production: **Bytes (List)**, not plain Bytes (the schema was deployed that way and
+/// a Production field can never change type). Writes are a one-element list; reads take the first element, and also
+/// accept plain Bytes (records written to Development before the change). Anything else is not a valid record.
+/// UNVERIFIED(U54): list-of-bytes round trip on real CloudKit.
+enum PayloadField {
+    static func value(_ data: Data) -> CKRecordValue { [data] as NSArray }
+
+    static func data(from value: Any?) -> Data? {
+        if let list = value as? [Data] { return list.first }      // extras are ignored
+        if let single = value as? Data { return single }
+        return nil
     }
 }

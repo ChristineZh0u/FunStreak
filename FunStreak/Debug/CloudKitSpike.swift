@@ -71,8 +71,7 @@ final class CloudKitSpike: ObservableObject {
             result.encryptedValues["secretName"] = "Friend"
             // The sharing code stores everything in one record type (CloudKitBackend.recordType).
             let sharing = CKRecord(recordType: CloudKitBackend.recordType, recordID: CKRecord.ID(recordName: "seed-fs", zoneID: zone))
-            sharing["kind"] = "seed"
-            sharing["payload"] = Data("{}".utf8)
+            CloudKitBackend.fill(sharing, kind: "seed", payload: Data("{}".utf8))   // payload is Bytes (List)
             let (saved, _) = try await db.modifyRecords(saving: [result, sharing], deleting: [])
             for (_, r) in saved { _ = try r.get() }
             _ = try await db.modifyRecordZones(saving: [], deleting: [zone])
