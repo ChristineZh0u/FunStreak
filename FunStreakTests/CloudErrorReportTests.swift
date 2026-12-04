@@ -1,0 +1,77 @@
+import CloudKit
+import XCTest
+@testable import FunStreak
+
+/// The invite error alert shows the real cause: step, CloudKit code, partial errors. And a full iCloud, even inside a
+/// partial failure, is never "Something went wrong".
+final class CloudErrorReportTests: XCTestCase {
+    private let hubZone = CKRecordZone.ID(zoneName: "ss-hub-1234abcd-0000-0000-0000-000000000000", ownerName: CKCurrentUserDefaultName)
+
+    private func partial(_ inner: [AnyHashable: Error]) -> CKError {
+        CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: inner])
+    }
+
+    func testAFullICloudIsNamedEvenInsideAPartialFailure() {
+        let goal = CKRecord.ID(recordName: "goal", zoneID: hubZone)
+        let roster = CKRecord.ID(recordName: "roster-_abc123", zoneID: hubZone)
+        let e = partial([goal: CKError(.quotaExceeded), roster: CKError(.batchRequestFailed)])
+        XCTAssertEqual(CKErrorMapper.map(e), .quota)
+        XCTAssertEqual(CKErrorMapper.map(CKError(.quotaExceeded)), .quota)
+        XCTAssertEqual(AppModel.message(for: e), SharingTexts.iCloudFull)
+        XCTAssertEqual(AppModel.message(for: StepFailure(step: .saveHubRecords, error: BackendError.quota)), SharingTexts.iCloudFull)
+        XCTAssertEqual(AppModel.message(for: BackendError.quota), SharingTexts.iCloudFull, "sync, join and leave use the same words")
+        XCTAssertTrue(SharingTexts.iCloudFull.contains("iCloud"))
+    }
+
+    func testAPartialFailureUsesItsRealInnerError() {
+        let goal = CKRecord.ID(recordName: "goal", zoneID: hubZone)
+        let other = CKRecord.ID(recordName: "x", zoneID: hubZone)
+        let e = partial([goal: CKError(.permissionFailure), other: CKError(.batchRequestFailed)])
+        XCTAssertEqual(CKErrorMapper.map(e), .permissionDenied(ZoneRef(name: "", owner: "")))
+    }
+
+    func testTheReportNamesStepCodePartsAndNoPrivateText() {
+        let goal = CKRecord.ID(recordName: "goal", zoneID: hubZone)
+        let roster = CKRecord.ID(recordName: "roster-_abc123", zoneID: hubZone)
+        let e = partial([goal: CKError(.serverRejectedRequest), roster: CKError(.batchRequestFailed)])
+        let f = StepFailure(step: .saveHubRecords, error: CKErrorMapper.map(e), raw: e)
+        let text = CloudErrorReport.text(f, build: "0.1.0 (65)")
+        XCTAssertTrue(text.contains("build: 0.1.0 (65)"))
+        XCTAssertTrue(text.contains("step: save hub records"))
+        XCTAssertTrue(text.contains("error: CKErrorDomain 2 partialFailure"), text)
+        XCTAssertTrue(text.contains("partial: record goal in ss-hub: 15 serverRejectedRequest"), text)
+        XCTAssertTrue(text.contains("partial: record roster in ss-hub: 22 batchRequestFailed"), text)
+        XCTAssertTrue(text.contains("description: "))
+        XCTAssertFalse(text.contains("1234abcd"), "no zone ids")
+        XCTAssertFalse(text.contains("_abc123"), "no iCloud user ids")
+        XCTAssertEqual(CloudErrorReport.oneLine(f), "step: save hub records · CKError 2 partialFailure · inside: 15 serverRejectedRequest")
+    }
+
+    func testServerRecordAndRetryAreReported() {
+        let server = CKRecord(recordType: CloudKitBackend.recordType, recordID: CKRecord.ID(recordName: "goal", zoneID: hubZone))
+        let e = CKError(.serverRecordChanged, userInfo: [CKRecordChangedErrorServerRecordKey: server, CKErrorRetryAfterKey: 3.0])
+        let text = CloudErrorReport.text(StepFailure(step: .createShare, error: e), build: "x")
+        XCTAssertTrue(text.contains("14 serverRecordChanged"), text)
+        XCTAssertTrue(text.contains("server record: FSRecord goal, tag none"), text)
+        XCTAssertTrue(text.contains("retry after: 3 s"), text)
+    }
+
+    func testANonCloudKitErrorStillSaysWhere() {
+        let f = StepFailure(step: .presentSheet, error: BackendError.other("no screen"))
+        XCTAssertEqual(CloudErrorReport.oneLine(f), "step: present sheet · error: other(\"no screen\")")
+        XCTAssertEqual(CloudErrorReport.codeText(15), "15 serverRejectedRequest")
+        XCTAssertEqual(CloudErrorReport.codeText(99), "99 unknown")
+        XCTAssertEqual(CloudErrorReport.zoneKind("ss-m-abc-def"), "ss-m")
+        XCTAssertEqual(CloudErrorReport.zoneKind("ss-inbox-abc"), "ss-inbox")
+    }
+
+    func testAStepWrapperNamesTheStepAndKeepsTheRawError() async {
+        do {
+            _ = try await cloudStep(.createZone) { () async throws -> Int in throw CKErrorMapper.map(CKError(.badContainer)) }
+            XCTFail("should throw")
+        } catch let f as StepFailure {
+            XCTAssertEqual(f.step, .createZone)
+            XCTAssertEqual((f.raw as? CKError)?.code, .badContainer, "the raw code survives the mapping")
+        } catch { XCTFail("not a StepFailure: \(error)") }
+    }
+}

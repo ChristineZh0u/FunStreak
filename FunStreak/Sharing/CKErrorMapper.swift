@@ -38,7 +38,21 @@ enum CKErrorMapper {
     /// Maps a thrown error, unwrapping a `CKError`. Anything else becomes `.other`.
     static func map(_ error: Error, zone: ZoneRef? = nil) -> BackendError {
         if let backend = error as? BackendError { return backend }
-        if let ck = error as? CKError { return map(ck.code, zone: zone) }
+        if let step = error as? StepFailure { return map(step.error, zone: zone) }
+        if let ck = error as? CKError {
+            CKErrorRecorder.record(ck)
+            return map(ck, zone: zone)
+        }
         return .other(String(describing: type(of: error)))
+    }
+
+    /// A partial failure is judged by what failed inside it: a full iCloud inside it is `.quota` (it was "Something went
+    /// wrong" before), otherwise the first real inner error. `batchRequestFailed` only means "another item failed".
+    static func map(_ ck: CKError, zone: ZoneRef?) -> BackendError {
+        guard ck.code == .partialFailure else { return map(ck.code, zone: zone) }
+        let inner = (ck.partialErrorsByItemID.map { Array($0.values) } ?? []).compactMap { $0 as? CKError }
+        if inner.contains(where: { $0.code == .quotaExceeded }) { return .quota }
+        if let first = inner.first(where: { $0.code != .batchRequestFailed }) { return map(first.code, zone: zone) }
+        return map(ck.code, zone: zone)
     }
 }

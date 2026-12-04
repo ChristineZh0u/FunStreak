@@ -29,8 +29,9 @@ final class SharedStreakModelTests: XCTestCase {
     func testInviteWithoutICloudOrWithAFailedShareSaysWhy() async throws {
         let (m, read) = readerWith37Days()
         let s = try XCTUnwrap(m.createSharedStreak(habit: read.id, startDay: m.todayKey))
-        guard case .problem(let text) = await m.startInvite(sharedStreak: s.id) else { return XCTFail("no message") }
-        XCTAssertEqual(text, SharingTexts.inviteNeedsICloud)
+        guard case .problem(let p) = await m.startInvite(sharedStreak: s.id) else { return XCTFail("no message") }
+        XCTAssertEqual(p.message, SharingTexts.inviteNeedsICloud)
+        XCTAssertNil(p.details, "nothing to copy: iCloud is just not signed in")
 
         // iCloud is there but Apple's sheet cannot get a share (the fake has none): an error is shown, not nothing.
         let cloud = InMemoryCloud(now: { self.now })
@@ -42,8 +43,9 @@ final class SharedStreakModelTests: XCTestCase {
         await online.refreshCloudStatus()
         XCTAssertTrue(online.canShare)
         guard case .problem(let failed) = await online.startInvite(sharedStreak: s.id) else { return XCTFail("no message") }
-        XCTAssertFalse(failed.isEmpty)
-        XCTAssertNotEqual(failed, SharingTexts.inviteNeedsICloud)
+        XCTAssertFalse(failed.message.isEmpty)
+        XCTAssertNotEqual(failed.message, SharingTexts.inviteNeedsICloud)
+        XCTAssertTrue(failed.details?.contains("step: fetch share") == true, "names the step: \(failed.details ?? "")")
     }
 
     func testCreatingFromAHabitWithALongStreakStartsTogetherAtZero() throws {

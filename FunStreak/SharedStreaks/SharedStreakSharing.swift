@@ -68,7 +68,7 @@ final class SharedStreakSharing {
     /// The zone's private share link, made once.
     func shareURL(_ zone: ZoneRef, title: String) async throws -> URL {
         if let existing = await backend.shareURL(for: zone) { return existing }
-        return try await backend.createShare(zone: zone, publicPermission: .none, title: title)
+        return try await cloudStep(.createShare) { try await backend.createShare(zone: zone, publicPermission: .none, title: title) }
     }
 
     // MARK: Share and invite
@@ -77,27 +77,30 @@ final class SharedStreakSharing {
     /// own zone. Local state changes only after the hub records are saved, so a failure leaves nothing half-written.
     func share(_ id: UUID) async throws {
         guard let s = streak(id), s.cloud == nil, let me0 = s.members.first(where: { $0.memberID == AppData.meID }) else { return }
-        let me = try await backend.currentUser()
-        let hub = try await backend.ensureZone(SharedZones.hub(id))
-        let mine = try await backend.ensureZone(SharedZones.member(id, user: me))
+        // Each step names itself when it fails, so the invite alert can say which one (not "Something went wrong").
+        let me = try await cloudStep(.account) { try await backend.currentUser() }
+        let hub = try await cloudStep(.createZone) { try await backend.ensureZone(SharedZones.hub(id)) }
+        let mine = try await cloudStep(.createZone) { try await backend.ensureZone(SharedZones.member(id, user: me)) }
         let hubURL = try await shareURL(hub, title: s.goal.name)
         let myURL = try await shareURL(mine, title: s.goal.name)
         let entry = RosterEntry(userID: me, name: displayName(), shareURL: myURL.absoluteString, state: .approved,
                                 joinedAt: now(), joinDay: me0.joinDay, timeZoneID: timeZone.identifier)
         var shared = s
         shared.creatorUserID = me
-        try await backend.save([
-            RecordDraft(zone: hub, name: SharedNames.goal, kind: SharedKind.goal,
-                        payload: SharedCodec.encode(SharedRecordRules.payload(shared, owner: me))),
-            RecordDraft(zone: hub, name: Names.roster(me), kind: Kind.roster, payload: SharedCodec.encode(entry)),
-        ])
+        try await cloudStep(.saveHubRecords) {
+            try await backend.save([
+                RecordDraft(zone: hub, name: SharedNames.goal, kind: SharedKind.goal,
+                            payload: SharedCodec.encode(SharedRecordRules.payload(shared, owner: me))),
+                RecordDraft(zone: hub, name: Names.roster(me), kind: Kind.roster, payload: SharedCodec.encode(entry)),
+            ])
+        }
         edit(id) { st in
             st.creatorUserID = me
             st.cloud = SharedCloud(myUserID: me, ownerUserID: me, hubZone: hub, hubShareURL: hubURL.absoluteString,
                                    myZone: mine, myShareURL: myURL.absoluteString, roster: [entry])
             if let i = st.members.firstIndex(where: { $0.memberID == AppData.meID }) { st.members[i].userID = me }
         }
-        try await publishMine(id)
+        try await cloudStep(.publish) { try await publishMine(id) }
     }
 
     /// Owner only: invites someone by iCloud email or phone as a read-only participant of the hub. The lookup text stays

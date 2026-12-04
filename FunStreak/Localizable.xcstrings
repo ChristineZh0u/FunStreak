@@ -2,6 +2,7 @@
   "sourceLanguage": "en",
   "strings": {
     "%@ checked in today": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -34,6 +35,7 @@
       }
     },
     "%@ wants to join": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -66,6 +68,7 @@
       }
     },
     "%@: invited, not joined yet": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -82,6 +85,7 @@
       }
     },
     "%@: removal pending": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -114,6 +118,7 @@
       }
     },
     "%lld / %lld checked in today": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -130,6 +135,7 @@
       }
     },
     "%lld / %lld completed today": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -194,6 +200,7 @@
       }
     },
     "%lld day family streak": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "variations": {
@@ -532,6 +539,7 @@
       }
     },
     "%lld more check-ins to keep the family streak alive.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "variations": {
@@ -646,6 +654,7 @@
       }
     },
     "%lld of 14 used": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "variations": {
@@ -680,6 +689,7 @@
       }
     },
     "%lld people": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "variations": {
@@ -1210,6 +1220,7 @@
       }
     },
     "Add a pretend join request": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1226,6 +1237,7 @@
       }
     },
     "Add another": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1242,6 +1254,7 @@
       }
     },
     "Add “%@” to my habits": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1306,6 +1319,7 @@
       }
     },
     "Allow": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1338,6 +1352,7 @@
       }
     },
     "Approve": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1370,6 +1385,7 @@
       }
     },
     "Ask the owner to invite someone": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1418,6 +1434,7 @@
       }
     },
     "Bedtime is later than %@ allows (%@).": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1434,6 +1451,7 @@
       }
     },
     "Best %lld": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "variations": {
@@ -1756,6 +1774,7 @@
       }
     },
     "Can you invite someone to our Fun Streak group “%@”? Only the owner can invite people.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1964,6 +1983,7 @@
       }
     },
     "Complete today to keep it alive.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1991,6 +2011,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "已打卡"
+          }
+        }
+      }
+    },
+    "Copy details": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制详情"
           }
         }
       }
@@ -2028,6 +2064,7 @@
       }
     },
     "Create": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2060,6 +2097,7 @@
       }
     },
     "DAY FAMILY STREAK": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2124,6 +2162,7 @@
       }
     },
     "Decline": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2252,6 +2291,7 @@
       }
     },
     "Demo group: these people are pretend and stay on this phone.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2268,6 +2308,7 @@
       }
     },
     "Demo mode: tap a circle to check in for that person today.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2670,6 +2711,7 @@
       }
     },
     "Everyone is done today.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2702,6 +2744,7 @@
       }
     },
     "Exception requests": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2782,6 +2825,7 @@
       }
     },
     "Family": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2814,6 +2858,7 @@
       }
     },
     "Family Streak": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2862,6 +2907,7 @@
       }
     },
     "Friends (you are added for free)": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2958,6 +3004,7 @@
       }
     },
     "Go to bed on time to keep it alive.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2974,6 +3021,7 @@
       }
     },
     "Goal name": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3166,6 +3214,7 @@
       }
     },
     "Group flame": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3182,6 +3231,7 @@
       }
     },
     "Group name": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3198,6 +3248,7 @@
       }
     },
     "Group not found": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3214,6 +3265,7 @@
       }
     },
     "Groups": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3278,6 +3330,7 @@
       }
     },
     "Habits": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3358,6 +3411,7 @@
       }
     },
     "Inactive": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3374,6 +3428,7 @@
       }
     },
     "Invitation removed": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3406,6 +3461,7 @@
       }
     },
     "Invite family": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3438,6 +3494,7 @@
       }
     },
     "Invited, not joined yet": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3470,6 +3527,7 @@
       }
     },
     "Inviting people needs iCloud. Sign in to iCloud in Settings.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3550,6 +3608,7 @@
       }
     },
     "Joining the group. This finishes when the owner's phone is online.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3566,6 +3625,7 @@
       }
     },
     "Joining…": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3630,6 +3690,7 @@
       }
     },
     "Latest bedtime": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3646,6 +3707,7 @@
       }
     },
     "Latest bedtime %@, set by %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3662,6 +3724,7 @@
       }
     },
     "Latest bedtime: %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3806,6 +3869,7 @@
       }
     },
     "Link my habits": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3854,6 +3918,7 @@
       }
     },
     "Make a habit first, then start a group.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3870,6 +3935,7 @@
       }
     },
     "Make this a real group": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3902,6 +3968,7 @@
       }
     },
     "Members": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3982,6 +4049,7 @@
       }
     },
     "My habits in this group": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4046,6 +4114,7 @@
       }
     },
     "New group": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4206,6 +4275,7 @@
       }
     },
     "No groups yet": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4222,6 +4292,7 @@
       }
     },
     "No habits linked yet": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4336,6 +4407,7 @@
       }
     },
     "Not due today.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4416,6 +4488,7 @@
       }
     },
     "Nothing due for the group today.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4480,6 +4553,7 @@
       }
     },
     "One more check-in to keep the family streak alive.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4496,6 +4570,7 @@
       }
     },
     "Only people you invite can join. A forwarded link does not work for anyone else.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4528,6 +4603,7 @@
       }
     },
     "Or type your own": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4824,6 +4900,7 @@
       }
     },
     "Pretend people (for trying it out)": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4856,6 +4933,7 @@
       }
     },
     "Protect a streak together with people you care about.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4872,6 +4950,7 @@
       }
     },
     "Real groups use iCloud. Pretend people are removed.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5048,6 +5127,7 @@
       }
     },
     "Requests to join": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5064,6 +5144,7 @@
       }
     },
     "STREAK AT RISK": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5224,6 +5305,7 @@
       }
     },
     "See all groups": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5256,6 +5338,7 @@
       }
     },
     "Set a latest bedtime": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5368,6 +5451,7 @@
       }
     },
     "Show my bedtime": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5384,6 +5468,7 @@
       }
     },
     "Show my streak from before I joined": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5544,6 +5629,7 @@
       }
     },
     "Sleep on time": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5688,6 +5774,7 @@
       }
     },
     "Streak with family": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5704,6 +5791,7 @@
       }
     },
     "Suggested goal": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5736,6 +5824,7 @@
       }
     },
     "TODAY": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5752,6 +5841,7 @@
       }
     },
     "Tap + to start a group with friends.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5784,6 +5874,7 @@
       }
     },
     "Tap an emoji to check in for that person today.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5912,6 +6003,7 @@
       }
     },
     "The owner removed your invitation.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6442,6 +6534,7 @@
       }
     },
     "Waiting for %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6522,6 +6615,7 @@
       }
     },
     "We’re protecting this together.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6965,6 +7059,22 @@
         }
       }
     },
+    "Your iCloud storage is full. Free up a little space in Settings > [your name] > iCloud, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your iCloud storage is full. Free up a little space in Settings > [your name] > iCloud, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的 iCloud 储存空间已满。请在“设置”>[你的名字]>iCloud 中清理一点空间后再试。"
+          }
+        }
+      }
+    },
     "Your iCloud storage is full. Free up space to keep sharing.": {
       "localizations": {
         "en": {
@@ -7126,6 +7236,7 @@
       }
     },
     "You’re good for today.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

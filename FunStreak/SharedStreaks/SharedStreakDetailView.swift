@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// "Week 9 Together" / "Day 13 Together".
 func togetherMoment(_ value: Int, _ unit: TodayViewModel.Unit) -> String {
@@ -23,7 +24,7 @@ struct SharedStreakDetailView: View {
     @State private var confirmForget = false
     @State private var removing: SharedStreakMember?
     @State private var inviting = false
-    @State private var inviteProblem: String?
+    @State private var inviteProblem: AppModel.InviteProblem?
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 44
 
     var body: some View {
@@ -149,9 +150,13 @@ struct SharedStreakDetailView: View {
         .contentMargins(.bottom, 72, for: .scrollContent)
         .navigationTitle(s.goal.name)
         .alert(SharingTexts.inviteFailedTitle, isPresented: Binding(get: { inviteProblem != nil }, set: { if !$0 { inviteProblem = nil } })) {
+            if let details = inviteProblem?.details {
+                Button(SharingTexts.copyDetails) { UIPasteboard.general.string = details; inviteProblem = nil }
+            }
             Button(tr("OK"), role: .cancel) { inviteProblem = nil }
         } message: {
-            Text(verbatim: inviteProblem ?? "")
+            // The friendly line first, then the real cause (step and CloudKit code) so a report can name it.
+            Text(verbatim: [inviteProblem?.message, inviteProblem?.cause].compactMap { $0 }.joined(separator: "\n\n"))
         }
         .alert(SharingTexts.deleteQuestion(s.goal.name), isPresented: $confirmDelete) {
             Button(SharingTexts.yes, role: .destructive) { Task { await model.leaveSharedStreak(streakID); dismiss() } }
@@ -188,13 +193,13 @@ struct SharedStreakDetailView: View {
         Task {
             defer { inviting = false }
             switch await model.startInvite(sharedStreak: streakID) {
-            case .problem(let text): inviteProblem = text
+            case .problem(let p): inviteProblem = p
             case .sheet(let ctx):
                 let shown = CloudSharingPresenter.present(ctx) { error in
-                    if let error { inviteProblem = AppModel.message(for: error) }
+                    if let error { inviteProblem = AppModel.inviteProblem(StepFailure(step: .sharingSheet, error: error, raw: error)) }
                     Task { await model.syncGroups(force: true) }
                 }
-                if !shown { inviteProblem = AppModel.message(for: BackendError.other("no screen")) }
+                if !shown { inviteProblem = AppModel.inviteProblem(StepFailure(step: .presentSheet, error: BackendError.other("no screen to show the sheet on"))) }
             }
         }
     }

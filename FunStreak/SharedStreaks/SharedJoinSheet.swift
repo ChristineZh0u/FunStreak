@@ -60,29 +60,41 @@ struct SharedJoinSheet: View {
 }
 
 extension AppModel {
-    enum InviteStart { case sheet(SharingContext), problem(String) }
+    /// Why an invite could not start: the friendly line, and (for a real failure) the facts for "Copy details".
+    struct InviteProblem: Equatable {
+        var message: String
+        /// One line under the message, e.g. "step: create zone · CKError 15 serverRejectedRequest".
+        var cause: String? = nil
+        /// The plain-text report "Copy details" copies. No names, emails or phone numbers.
+        var details: String? = nil
+    }
+    enum InviteStart { case sheet(SharingContext), problem(InviteProblem) }
+
+    static func inviteProblem(_ error: Error) -> InviteProblem {
+        InviteProblem(message: message(for: error), cause: CloudErrorReport.oneLine(error),
+                      details: CloudErrorReport.text(error, build: CloudErrorReport.appBuild))
+    }
 
     /// What "Invite people" does: Apple's sheet when iCloud works, else a message to show. Never nothing.
     @MainActor
     func startInvite(sharedStreak id: UUID) async -> InviteStart {
         await refreshCloudStatus()
-        guard canShare else { return .problem(SharingTexts.inviteNeedsICloud) }
+        guard canShare else { return .problem(InviteProblem(message: SharingTexts.inviteNeedsICloud)) }
         sharingError = nil
-        if let ctx = await sharingContext(sharedStreak: id) { return .sheet(ctx) }
-        return .problem(sharingError ?? Self.message(for: BackendError.other("no share")))
+        do { return .sheet(try await sharingContext(sharedStreak: id)) } catch { return .problem(Self.inviteProblem(error)) }
     }
 
-    /// The hub's share for Apple's sharing sheet. Nil without real iCloud.
+    /// The hub's share for Apple's sharing sheet: puts the streak into iCloud first if needed. Each failure names its step.
     @MainActor
-    func sharingContext(sharedStreak id: UUID) async -> SharingContext? {
-        if sharedStreak(id)?.cloud == nil { await shareSharedStreak(id) }
-        guard let s = sharedStreak(id), let c = s.cloud, c.isOwner, let ck = backend as? CloudKitBackend else { return nil }
-        do {
-            let (share, container) = try await ck.sharingContext(for: c.hubZone)
-            return SharingContext(share: share, container: container, title: s.goal.name)
-        } catch {
-            sharingError = Self.message(for: error)
-            return nil
+    func sharingContext(sharedStreak id: UUID) async throws -> SharingContext {
+        guard let shared = sharedSharing else { throw StepFailure(step: .account, error: BackendError.notSignedIn) }
+        if sharedStreak(id)?.cloud == nil { try await withSharingGate { try await shared.share(id) } }
+        guard let s = sharedStreak(id), let c = s.cloud else { throw StepFailure(step: .saveHubRecords, error: SharingError.notShared) }
+        guard c.isOwner else { throw StepFailure(step: .fetchShare, error: SharingError.notOwner) }
+        guard let ck = backend as? CloudKitBackend else {
+            throw StepFailure(step: .fetchShare, error: BackendError.other("not CloudKit (test backend)"))
         }
+        let (share, container) = try await cloudStep(.fetchShare) { try await ck.sharingContext(for: c.hubZone) }
+        return SharingContext(share: share, container: container, title: s.goal.name)
     }
 }

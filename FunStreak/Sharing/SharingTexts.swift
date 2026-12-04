@@ -39,6 +39,10 @@ enum SharingTexts {
     static var no: String { tr("No") }
     static var inviteNeedsICloud: String { tr("Sign in to iCloud in Settings to invite people.") }
     static var inviteFailedTitle: String { tr("Could not invite") }
+    static var iCloudFull: String {
+        tr("Your iCloud storage is full. Free up a little space in Settings > [your name] > iCloud, then try again.")
+    }
+    static var copyDetails: String { tr("Copy details") }
     static var migrationPendingNote: String {
         tr("It finishes when you are online. A group you started also waits until its oldest member takes it over.")
     }

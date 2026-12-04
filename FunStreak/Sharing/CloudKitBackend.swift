@@ -243,11 +243,19 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
         do {
             let (saved, deleted) = try await container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
             try check(saved, zone: zone); try check(deleted, zone: zone)
-        } catch let e as CKError where e.code == .serverRecordChanged || e.code == .constraintViolation {
-            throw BackendError.alreadyShared(zone)
-        } catch { throw CKErrorMapper.map(error, zone: zone) }
-        guard let url = await shareURL(for: zone) else { throw BackendError.notShared(zone) }
-        return url
+        } catch {
+            // The zone already has its share (an earlier try made it): use that one. `check` throws the mapped error,
+            // so the old `catch let e as CKError` for this case never matched.
+            let mapped = CKErrorMapper.map(error, zone: zone)
+            if case .serverRecordChanged = mapped, let url = await shareURL(for: zone) { return url }
+            if case .alreadyShared = mapped, let url = await shareURL(for: zone) { return url }
+            throw mapped
+        }
+        // The share saved; reading its URL back is its own step in the error report.
+        do {
+            guard let url = try await fetchShare(zone).url else { throw BackendError.notShared(zone) }
+            return url
+        } catch { throw StepFailure(step: .fetchShareURL, error: CKErrorMapper.map(error, zone: zone), raw: CKErrorRecorder.last) }
     }
 
     func shareURL(for zone: ZoneRef) async -> URL? { try? await fetchShare(zone).url }
@@ -454,10 +462,18 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
                         failures[id] = f.error.code == .permissionFailure ? .permissionDenied(zoneRef(id.zoneID)) : .zoneNotFound(zoneRef(id.zoneID))
                         pendingRecords[id] = nil
                     case .quotaExceeded:
+                        CKErrorRecorder.record(f.error)
                         failures[id] = .quota
                         pendingRecords[id] = nil
+                    case .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited, .zoneBusy,
+                         .notAuthenticated, .accountTemporarilyUnavailable, .batchRequestFailed, .operationCancelled,
+                         .serverResponseLost:
+                        break   // transient: the engine retries these itself
                     default:
-                        break   // transient errors (network, rate limit, zoneBusy) are retried by the engine itself
+                        // Anything else (a schema mismatch is `invalidArguments` / `serverRejectedRequest`) was
+                        // ignored before, so a save looked fine while nothing reached iCloud. Now the save throws.
+                        failures[id] = CKErrorMapper.map(f.error, zone: zoneRef(id.zoneID))
+                        pendingRecords[id] = nil
                     }
                 }
                 saveCache()

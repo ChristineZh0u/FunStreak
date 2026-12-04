@@ -1,3 +1,4 @@
+import CloudKit
 import Foundation
 import UIKit
 
@@ -127,9 +128,12 @@ extension AppModel {
     // MARK: Actions for the screens
 
     static func message(for error: Error) -> String {
+        if let step = error as? StepFailure { return message(for: step.error) }
+        // A raw CloudKit error (or a partial failure with a full iCloud inside) gets the same words as the mapped one.
+        if error is CKError { return message(for: CKErrorMapper.map(error)) }
         switch error {
         case BackendError.offline, BackendError.rateLimited: return tr("You are offline. Try again when you are back online.")
-        case BackendError.quota: return tr("Your iCloud storage is full. Free up space to keep sharing.")
+        case BackendError.quota: return SharingTexts.iCloudFull
         case BackendError.notInvited:
             return tr("This invitation is for someone else. Ask the group owner to invite you.")
         case BackendError.invalidShareURL, SharingError.noGroupInfo, SharingError.notAGroupInvite:
