@@ -14,6 +14,12 @@ enum CloudStep: String {
     case fetchShare = "fetch share"
     case presentSheet = "present sheet"
     case sharingSheet = "sharing sheet"
+    // Plan B public database (docs/PUBLIC_DB_PLAN.md).
+    case publicSave = "public save"
+    case publicQuery = "public query by tag"
+    case publicSubscribe = "public subscription save"
+    case publicUnsubscribe = "public subscription delete"
+    case publicDelete = "public delete"
 }
 
 /// An error with the step it happened in and, when there was one, the CloudKit error behind it (unmapped).

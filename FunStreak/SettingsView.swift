@@ -58,6 +58,7 @@ struct SettingsView: View {
                 #if DEBUG
                 Section {
                     NavigationLink { CloudKitSpikeView() } label: { Text(verbatim: "CloudKit spike (M0)").foregroundStyle(Theme.text) }
+                    NavigationLink { PublicDBProbeView() } label: { Text(verbatim: "Public DB probe (Plan B P0)").foregroundStyle(Theme.text) }
                 } header: { Text(verbatim: "Developer").foregroundStyle(Theme.textSecondary) }
                 .campfireRow()
                 #endif
