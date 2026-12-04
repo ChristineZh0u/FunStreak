@@ -15,6 +15,10 @@ struct FunStreakApp: App {
     /// A UI-test seed uses an in-memory repository; otherwise the normal on-disk one.
     private static func makeModel() -> AppModel {
         if let repo = UITestSeed.repositoryIfRequested() {
+            // The Feed seed gets a local fake public database, so a like can be tapped (it stays "Not sent yet").
+            if ProcessInfo.processInfo.arguments.contains("feed") {
+                return AppModel(repository: repo, backend: nil, publicStore: InMemoryPublicDB().store(for: "_me"), keyStore: InMemoryKeyStore())
+            }
             return AppModel(repository: repo, backend: nil)
         }
         return AppModel(backend: AppBackend.make(), publicStore: AppBackend.makePublic())

@@ -45,9 +45,11 @@ struct FeedView: View {
                 // At most one pull per 20 s (plan 3.2).
                 guard Date().timeIntervalSince(lastPull) >= 20 else { return }
                 lastPull = Date()
-                await model.syncGroups(force: true)
+                await model.refreshFeed()
             }
             .task {
+                // First open per launch, or back after 60 s: everyone's likes too (plan 3.2).
+                if model.feedRefreshedAt.map({ Date().timeIntervalSince($0) >= 60 }) ?? true { await model.refreshFeed() }
                 try? await Task.sleep(for: .seconds(2))           // seen once the tab was open for 2 s
                 model.markFeedSeen()
             }
@@ -112,12 +114,14 @@ struct FeedView: View {
 struct FeedCard: View {
     @EnvironmentObject private var model: AppModel
     let item: FeedItem
+    @State private var showLikes = false
 
     private var streak: SharedStreak? { model.sharedStreak(item.streakID) }
     private var highlight: Bool { item.kind != .checkin && item.kind != .joined }
 
     var body: some View {
         CampfireCard {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 Text(verbatim: String(item.name.prefix(1)).uppercased())
                     .font(.headline).foregroundStyle(Theme.text)
@@ -139,10 +143,69 @@ struct FeedCard: View {
                     PhotoThumb(streakID: item.streakID, photo: photo, size: 56, blurred: !item.isMe)
                 }
             }
+            // One element with the full sentence, and the heart as its own button (finding 19).
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text(verbatim: FeedText.sentence(item, streak: streak?.goal.name, likes: model.likers(item).count,
+                                                                 mine: model.iLike(item), pending: model.likePending(item))))
+            .accessibilityAction(named: Text(model.iLike(item) ? tr("Unlike") : tr("Like"))) { if model.canLike(item) { model.toggleLike(item) } }
+            .accessibilityAction(named: Text(tr("Who liked it"))) { showLikes = true }
+            .accessibilityIdentifier("feed-item")
+            likeRow
+            }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: FeedText.sentence(item, streak: streak?.goal.name)))
-        .accessibilityIdentifier("feed-item")
+        .sheet(isPresented: $showLikes) { FeedLikesSheet(item: item).environmentObject(model) }
+    }
+
+    /// The heart (44 pt), the count (opens who liked it) and "Not sent yet" while a like waits to go out.
+    private var likeRow: some View {
+        let count = model.likers(item).count, mine = model.iLike(item)
+        return HStack(spacing: Theme.Space.s) {
+            Button { model.toggleLike(item) } label: {
+                Image(systemName: mine ? "heart.fill" : "heart").font(.title3)
+                    .foregroundStyle(mine ? Theme.warn : Theme.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!model.canLike(item))
+            .sensoryFeedback(.selection, trigger: mine)
+            .accessibilityLabel(Text(mine ? tr("Unlike") : tr("Like")))
+            .accessibilityValue(Text(verbatim: FeedText.likes(count)))
+            .accessibilityIdentifier("feed-like")
+            if count > 0 {                                          // no "0 likes": nothing to show yet
+                Button { showLikes = true } label: {
+                    Text(verbatim: FeedText.likes(count)).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("feed-like-count")
+            }
+            if model.likePending(item) {
+                Label(tr("Not sent yet"), systemImage: "clock").font(.caption).foregroundStyle(Theme.textSecondary)
+            }
+            Spacer()
+        }
+    }
+}
+
+/// Who liked one item.
+struct FeedLikesSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let item: FeedItem
+
+    var body: some View {
+        NavigationStack {
+            List {
+                let names = model.likerNames(item)
+                if names.isEmpty { Text(tr("No likes yet")).foregroundStyle(Theme.textSecondary) }
+                ForEach(names, id: \.self) { Text(verbatim: $0).foregroundStyle(Theme.text) }
+            }
+            .campfireScreen()
+            .navigationTitle(tr("Likes"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
+        }
+        .presentationDetents([.medium])
     }
 }
 
@@ -167,7 +230,10 @@ enum FeedText {
         }
     }
 
-    static func sentence(_ i: FeedItem, streak: String?) -> String {
-        [title(i), detail(i), streak, i.photo != nil ? tr("Photo") : nil].compactMap { $0 }.joined(separator: ", ")
+    static func likes(_ n: Int) -> String { n == 1 ? tr("1 like") : tr("\(n) likes") }
+
+    static func sentence(_ i: FeedItem, streak: String?, likes n: Int = 0, mine: Bool = false, pending: Bool = false) -> String {
+        [title(i), detail(i), streak, i.photo != nil ? tr("Photo") : nil, n > 0 ? likes(n) : nil, mine ? tr("You liked it") : nil,
+         pending ? tr("Not sent yet") : nil].compactMap { $0 }.joined(separator: ", ")
     }
 }

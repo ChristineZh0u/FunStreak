@@ -27,3 +27,22 @@ final class FeedUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["feed-empty"].waitForExistence(timeout: 5))
     }
 }
+
+extension FeedUITests {
+    /// F4: a heart toggles at once, counts, and says "Not sent yet" while it waits (no iCloud in UI tests).
+    func testAHeartTogglesAndCounts() {
+        let app = launch("feed")
+        let heart = app.buttons.matching(identifier: "feed-like").firstMatch
+        XCTAssertTrue(heart.waitForExistence(timeout: 5))
+        XCTAssertEqual(heart.label, "Like")
+        heart.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'feed-like' AND label == 'Unlike'")).firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'feed-like-count' AND label == '1 like'")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Not sent yet"].exists || app.descendants(matching: .any)["Not sent yet"].exists)
+        app.buttons.matching(NSPredicate(format: "identifier == 'feed-like-count' AND label == '1 like'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["You"].waitForExistence(timeout: 3), "who liked it")
+        app.buttons["Done"].tap()
+        app.buttons.matching(NSPredicate(format: "identifier == 'feed-like' AND label == 'Unlike'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'feed-like' AND label == 'Like'")).firstMatch.waitForExistence(timeout: 3))
+    }
+}

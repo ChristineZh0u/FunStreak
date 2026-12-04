@@ -518,6 +518,22 @@
         }
       }
     },
+    "%lld likes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld likes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个赞"
+          }
+        }
+      }
+    },
     "%lld min": {
       "localizations": {
         "en": {
@@ -1103,6 +1119,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "只剩 1 天，所以这次休息最多 1 天"
+          }
+        }
+      }
+    },
+    "1 like": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 like"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 个赞"
           }
         }
       }
@@ -4348,6 +4380,38 @@
         }
       }
     },
+    "Like": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Like"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点赞"
+          }
+        }
+      }
+    },
+    "Likes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Likes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点赞"
+          }
+        }
+      }
+    },
     "Link %@": {
       "localizations": {
         "en": {
@@ -4868,6 +4932,22 @@
         }
       }
     },
+    "No likes yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No likes yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有人点赞"
+          }
+        }
+      }
+    },
     "No shared streaks yet": {
       "localizations": {
         "en": {
@@ -5011,6 +5091,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "暂时不用"
+          }
+        }
+      }
+    },
+    "Not sent yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not sent yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没发送"
           }
         }
       }
@@ -7603,6 +7699,22 @@
         }
       }
     },
+    "Unlike": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlike"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消点赞"
+          }
+        }
+      }
+    },
     "Upcoming breaks": {
       "localizations": {
         "en": {
@@ -7943,6 +8055,22 @@
         }
       }
     },
+    "Who liked it": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who liked it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "谁点了赞"
+          }
+        }
+      }
+    },
     "YEAR STREAK": {
       "localizations": {
         "en": {
@@ -8147,6 +8275,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "你获得了一个打卡保护 🧊"
+          }
+        }
+      }
+    },
+    "You liked it": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You liked it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你点了赞"
           }
         }
       }
