@@ -1,4 +1,6 @@
+#if !NO_SCREEN_TIME
 import FamilyControls
+#endif
 import XCTest
 @testable import FunStreak
 

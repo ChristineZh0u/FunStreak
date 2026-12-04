@@ -220,7 +220,9 @@ struct HabitEditor: View {
                 .accessibilityIdentifier("repeat-row")
             }
             .campfireRow()
-            SleepSection(draft: draft)
+            #if !NO_SCREEN_TIME
+            SleepSection(draft: draft)          // TestFlight / App Store (NO_SCREEN_TIME): no sleep habits, no section
+            #endif
             if habit == nil || model.sharedStreak(linkedTo: draft.habitID) == nil { sharedSection }
             if let problem = draft.problem {
                 Section { Text(problem).foregroundStyle(Theme.warn) }

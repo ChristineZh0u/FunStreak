@@ -14,13 +14,7 @@ struct SleepSection: View {
 
     var body: some View {
         #if NO_SCREEN_TIME
-        Section {
-            Label(tr("Sleep habits and the Screen Time check are not available in this build."), systemImage: "moon.zzz")
-                .font(.callout)
-        } header: {
-            Text(tr("Sleep"))
-        }
-        .campfireRow()
+        EmptyView()                              // not shown in this build (HabitsView leaves the section out)
         #else
         Section {
             Toggle(tr("Sleep habit"), isOn: $draft.sleepOn)
