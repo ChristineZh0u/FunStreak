@@ -28,6 +28,8 @@ struct StreakKey: Equatable {
     var tag: String { StreakKDF.tag(raw, info: "fs-tag-v2|g\(generation)") }
     /// P9: photo records' tag (never queried; keeps the AAD and schema uniform) and their deterministic names.
     var photoTag: String { StreakKDF.tag(raw, info: "fs-photo-tag-v1|g\(generation)") }
+    /// Feed F3: each person's reactions record (likes) carries this tag; found per creator, never by an open query.
+    var reactTag: String { StreakKDF.tag(raw, info: "fs-react-tag-v1|g\(generation)") }
     func photoName(user: UserID, day: LocalDay) -> String { "p-" + StreakKDF.tag(raw, info: "fs-photo-name-v1|\(user)|\(day)") }
 }
 

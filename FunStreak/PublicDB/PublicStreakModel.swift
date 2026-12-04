@@ -79,6 +79,11 @@ struct PublicShare: Codable, Hashable {
     /// Joiner: when I asked (a request that waits 30 days, or 7 days with no invite visible, ends, code review #12).
     var requestedAt: Date? = nil
     var inviteMissingSince: Date? = nil
+    /// Feed F3: my likes (the source of truth on this phone), my reactions record and its generation, unsent changes.
+    var myLikes: [String: FeedLike] = [:]
+    var reactRecordName: String? = nil
+    var reactGen: Int? = nil
+    var reactPending = false
     /// P9: my photo records for this streak (last 30 days), listed in my member record.
     var myPhotos: [PhotoRef] = []
     /// When I left (for the 30-day clean-up cap) and when the owner ended it (the hub stays 30 more days).
@@ -100,7 +105,8 @@ struct PublicShare: Codable, Hashable {
         case myUserID, ownerUserID, ownerSigningKey, ownerName, joinTag, generation, epoch, inviteEpoch, joinState, roster,
              requests, declined, myRecordName, hubRecordName, inviteRecordName, requestRecordName, publishedDigest,
              hubNames, hubClosedAt, nextHubName, generationMovedAt, myPhotos, leftAt, endedAt,
-             hubMissingSince, replacedCheckedAt, requestsFlooded, requestedAt, inviteMissingSince
+             hubMissingSince, replacedCheckedAt, requestsFlooded, requestedAt, inviteMissingSince,
+             myLikes, reactRecordName, reactGen, reactPending
     }
 
     /// Fields added after the first public-DB build are optional in the file, so an older copy still loads.
@@ -135,6 +141,10 @@ struct PublicShare: Codable, Hashable {
         requestsFlooded = (try? c.decodeIfPresent(Bool.self, forKey: .requestsFlooded)) ?? false
         requestedAt = try? c.decodeIfPresent(Date.self, forKey: .requestedAt)
         inviteMissingSince = try? c.decodeIfPresent(Date.self, forKey: .inviteMissingSince)
+        myLikes = (try? c.decodeIfPresent([String: FeedLike].self, forKey: .myLikes)) ?? [:]
+        reactRecordName = try? c.decodeIfPresent(String.self, forKey: .reactRecordName)
+        reactGen = try? c.decodeIfPresent(Int.self, forKey: .reactGen)
+        reactPending = (try? c.decodeIfPresent(Bool.self, forKey: .reactPending)) ?? false
     }
 }
 
@@ -173,7 +183,7 @@ struct PublicEnvelope: Codable, Equatable {
     var k: String
     var body: Data
 
-    static let invite = "invite", request = "join", hub = "hub", member = "member"
+    static let invite = "invite", request = "join", hub = "hub", member = "member", react = "react"
 }
 
 struct InvitePayload: Codable, Equatable {
@@ -227,4 +237,24 @@ struct MemberPayload: Codable, Equatable {
     var photos: [PhotoRef]? = nil
     /// Feed F1: my milestone facts (optional; older builds ignore it).
     var feed: FeedMarks? = nil
+}
+
+/// Feed F3: one like. `v` decides between versions (higher wins, an unlike wins a tie); `at` is for display only, so a
+/// wrong clock cannot flip a like (feed review #8).
+struct FeedLike: Codable, Hashable {
+    var on: Bool
+    var v: Int
+    var at: Date
+    var itemDay: LocalDay
+
+    static func merge(_ a: [String: FeedLike], _ b: [String: FeedLike]) -> [String: FeedLike] {
+        a.merging(b) { x, y in x.v != y.v ? (x.v > y.v ? x : y) : (x.on ? y : x) }
+    }
+}
+
+/// Inside a reactions record's box. Comments come later (optional field then).
+struct ReactionsPayload: Codable, Equatable {
+    var streakID: String
+    var signingKey: Data
+    var likes: [String: FeedLike]
 }

@@ -183,6 +183,10 @@ struct SharedStreak: Codable, Hashable, Identifiable {
     var photos: [SharedPhoto] = []
     /// Feed F1: other members' milestone facts, by user ID, as read from their member records.
     var feedMarks: [String: FeedMarks] = [:]
+    /// Feed F3: other people's likes as read (user -> item key -> like), and when each person's record was last seen
+    /// (a missing record keeps the cache 2 days, so a key change does not blank the Feed).
+    var reactions: [String: [String: FeedLike]] = [:]
+    var reactionsSeenAt: [String: Date] = [:]
 
     init(id: UUID, goal: SharedStreakGoal, members: [SharedStreakMember], ledger: [SharedPeriodRun] = [],
          ownerLedger: [SharedPeriodRun]? = nil, createdDay: LocalDay, endedDay: LocalDay? = nil, unsupported: Bool = false,
@@ -191,7 +195,7 @@ struct SharedStreak: Codable, Hashable, Identifiable {
         self.createdDay = createdDay; self.endedDay = endedDay; self.unsupported = unsupported; self.cloud = cloud
     }
 
-    private enum CodingKeys: String, CodingKey { case id, goal, members, ledger, ownerLedger, createdDay, endedDay, unsupported, cloud, creatorUserID, pub, legacyFresh, photos, feedMarks }
+    private enum CodingKeys: String, CodingKey { case id, goal, members, ledger, ownerLedger, createdDay, endedDay, unsupported, cloud, creatorUserID, pub, legacyFresh, photos, feedMarks, reactions, reactionsSeenAt }
 
     /// Every field that has a default is optional in the file, and a bad member, run or cloud part does not drop the
     /// whole streak (review M2d #4): the next save would erase it.
@@ -211,6 +215,8 @@ struct SharedStreak: Codable, Hashable, Identifiable {
         legacyFresh = try? c.decodeIfPresent(Bool.self, forKey: .legacyFresh)
         photos = (try? c.decodeIfPresent([SharedPhoto].self, forKey: .photos)) ?? []
         feedMarks = (try? c.decodeIfPresent([String: FeedMarks].self, forKey: .feedMarks)) ?? [:]
+        reactions = (try? c.decodeIfPresent([String: [String: FeedLike]].self, forKey: .reactions)) ?? [:]
+        reactionsSeenAt = (try? c.decodeIfPresent([String: Date].self, forKey: .reactionsSeenAt)) ?? [:]
     }
 
     /// Judging this streak is not safe on this build (a newer rule or schema): only link, heartbeat and leave run.

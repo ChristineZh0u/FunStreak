@@ -283,6 +283,7 @@ final class PublicStreakSync {
         if now.isOwner { try await readRequests(id) }
         await syncMyPhotos(id)
         try await cloudStep(.publish) { try await publishMine(id) }
+        try? await saveReactions(id)                              // unsent likes, or my record moving to a new key
         let leavers = try await importOthers(id)
         if streak(id)?.pub?.isOwner == true {
             if !leavers.isEmpty { try await recordLeavers(id, leavers) }

@@ -21,6 +21,9 @@ final class AppModel: ObservableObject, LocalStore {
     var publicSync: PublicStreakSync?
     /// P9: the hidden-people list in iCloud key-value storage (nil in tests and without iCloud).
     var hiddenPhotosSync: HiddenPhotosSync?
+    /// Feed: the pending like save (debounced) and when the Feed last read everyone's likes.
+    var likeSaveTask: Task<Void, Never>?
+    @Published var feedRefreshedAt: Date?
     /// An opened invite link waiting for the join sheet (Plan B).
     @Published var pendingPublicJoin: PendingPublicJoin?
     /// Why opening, pasting or joining an invite did not work. Shown as an alert by the root view.

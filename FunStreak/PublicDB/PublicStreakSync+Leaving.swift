@@ -76,7 +76,7 @@ extension PublicStreakSync {
         // Every other record name is queued in the data file BEFORE keys and state go (code review #7): a failed delete
         // is retried on each sync until it worked. Deleting by name needs no key.
         let hubs = pub.isOwner || pub.joinState == .leaving ? [pub.hubRecordName] + pub.hubNames.values.map { $0 } : []
-        let names = Array(Set(([pub.myRecordName, pub.requestRecordName, pub.inviteRecordName] + hubs).compactMap({ $0 })))
+        let names = Array(Set(([pub.myRecordName, pub.requestRecordName, pub.inviteRecordName, pub.reactRecordName] + hubs).compactMap({ $0 })))
             + pub.myPhotos.map(\.name)
         queueDeletes(names)
         await flushDeletes()

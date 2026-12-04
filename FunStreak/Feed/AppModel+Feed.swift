@@ -40,4 +40,46 @@ extension AppModel {
     }
 
     func markFeedSeen() { commit { $0.feedSeenAt = currentTime } }
+
+    // MARK: Likes (F3/F4)
+
+    /// Pull to refresh, first open, back after 60 s: the normal sync, then everyone's likes (1 + N queries per streak).
+    @MainActor
+    func refreshFeed() async {
+        await syncGroups(force: true)
+        guard let ps = publicSync else { return }
+        await withSharingGate {
+            for s in data.sharedStreaks where s.pub != nil { await ps.readReactions(s.id) }
+        }
+        feedRefreshedAt = currentTime
+    }
+
+    /// My heart on an item: shown at once, sent 2 s later (taps in between are one save).
+    @MainActor
+    func toggleLike(_ item: FeedItem) {
+        guard let ps = publicSync else { return }
+        objectWillChange.send()
+        ps.toggleLike(item.streakID, item: item.id, itemDay: item.day)
+        likeSaveTask?.cancel()
+        likeSaveTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, let self, let ps = self.publicSync else { return }
+            for s in self.data.sharedStreaks where s.pub?.reactPending == true {
+                await self.withSharingGate { try? await ps.saveReactions(s.id) }
+            }
+        }
+    }
+
+    func likers(_ item: FeedItem) -> [UserID] { publicSync?.likers(item.streakID, item: item.id) ?? [] }
+    func iLike(_ item: FeedItem) -> Bool { sharedStreak(item.streakID)?.pub?.myLikes[item.id]?.on == true }
+    func likePending(_ item: FeedItem) -> Bool {
+        guard let pub = sharedStreak(item.streakID)?.pub else { return false }
+        return pub.reactPending && pub.myLikes[item.id] != nil
+    }
+    func canLike(_ item: FeedItem) -> Bool { publicSync != nil && sharedStreak(item.streakID)?.pub?.joinState == .joined }
+
+    func likerNames(_ item: FeedItem) -> [String] {
+        guard let s = sharedStreak(item.streakID), let pub = s.pub else { return [] }
+        return likers(item).map { u in u == pub.myUserID ? tr("You") : (pub.roster.last { $0.userID == u }.map { Limits.clean($0.name, max: 40) } ?? tr("Friend")) }
+    }
 }
