@@ -174,6 +174,20 @@ About 11-12 days. New tests (finding 20): forged hub from a non-owner, former-ow
 200 junk records under a copied tag (bounded cost), double rotation with an offline member, restore without keys,
 squatted record name, `__defaultOwner__` mapping.
 
+### V2.9b As built: P6 retry and P7 clean-up
+
+- Rotation order (fix found in the P7 review of P6): the new hub is written **first** (higher epoch), then the last old
+  hub that points at it, then the invite. A member therefore never learns of a key whose hub is not saved yet, which would
+  look like "owner hub gone". The next hub's record name is stored on the phone before any save, so a retry after a
+  failed save rewrites the same records (no stray second hub). After a key change a member waits 1 hour before a missing
+  hub may start the takeover check (lag, not a gone owner).
+- P7: the CKShare shared-streak code is removed (`SharedStreakSharing`, Apple's sharing sheet, the old join sheet). The
+  private-database backend stays only for leaving old people-groups and for the clean-up. One-time clean-up
+  (`AppData.legacySharingCleanup`): on the phone at once, an old streak becomes local-only (my habit and days stay; the
+  other people, their days and the together history go; the detail says it starts fresh). In iCloud once signed in: my
+  `ss-*` zones are deleted and `ss-*` shares I accepted are left; people-group zones are not touched. CKSyncEngine owns its
+  one database subscription; it stays for the groups migration. A tapped old iCloud invite says it is from an older version.
+
 ### V2.10 New UNVERIFIED rows
 
 U-P10 query consistency delay; U-P11 `__defaultOwner__` on the writer's device; U-P12 `creatorUserRecordID` QUERYABLE

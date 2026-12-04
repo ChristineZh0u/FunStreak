@@ -83,69 +83,51 @@ Not needed for 2 phones.
 
 ## Step 8. Create the schema in Development (YOU DO THIS, 20 minutes)
 
-Why: a TestFlight build always uses CloudKit **Production**. Production cannot create record types on the fly.
-So every type must exist in **Development** first, then be **deployed** (step 9).
-Build 65 proved this: Invite failed with "Cannot create new type cloudkit.share in production schema".
+Why: a TestFlight build always uses CloudKit **Production**. Production cannot create record types or indexes on the
+fly. So every type must exist in **Development** first, then be **deployed** (step 9).
 
-The app needs two types:
+Shared streaks now use the CloudKit **public** database (Plan B, `docs/PUBLIC_DB_PLAN.md`). The data in it is sealed on
+the phone; the server sees only random-looking tags and encrypted bytes. The old CKShare path is gone (P7), so
+`cloudkit.share` is no longer needed by new builds (it may stay in the schema; Production types cannot be removed).
 
-| Record type | Field | Type | Index | How it gets into Development |
+| Record type | Field | Type | Index | State |
 |---|---|---|---|---|
-| `FSRecord` | `kind` | String | none | by hand (done 2026-12-03) |
-| `FSRecord` | `payload` | Bytes (List) | none | by hand (done 2026-12-03) |
-| `cloudkit.share` | (its own system fields, incl. title) | system | none | **only by saving one share** (8b) |
+| `SSBox` | `tag` | String | QUERYABLE | in Development (done 2026-12-04), **not deployed yet** |
+| `SSBox` | `box` | Bytes | none | in Development (done 2026-12-04), **not deployed yet** |
+| `SSBox` | `___createdBy` (system) | Reference | QUERYABLE | in Development (done 2026-12-04), **not deployed yet** |
+| `FSRecord` | `kind`, `payload` (Bytes (List)) | | none | in Production already; only old people-groups use it |
 
-- `payload` is **Bytes (List)** because that is how it was deployed to Production, and a Production field can never
-  change type. The app writes a one-element list (from build 64 on) and also reads plain Bytes.
-- No index: the app never runs a query. It reads whole zones with CKSyncEngine and fetches by record ID.
-- Zones (`ss-hub-`, `ss-m-`, `ss-inbox-`) and subscriptions are made at run time. Production allows that.
-- `cloudkit.share` cannot be added in the Console by hand. It appears in Development the first time any share is saved there.
-- Not needed: `SpikeResult` and `SpikeJoinRequest` (the spike is not in the TestFlight build).
+- `box` is plain **Bytes** (one value, not a list). Check this before deploying: a Production field can never change type.
+- `___createdBy` is the record's creator. The app asks "records with this tag made by this person", so the index is needed.
+- No security-role change: the default public-database rule (anyone signed in may create; only the creator may change or
+  delete their own record) is what the app expects.
 
-**8a. `FSRecord`** (already done): CloudKit Console > container `iCloud.com.christinezhou.funstreak` > **Development** >
-Schema > Record Types shows `FSRecord` with `kind` (String) and `payload` (Bytes (List)).
+**8a. Check `SSBox` in Development.** CloudKit Console > container `iCloud.com.christinezhou.funstreak` > **Development**
+> Schema > Record Types > `SSBox`: fields `tag` (String) and `box` (Bytes). Indexes: `tag` QUERYABLE and `___createdBy`
+QUERYABLE. If anything differs, fix it in Development first.
 
-**8b. `cloudkit.share`: save one share in Development.**
-1. In Xcode choose scheme **FunStreak** (the normal one, Debug) and an iPhone **simulator**. A Debug build always uses
-   Development (`FunStreak.entitlements` sets `icloud-container-environment` = Development).
-2. In the simulator, open the Settings app and sign in to iCloud with your Apple ID. Wait until iCloud shows as on.
-3. Run the app. Today > Shared Streaks > **+**, make any streak (for example "Test", every day), Save.
-4. Open it and tap **Invite people**. Apple's sharing sheet opens (you can close it; nothing needs to be sent).
-   If an alert shows instead, tap **Copy details** and send it to me.
-5. Check: Console > **Development** > Schema > Record Types now lists `cloudkit.share`.
-6. Optional clean-up: delete the test streak in the app (Yes). Data in Development never reaches Production.
-   If Invite says "Your iCloud storage is full", that Apple ID has no room for the share: free a little space
-   (Settings > your name > iCloud) or sign the simulator in with another Apple ID, then try again.
-
-**8c. Fallback only, if 8b cannot be done: import a schema file.** UNVERIFIED: the `cloudkit.share` fields in the file
-were written by hand and not checked against Apple.
-1. **First make a backup:** CloudKit Console > container > **Development** > Schema > **Export Schema**. Keep the file.
-2. **Import replaces the whole Development schema** (every type, field, index and role in Development).
-3. Console > **Development** > Schema > **Import Schema** > choose
-   `/Users/zhouchrs/workplace/iphoneApp/funstreak-store/schema-with-share.ckdb`
-   (`FSRecord` with `kind` String and `payload` Bytes (List), `Users`, and `cloudkit.share`).
-4. Check Record Types: `FSRecord` still shows `kind` (String) and `payload` (Bytes (List)), and `cloudkit.share` is listed.
-   If the import fails or anything looks wrong, import your backup from step 1 and tell me.
+**8b. Optional check on the simulator.** Settings > Developer > Public DB probe > Run (Debug build, iCloud signed in).
+Every line should say PASS (done 2026-12-04: all 11 checks passed).
 
 ## Step 9. Deploy the schema to Production (YOU DO THIS, 5 minutes)
 
-1. CloudKit Console > container > **Deploy Schema Changes...**. The list should show `cloudkit.share` (and nothing you
-   did not expect) > **Deploy**. You need Admin rights on the team
+1. CloudKit Console > container > **Deploy Schema Changes...**. The list should show the `SSBox` type, its two fields and
+   its two indexes (and nothing you did not expect) > **Deploy**. You need Admin rights on the team
    ([Deploying a schema](https://developer.apple.com/documentation/cloudkit/deploying-an-icloud-container-s-schema)).
 2. **This cannot be undone.** Production schema is add-only: a deployed type or field can never be removed or renamed.
    If the list shows a type or field you do not recognise, stop and ask before deploying.
-3. No new TestFlight build is needed for this: build 65 or later picks it up at once. Try Invite again on the phone.
+3. Then upload a new TestFlight build made after P7 (the public-DB sharing). Older builds still use CKShare.
 
 ## Step 10. Test Shared Streaks (YOU DO THIS, 45 minutes)
 
-Skip the old CloudKit spike; it is not in this build. Go straight to `docs/DEVICE_TEST.md` and follow it on both phones:
-create, invite, accept, join with the link, both check in, the Together count, leave, rejoin, end, and the old-groups move.
-It lists the U-items each step ticks off. If an invite fails with an error about a missing type, step 9 has not finished yet:
-wait a few minutes and try again.
+Go to `docs/DEVICE_TEST.md` and follow it on both phones: invite link, paste, ask to join, Yes/No, both check in, the
+Together count, remove (new key), reset invite link, leave, end, and the old-streak clean-up. It lists the U-items each
+step ticks off. If an invite fails with "iCloud setup is not finished", step 9 has not finished yet: wait a few minutes.
 
 ## Things to know
 
 - Builds expire after 90 days. A new build needs a higher build number, so commit first, then archive again.
 - This build has no Screen Time check and no sleep habits. That is on purpose until Apple approves Family Controls (Distribution).
 - Request that approval now; it can take weeks.
-- Shared-streak data lives in the testers' own iCloud. Settings > Delete all my shared data removes it.
+- Shared-streak data lives in the CloudKit public database, sealed on the phone, so a full personal iCloud does not
+  block it. Settings > Delete all my shared data removes everything this person wrote.

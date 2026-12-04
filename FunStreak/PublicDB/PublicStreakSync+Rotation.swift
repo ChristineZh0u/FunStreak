@@ -23,17 +23,33 @@ extension PublicStreakSync {
         // A retry after a failed rotation reuses the key it already made, so members who moved already are not stranded.
         let next = (try? streakKey(s.id, generation: old.generation + 1)) ?? StreakKey.random(generation: old.generation + 1)
         try keys.set(next.raw, for: KeyAccount.streakKey(s.id, generation: next.generation))
+        let nextName = pub.nextHubName ?? streak(s.id)?.pub?.nextHubName ?? Self.newRecordName()
+        pub.nextHubName = nextName
+        edit(s.id) { $0.pub?.nextHubName = nextName }            // kept even if a save below fails
         var wraps: [String: Data] = [:]
         for m in pub.roster where m.state == .approved && m.userID != pub.myUserID {
             wraps[Self.keyID(m.signingKey)] = try SealedToKey.wrap(next, for: m.agreementKey)
         }
-        try await cloudStep(.saveHubRecords) { try await writeHub(s, pub: &pub, next: (next.generation, wraps)) }
-        pub.hubClosedAt[old.generation] = now()
+        // 1. The new hub first, so a member never learns of a generation whose hub is not written yet (that would
+        //    look like "owner hub gone" and start the takeover check). It gets the higher epoch of the two.
+        let base = pub.epoch, oldName = pub.hubRecordName
         pub.generation = next.generation
-        pub.hubRecordName = Self.newRecordName()
+        pub.hubRecordName = nextName
+        pub.epoch = base + 1
+        try await cloudStep(.saveHubRecords) { try await writeHub(s, pub: &pub) }          // signed at base + 2
+        // 2. The last hub of the old key, pointing at the new one.
+        pub.generation = old.generation
+        pub.hubRecordName = oldName
+        pub.epoch = base
+        try await cloudStep(.saveHubRecords) { try await writeHub(s, pub: &pub, next: (next.generation, wraps)) }  // base + 1
+        pub.hubClosedAt[old.generation] = now()
+        // 3. Back on the new key: the invite with the new wraps (none for whoever is out).
+        pub.generation = next.generation
+        pub.hubRecordName = nextName
+        pub.epoch = base + 2
         pub.publishedDigest = nil
-        try await cloudStep(.saveHubRecords) { try await writeHub(s, pub: &pub) }
-        try await cloudStep(.publicSave) { try await writeInvite(s, pub: &pub) }     // new wraps; none for whoever is out
+        try await cloudStep(.publicSave) { try await writeInvite(s, pub: &pub) }
+        pub.nextHubName = nil
         await pruneHubs(&pub)
         try? await store.subscribe(tag: next.tag)
         try? await store.unsubscribe(tag: old.tag)
@@ -68,7 +84,7 @@ extension PublicStreakSync {
               let k = try? SealedToKey.unwrap(wrapped, with: ident.agreement), k.generation == n else { return false }
         let old = try streakKey(id, generation: pub.generation)
         try keys.set(k.raw, for: KeyAccount.streakKey(id, generation: n))
-        edit(id) { $0.pub?.generation = n; $0.pub?.publishedDigest = nil }
+        edit(id) { $0.pub?.generation = n; $0.pub?.publishedDigest = nil; $0.pub?.generationMovedAt = self.now() }
         try? await store.subscribe(tag: k.tag)
         try? await store.unsubscribe(tag: old.tag)
         try? await publishMine(id)                       // saves my record under the new tag (same name)

@@ -2,8 +2,9 @@ import CloudKit
 import Foundation
 import UIKit
 
-/// The app side of iCloud sharing (shared streaks). It owns a `SharedStreakSharing`, keeps it in step with the screen, and turns its errors into
-/// short messages. Real CloudKit is behind `SharingBackend`; tests give `AppModel` the in-memory fake.
+/// The app side of iCloud sharing. Shared streaks live on the public database (`PublicStreakSync`, Plan B); the
+/// private-database `SharingBackend` is kept only to leave old people-groups and clean up old CKShare data (P7).
+/// This turns errors into short messages.
 extension AppModel {
     // MARK: LocalStore (the sharing code reads and writes the data through these)
 
@@ -34,8 +35,6 @@ extension AppModel {
                                           timeZone: Calendar.current.timeZone, displayName: { [weak self] in self?.displayName ?? "Friend" })
         }
         guard let backend else { return }
-        sharedSharing = SharedStreakSharing(backend: backend, store: self, now: { [weak self] in self?.currentTime ?? Date() },
-                                            timeZone: Calendar.current.timeZone, displayName: { [weak self] in self?.displayName ?? "Friend" })
         updatesTask = Task { [weak self] in
             for await update in backend.updates { await self?.handle(update) }
         }
@@ -49,11 +48,8 @@ extension AppModel {
         await resumeGroupsMigration()
         settleExpiredExceptions()
         await refreshCloudStatus()
+        await cleanUpLegacySharing()
         await syncGroups(force: true)
-        // An invitation accepted before the app closed, with no answer yet: offer the join sheet again.
-        if pendingSharedJoin == nil, let shared = sharedSharing, let first = await shared.unansweredInvites().first {
-            pendingSharedJoin = first
-        }
     }
 
     @MainActor
@@ -91,27 +87,14 @@ extension AppModel {
     @MainActor
     func syncGroups(force: Bool = false) async {
         if !force, let last = lastSyncAt, currentTime.timeIntervalSince(last) < 2 { return }
-        if !sharingBusy { await syncPublicStreaks() }                    // Plan B streaks (public DB)
-        guard let shared = sharedSharing, data.sharedStreaks.contains(where: { $0.cloud != nil }) else { lastSyncAt = currentTime; refresh(); return }
-        if sharingBusy { return }
-        sharingBusy = true
-        defer { sharingBusy = false; lastSyncAt = currentTime }
-        do {
-            let failures = try await shared.reconcileAll()
-            // A transient failure (network, rate limit) is not shown: it clears on its own (review point 24).
-            let real = failures.values.first { ($0 as? BackendError)?.isTransient != true }
-            sharingError = real.map(Self.message(for:))
-        } catch let e as BackendError where e.isTransient || e == .notSignedIn {
-            sharingError = nil
-        } catch {
-            sharingError = Self.message(for: error)
-        }
+        if !sharingBusy { await syncPublicStreaks() }
+        lastSyncAt = currentTime
         refresh()    // finished shared periods are written to the ledger
     }
 
     /// After a local change, send it soon (not on every tap).
     func scheduleSharingSync() {
-        guard (sharedSharing != nil && data.sharedStreaks.contains(where: { $0.cloud != nil })) || (publicSync != nil && hasPublicStreaks) else { return }
+        guard publicSync != nil && hasPublicStreaks else { return }
         syncTask?.cancel()
         syncTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(1.5))
@@ -165,15 +148,11 @@ extension AppModel {
         }
     }
 
-    /// A tapped invitation: a shared-streak hub opens the join sheet. If the link cannot be read (offline), nothing is
-    /// accepted (review M4b #12). An old people-group link is refused: groups are now shared streaks.
+    /// A tapped iCloud (CKShare) invitation is from an older build: nothing is accepted (P7). Shared streaks now use
+    /// funstreak:// invite links.
     @MainActor
     func acceptInvite(url: URL) async {
-        guard let backend else { sharingError = Self.message(for: BackendError.notSignedIn); return }
-        let zone: ZoneRef
-        do { zone = try await backend.peekShare(url) } catch { sharingError = Self.message(for: error); return }
-        guard SharedZones.isHub(zone.name) else { sharingError = Self.message(for: SharingError.notAGroupInvite); return }
-        await acceptSharedInvite(url: url)
+        joinError = SharingTexts.oldInvite
     }
 
     /// Leaves every shared streak (an owner with others hands over) and deletes whatever is left in my own iCloud
@@ -181,9 +160,8 @@ extension AppModel {
     @MainActor
     func deleteAllSharedData() async {
         if let ps = publicSync { await withSharingGate { try? await ps.deleteAllMyData() } }
-        guard let shared = sharedSharing, let backend else { return }
+        guard let backend else { return }
         await withSharingGate {
-            for s in data.sharedStreaks where s.cloud != nil { try? await shared.leave(s.id) }
             for z in (try? await backend.ownedZones()) ?? [] { try? await backend.deleteZone(z) }
         }
     }

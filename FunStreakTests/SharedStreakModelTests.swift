@@ -33,19 +33,20 @@ final class SharedStreakModelTests: XCTestCase {
         XCTAssertEqual(p.message, SharingTexts.inviteNeedsICloud)
         XCTAssertNil(p.details, "nothing to copy: iCloud is just not signed in")
 
-        // iCloud is there but Apple's sheet cannot get a share (the fake has none): an error is shown, not nothing.
-        let cloud = InMemoryCloud(now: { self.now })
-        let backend = cloud.backend(for: "me")
+        // iCloud is there but the public save fails (iCloud says no): an error is shown, not nothing.
+        let db = InMemoryPublicDB(now: { self.now })
         let repo = InMemoryRepository()
         try repo.save(m.data)
         let online = AppModel(repository: repo, calculator: StreakCalculator(calendar: calendar), nightStore: InMemoryNightStore(),
-                              screenTime: NoScreenTime(), now: { self.now }, backend: backend)
+                              screenTime: NoScreenTime(), now: { self.now }, backend: nil, publicStore: db.store(for: "_me"),
+                              keyStore: InMemoryKeyStore())
         await online.refreshCloudStatus()
         XCTAssertTrue(online.canShare)
+        db.failNext = .quota
         guard case .problem(let failed) = await online.startInvite(sharedStreak: s.id) else { return XCTFail("no message") }
         XCTAssertFalse(failed.message.isEmpty)
         XCTAssertNotEqual(failed.message, SharingTexts.inviteNeedsICloud)
-        XCTAssertTrue(failed.details?.contains("step: fetch share") == true, "names the step: \(failed.details ?? "")")
+        XCTAssertTrue(failed.details?.contains("step: public save") == true, "names the step: \(failed.details ?? "")")
     }
 
     func testCreatingFromAHabitWithALongStreakStartsTogetherAtZero() throws {

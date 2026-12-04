@@ -121,61 +121,6 @@ extension AppModel {
         return try await body()
     }
 
-    /// Puts a shared streak I created into iCloud, so I can invite people.
-    @MainActor
-    func shareSharedStreak(_ id: UUID) async {
-        guard let shared = sharedSharing else { return }
-        do { try await withSharingGate { try await shared.share(id) }; sharingError = nil } catch { sharingError = Self.message(for: error) }
-    }
-
-    @MainActor
-    @discardableResult
-    func inviteToSharedStreak(_ id: UUID, lookup: String) async -> UserID? {
-        guard let shared = sharedSharing else { return nil }
-        do {
-            let user = try await withSharingGate { try await shared.invite(id, lookup: lookup.trimmingCharacters(in: .whitespacesAndNewlines)) }
-            sharingError = nil
-            return user
-        } catch {
-            sharingError = Self.message(for: error)
-            return nil
-        }
-    }
-
-    /// A tapped shared-streak invitation: accept the hub, then show the join sheet.
-    @MainActor
-    func acceptSharedInvite(url: URL) async {
-        guard let shared = sharedSharing else { sharingError = Self.message(for: BackendError.notSignedIn); return }
-        do { pendingSharedJoin = try await shared.accept(url); sharingError = nil } catch { sharingError = Self.message(for: error) }
-    }
-
-    /// The join sheet's answer: link this habit (or a new one made from the goal, when `habit` is nil).
-    @MainActor
-    func finishSharedJoin(linking habit: Habit.ID?) async {
-        guard let p = pendingSharedJoin, let shared = sharedSharing else { return }
-        let id: Habit.ID
-        if let habit { id = habit } else {
-            let h = Habit(name: p.goal.name, emoji: p.goal.emoji, schedule: p.goal.schedule)
-            upsertHabit(h)
-            id = h.id
-        }
-        do {
-            try await withSharingGate { try await shared.join(p, habit: id) }
-            pendingSharedJoin = nil                               // only once the join worked (review M4b #6)
-            openSharedID = p.streakID                             // Today opens it
-            sharingError = nil
-        } catch { sharingError = Self.message(for: error); return }
-        await syncGroups(force: true)
-    }
-
-    /// The person closed the join sheet: give the invitation back.
-    @MainActor
-    func cancelSharedJoin() async {
-        guard let p = pendingSharedJoin else { return }
-        pendingSharedJoin = nil
-        await sharedSharing?.cancel(p)
-    }
-
     // MARK: Leaving (M4)
 
     /// Which leave / delete / end buttons the detail shows: the same pure rule as groups.
@@ -186,9 +131,7 @@ extension AppModel {
             return GroupActions.buttons(role: pub.isOwner ? .owner : .member, acceptedOthers: others,
                                         pendingInvites: pub.requests.count, ended: over)
         }
-        let role: RemoteGroup.Role? = s.cloud.map { $0.isOwner ? .owner : .member }
-        return GroupActions.buttons(role: role, acceptedOthers: others, pendingInvites: s.cloud?.invitedNames.count ?? 0,
-                                    ended: s.endedDay != nil)
+        return GroupActions.buttons(role: nil, acceptedOthers: others, pendingInvites: 0, ended: s.endedDay != nil)
     }
 
     @MainActor
@@ -198,37 +141,27 @@ extension AppModel {
             if sharedCompletion?.streakID == id { sharedCompletion = nil }
             return
         }
-        if let shared = sharedSharing, sharedStreak(id)?.cloud != nil {
-            do { try await withSharingGate { try await shared.leave(id) }; sharingError = nil } catch { sharingError = Self.message(for: error) }
-        } else {
-            deleteSharedStreak(id)
-        }
+        deleteSharedStreak(id)
     }
 
     @MainActor
     func endSharedStreak(_ id: UUID) async {
         if let ps = publicSync, sharedStreak(id)?.pub != nil {
             do { try await withSharingGate { try await ps.end(id) }; sharingError = nil } catch { sharingError = Self.message(for: error) }
-            return
         }
-        guard let shared = sharedSharing else { return }
-        do { try await withSharingGate { try await shared.end(id) }; sharingError = nil } catch { sharingError = Self.message(for: error) }
     }
 
     @MainActor
     func removeFromSharedStreak(_ id: UUID, user: UserID) async {
         if let ps = publicSync, sharedStreak(id)?.pub != nil {
             do { try await withSharingGate { try await ps.remove(id, user: user) }; sharingError = nil } catch { sharingError = Self.message(for: error) }
-            return
         }
-        guard let shared = sharedSharing else { return }
-        do { try await withSharingGate { try await shared.remove(id, user: user) }; sharingError = nil } catch { sharingError = Self.message(for: error) }
     }
 
     @MainActor
     func forgetSharedStreak(_ id: UUID) async {
         if let ps = publicSync, sharedStreak(id)?.pub != nil { await withSharingGate { try? await ps.leave(id) }; return }
-        if let shared = sharedSharing { await shared.forget(id) } else { deleteSharedStreak(id) }
+        deleteSharedStreak(id)
     }
 
     private var inactiveWindow: Int { ResultIndex.inactiveAfterDays }

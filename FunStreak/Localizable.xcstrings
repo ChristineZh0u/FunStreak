@@ -6515,6 +6515,22 @@
         }
       }
     },
+    "This invite is from an older version of Fun Streak. Ask for a new invite link.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite is from an older version of Fun Streak. Ask for a new invite link."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个邀请来自旧版 Fun Streak。请向对方要一个新的邀请链接。"
+          }
+        }
+      }
+    },
     "This invite link does not work any more. Ask for a new one.": {
       "localizations": {
         "en": {
@@ -6735,6 +6751,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "一起"
+          }
+        }
+      }
+    },
+    "Together history with your partners starts fresh on the new sharing. Invite them again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Together history with your partners starts fresh on the new sharing. Invite them again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "换成新的共享方式后，和伙伴的共同记录会重新开始。请再邀请他们一次。"
           }
         }
       }

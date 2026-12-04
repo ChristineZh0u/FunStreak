@@ -308,12 +308,16 @@ final class PublicStreakSync {
                 return
             }
             if Self.isQuiet(found.1, now: now()) { try await considerTakeover(id, ownerHubMissing: false) }
-        } else if !hasOwnerHub, pub.epoch > 0 {
+        } else if !hasOwnerHub, pub.epoch > 0,
+                  pub.generationMovedAt.map({ now().timeIntervalSince($0) >= Self.movedGrace }) ?? true {
             // Missing: lag, or the old owner deleted it after a hand-off. Only a hub signed by the deterministic
             // successor can move us on; a lag alone changes nothing.
             try await considerTakeover(id, ownerHubMissing: true)
         }
     }
+
+    /// Right after a key change, a missing hub is lag for this long before the takeover check may run.
+    static let movedGrace: TimeInterval = 3600
 
     static func isQuiet(_ box: PublicBox, now: Date) -> Bool {
         now.timeIntervalSince(box.modifiedAt) >= SharedStreakSharing.abandonAfter

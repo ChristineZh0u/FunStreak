@@ -226,6 +226,8 @@ struct AppData: Codable, Equatable {
     var sharedStreaks: [SharedStreak] = []
     /// The move from people-groups to shared streaks (backup, one question, resumable cloud step).
     var groupsMigration: GroupMigrationState?
+    /// P7 clean-up of old CKShare shared streaks: 0 to do, 1 done on this phone, 2 done in iCloud too.
+    var legacySharingCleanup = 0
 
     /// The device owner. A fixed id so the owner is the same person in every group.
     static let meID = UUID(uuidString: "00000000-0000-0000-0000-00000000000E")!
@@ -234,6 +236,7 @@ struct AppData: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case version, habits, groups, results, askedMissedDays, exceptions
         case earnedMilestones, earnedRunStart, savedDays, saveBalance, savesInitialized, sharedStreaks, groupsMigration
+        case legacySharingCleanup
     }
     init() {}
     init(habits: [Habit] = [], groups: [FriendGroup] = [], results: [DayResult] = []) {
@@ -255,6 +258,7 @@ struct AppData: Codable, Equatable {
         savesInitialized = try c.decodeIfPresent(Bool.self, forKey: .savesInitialized) ?? false
         // Absent in files from before shared streaks. One bad entry does not lose the others.
         sharedStreaks = (try? c.decodeIfPresent([Lenient<SharedStreak>].self, forKey: .sharedStreaks))?.compactMap(\.value) ?? []
+        legacySharingCleanup = (try? c.decodeIfPresent(Int.self, forKey: .legacySharingCleanup)) ?? 0
         // Damaged: start over (the backup is written again and the question asked again), and say so in the log (#12).
         do { groupsMigration = try c.decodeIfPresent(GroupMigrationState.self, forKey: .groupsMigration) } catch {
             groupsMigration = nil

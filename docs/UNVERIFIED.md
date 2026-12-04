@@ -76,3 +76,24 @@ do not change, because they only see `SharingBackend`.
 | U53 | `leave(zone:)` of an already-gone share maps to `.zoneNotFound`, and `visibleZones()` drops a left or deleted zone after the next fetch, so the leave check does not keep a group pending forever | `CloudKitBackend.leave`, `LegacyGroupLeaver.leave` | device | modelled |
 | U54 | `FSRecord.payload` as Bytes (List): a one-element `[Data]` saves, syncs through CKSyncEngine to a shared zone and reads back as `[Data]`; plain-Bytes records from before still read | `PayloadField`, `CloudKitBackend.fill` | two phones, CloudKit Production (TestFlight) | unit-tested on CKRecord only, never on real CloudKit |
 | U55 | `funstreak-store/schema-with-share.ckdb` imports in the Console and its `cloudkit.share` field list and grants match what Apple creates (hand-written, fallback for TESTFLIGHT 8c) | CloudKit Console Import Schema | Console, Development only, after an Export Schema backup | not checked |
+
+## Public database (Plan B, docs/PUBLIC_DB_PLAN.md)
+
+Simulator probe on 2026-12-04 (CloudKit Development, iCloud signed in, personal storage full): save, creator ID
+(`__defaultOwner__` on the writer's own phone), query by tag (seen on try 2), query by tag + creator, 900 KB box, delete,
+1 and 6 subscriptions all PASS. Still open:
+
+| # | Assumption | Where it matters | How to check | Today |
+|---|---|---|---|---|
+| U-P1 | A non-creator's update or delete of an `SSBox` record is refused (`permissionFailure`) | every "only my own record" rule | two phones (DEVICE_TEST 9) | fake refuses |
+| U-P2 | Query by `tag` and by `tag` + `___createdBy` works in **Production** after the deploy | invite, hub, member reads | TestFlight (DEVICE_TEST 3) | Development PASS |
+| U-P3 | "Delete all my shared data" finds every record I made (query by creator only) | App Store 5.1.1(v) | device | fake |
+| U-P4 | `CKQuerySubscription` silent pushes arrive on TestFlight builds | quick updates | two phones | Development save PASS, delivery not seen |
+| U-P6 | `creatorUserRecordID` is the same opaque ID on every reader's phone (the writer itself sees `__defaultOwner__`) | owner pinning, roster | two phones | mapped in code |
+| U-P7 | Public writes use no personal iCloud storage (a full iCloud can still share) | the reason for Plan B | device with full iCloud | Development PASS on the sim |
+| U-P8 | `.allKeys` save replaces my existing record without fetching it first | every re-publish | device | fake |
+| U-P9 | Rate limits with 2-9 phones (`requestRateLimited` + retry) | busy groups | two or more phones | mapped to "offline, try again" |
+| U-P10 | The key rotation reaches a phone that was offline for several removes (hubs kept 30 days) | Remove | two phones, one offline | fake |
+| U-P11 | The old CKShare clean-up deletes my `ss-*` zones and leaves accepted ones on a real account | P7 clean-up | a phone with a build-65 streak | fake |
+
+U40, U43-U47 (CKShare shared streaks) no longer apply: that path is removed in P7.

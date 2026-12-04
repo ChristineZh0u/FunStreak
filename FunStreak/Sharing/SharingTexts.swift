@@ -48,6 +48,8 @@ enum SharingTexts {
     static var noInviteLinkInText: String { tr("There is no Fun Streak invite link in what you pasted.") }
     static var inviteLinkGone: String { tr("This invite link does not work any more. Ask for a new one.") }
     static var lostKey: String { tr("This iPhone does not have the key for this shared streak. Ask for a new invite link to join again.") }
+    static var oldInvite: String { tr("This invite is from an older version of Fun Streak. Ask for a new invite link.") }
+    static var legacyFresh: String { tr("Together history with your partners starts fresh on the new sharing. Invite them again.") }
     static var schemaNotReady: String { tr("iCloud setup is not finished for this app version. Please update the app.") }
     static var migrationPendingNote: String {
         tr("It finishes when you are online. A group you started also waits until its oldest member takes it over.")

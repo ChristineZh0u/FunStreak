@@ -12,17 +12,6 @@ enum UITestSeed {
         return repo
     }
 
-    /// `-uiTestJoin`: open the join sheet for a pretend invitation (nothing reaches iCloud: UI tests run without it).
-    static func pendingJoinIfRequested() -> PendingSharedJoin? {
-        guard ProcessInfo.processInfo.arguments.contains("-uiTestJoin") else { return nil }
-        let today = LocalDay(Date(), in: .current)
-        let goal = SharedStreakGoal(name: "Walk", emoji: "🚶", schedule: .daily, startDay: today.adding(-5),
-                                    firstWeekday: Calendar.current.firstWeekday)
-        return PendingSharedJoin(streakID: UUID(), goal: goal, createdDay: today.adding(-5),
-                                 hub: ZoneRef(name: "ss-hub-preview", owner: "owner"), hubURL: URL(string: "https://example.com/share")!,
-                                 creatorUserID: nil)
-    }
-
     private static func data(for name: String) -> AppData {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = .current
         let today = LocalDay(Date(), in: cal.timeZone)

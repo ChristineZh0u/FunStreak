@@ -57,6 +57,8 @@ final class InMemoryPublicDB {
     var queryLag = 0
     /// The next call fails once with this error (rate limit, network).
     var failNext: BackendError?
+    /// `failNext` waits until this many calls have passed (to fail a step in the middle of a sequence).
+    var failAfterCalls = 0
     private let lock = NSRecursiveLock()
 
     init(now: @escaping () -> Date = Date.init) { self.now = now }
@@ -65,7 +67,12 @@ final class InMemoryPublicDB {
 
     fileprivate func locked<T>(_ body: () throws -> T) rethrows -> T { lock.lock(); defer { lock.unlock() }; return try body() }
 
-    fileprivate func takeFailure() throws { if let e = failNext { failNext = nil; throw e } }
+    fileprivate func takeFailure() throws {
+        guard let e = failNext else { return }
+        if failAfterCalls > 0 { failAfterCalls -= 1; return }
+        failNext = nil
+        throw e
+    }
 
     fileprivate func put(_ b: PublicBox, by user: UserID) throws -> PublicBox {
         try locked {

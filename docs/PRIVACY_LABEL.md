@@ -26,3 +26,19 @@ status, and the result's **time zone** (needed for the final-day and sleep rules
 bedtime tap is no longer sent (`updatedAt` is coarsened to the start of the local day). Names are typed by the person,
 never taken from the device name. This is still "Data Not Collected": all of it lives in the sharer's own iCloud and we
 cannot read it. Re-confirm in App Store Connect before release.
+
+
+## Update for Plan B (public database, P7)
+
+Shared streaks now live in the CloudKit **public** database. Everything a phone writes there is sealed on the phone with
+keys only the streak's members hold (ChaChaPoly; keys in iCloud Keychain). What the server and we can see: random tags,
+random record names, the creator's opaque iCloud ID, sizes and times. We cannot read names, habits, check-ins or breaks.
+
+| Data | Where it goes | Can we read it? | Label answer (draft) |
+|---|---|---|---|
+| Shared-streak names, check-ins, breaks, display names | CloudKit public database, end-to-end encrypted | no | not collected |
+| Opaque iCloud user ID of the writer (set by CloudKit) | public database record metadata | yes, but not linkable to a person by us | not collected (Apple's system field, used only to run the feature) |
+
+Draft answer stays **Data Not Collected**, because Apple's definition counts data we can access, and the content is
+end-to-end encrypted. UNVERIFIED: whether App Review treats the opaque creator ID as "User ID". If they ask, answer
+"User ID, App Functionality, not linked to identity for tracking". Re-check if proof photos (P9) ship.

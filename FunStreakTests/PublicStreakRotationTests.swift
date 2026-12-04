@@ -112,6 +112,34 @@ final class PublicStreakRotationTests: XCTestCase {
         XCTAssertEqual(hubs(by: "_a").count, PublicStreakSync.hubsKept, "then only the last 3")
     }
 
+    /// The rotation is three saves (last old hub, new hub, invite). One fails partway; a retry finishes cleanly:
+    /// same key, one hub per generation, and B (who already moved after the first try) is not stranded.
+    func testARotationThatFailsPartwayFinishesCleanlyOnRetry() async throws {
+        for failing in [1, 2] {                               // 1: the new hub fails, 2: the invite fails
+            db = InMemoryPublicDB(now: { self.clock.date })
+            let (a, ps, id) = try await group(["B", "C"])
+            let (b, c) = (ps[0], ps[1])
+            db.failNext = .rateLimited
+            db.failAfterCalls = failing
+            do { try await a.sync.remove(id, user: "_c"); XCTFail("should fail (\(failing))") } catch {}
+            XCTAssertEqual(a.streak(id)?.pub?.generation, 1, "nothing is saved locally on a failed rotation")
+            await converge([b], rounds: 1)                    // B may already have read the last old hub
+            let keyAfterFail = try a.sync.streakKey(id, generation: 2)
+
+            try await a.sync.remove(id, user: "_c")
+            await converge([a, b, c])
+            XCTAssertEqual(try a.sync.streakKey(id, generation: 2), keyAfterFail, "the retry reuses the key")
+            XCTAssertEqual(a.streak(id)?.pub?.generation, 2)
+            XCTAssertNil(a.streak(id)?.pub?.nextHubName)
+            XCTAssertEqual(b.streak(id)?.pub?.generation, 2)
+            XCTAssertEqual(c.streak(id)?.pub?.joinState, .removed)
+            XCTAssertEqual(hubs(by: "_a").count, 2, "one last old hub and one new hub, no stray copy (\(failing))")
+            b.checkIn(b.data.habits[0])
+            await converge([a, b])
+            XCTAssertTrue(sees(a, resultsOf: "_b", id))
+        }
+    }
+
     func testAResetLinkStopsTheOldLinkAndTheNewOneWorks() async throws {
         let (a, ps, id) = try await group(["B"])
         let old = JoinLink.parse(try a.sync.link(id).url)!

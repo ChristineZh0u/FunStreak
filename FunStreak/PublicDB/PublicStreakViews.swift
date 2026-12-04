@@ -50,7 +50,7 @@ struct InviteLinkSheet: View {
                         Button(role: .destructive) { confirmReset = true } label: {
                             Label(tr("Reset invite link"), systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.campfireSecondary)
+                        .buttonStyle(.campfireDestructive)
                         .disabled(resetting)
                         .accessibilityIdentifier("invite-reset")
                         if let resetFailed {

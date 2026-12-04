@@ -61,7 +61,11 @@ struct SharedStreakDetailView: View {
                     if let note = model.publicStateNote(s) {
                         Text(verbatim: note).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     }
-                    if let note = stateNote(st.state) {
+                    if s.legacyFresh == true {
+                        Text(SharingTexts.legacyFresh).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    }
+                    // Waiting for the owner's Yes: only that line (nothing else is true yet).
+                    if s.pub?.joinState != .requested, let note = stateNote(st.state) {
                         Text(verbatim: note).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     }
                 }
@@ -105,7 +109,7 @@ struct SharedStreakDetailView: View {
                         }
                         .accessibilityElement(children: .combine)
                         .contextMenu {
-                            if (s.cloud?.isOwner == true || (s.pub?.isOwner == true && s.pub?.joinState == .joined)), !line.isMe,
+                            if (s.pub?.isOwner == true && s.pub?.joinState == .joined), !line.isMe,
                                let m = s.members.first(where: { $0.memberID == line.id }), m.userID != nil, m.leftDay == nil {
                                 Button(SharingTexts.removeButton, role: .destructive) { removing = m }
                             }
@@ -115,7 +119,7 @@ struct SharedStreakDetailView: View {
                         Text(tr("\(total.done) / \(total.target) check-ins")).font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
-                let runs = model.sharedRules.effectiveLedger(s).suffix(5).reversed()
+                let runs: [SharedPeriodRun] = s.pub?.joinState == .requested ? [] : Array(model.sharedRules.effectiveLedger(s).suffix(5).reversed())
                 if !runs.isEmpty {
                     block(tr("Past periods")) {
                         ForEach(Array(runs.enumerated()), id: \.offset) { _, r in
@@ -146,15 +150,12 @@ struct SharedStreakDetailView: View {
                     }
                 }
                 let canInvite = s.pub.map { $0.isOwner && $0.joinState == .joined }
-                    ?? (s.cloud?.isOwner ?? s.members.contains { $0.memberID == AppData.meID && $0.isCreator })
+                    ?? s.members.contains { $0.memberID == AppData.meID && $0.isCreator }
                 if s.endedDay == nil && canInvite {
                     Button(tr("Invite people")) { invite() }
                         .buttonStyle(.campfireSecondary)
                         .disabled(inviting || model.sharingBusy)
                         .accessibilityIdentifier("shared-invite")
-                    if let names = s.cloud?.invitedNames, !names.isEmpty {
-                        Text(tr("Invited, not joined yet: \(names.joined(separator: ", "))")).font(.caption).foregroundStyle(Theme.textSecondary)
-                    }
                 }
                 // The same rule as groups: Delete when alone, Leave (and End for the owner) with others, Remove from this
                 // phone once it ended. Every one asks Yes/No.
@@ -223,7 +224,7 @@ struct SharedStreakDetailView: View {
         }
     }
 
-    /// Apple's sharing sheet, or an alert saying why it cannot open (no iCloud, or the share failed).
+    /// The invite link sheet, or an alert saying why it cannot open (no iCloud, or the share failed).
     private func invite() {
         inviting = true
         Task {
@@ -231,12 +232,6 @@ struct SharedStreakDetailView: View {
             switch await model.startInvite(sharedStreak: streakID) {
             case .problem(let p): inviteProblem = p
             case .link(let link): inviteLink = InviteLinkItem(link: link)
-            case .sheet(let ctx):
-                let shown = CloudSharingPresenter.present(ctx) { error in
-                    if let error { inviteProblem = AppModel.inviteProblem(StepFailure(step: .sharingSheet, error: error, raw: error)) }
-                    Task { await model.syncGroups(force: true) }
-                }
-                if !shown { inviteProblem = AppModel.inviteProblem(StepFailure(step: .presentSheet, error: BackendError.other("no screen to show the sheet on"))) }
             }
         }
     }

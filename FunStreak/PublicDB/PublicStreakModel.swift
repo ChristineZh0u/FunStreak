@@ -61,6 +61,11 @@ struct PublicShare: Codable, Hashable {
     /// Owner: when each generation was closed by a rotation. A closed hub goes only when it is past the last 3 AND 30
     /// days old, so a phone that missed it can still walk forward instead of seeing "owner hub gone" (takeover).
     var hubClosedAt: [Int: Date] = [:]
+    /// Owner, during a rotation: the next generation's hub record name, saved before any write so a retry after a
+    /// failed save rewrites the same records instead of leaving a second hub behind.
+    var nextHubName: String? = nil
+    /// Member: when I last moved to a new key. A hub not visible yet right after a move is lag, not a gone owner.
+    var generationMovedAt: Date? = nil
     /// When I left (for the 30-day clean-up cap) and when the owner ended it (the hub stays 30 more days).
     var leftAt: Date? = nil
     var endedAt: Date? = nil

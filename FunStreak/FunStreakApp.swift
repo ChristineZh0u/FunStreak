@@ -15,9 +15,7 @@ struct FunStreakApp: App {
     /// A UI-test seed uses an in-memory repository; otherwise the normal on-disk one.
     private static func makeModel() -> AppModel {
         if let repo = UITestSeed.repositoryIfRequested() {
-            let model = AppModel(repository: repo, backend: nil)
-            model.pendingSharedJoin = UITestSeed.pendingJoinIfRequested()
-            return model
+            return AppModel(repository: repo, backend: nil)
         }
         return AppModel(backend: AppBackend.make(), publicStore: AppBackend.makePublic())
     }
@@ -58,14 +56,13 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await model.onBecameActive(); showMissedIfAny() } } }
         .task { await model.onBecameActive(); showMissedIfAny() }
         .onAppear { if tab != 0 && tab != 2 { tab = 0 } }       // an old Groups / History tab choice
-        .sheet(item: $model.pendingSharedJoin) { p in SharedJoinSheet(pending: p).environmentObject(model) }
         .sheet(item: $model.pendingPublicJoin) { p in PublicJoinSheet(pending: p).environmentObject(model) }
         .alert(tr("Could not join"), isPresented: Binding(get: { model.joinError != nil }, set: { if !$0 { model.joinError = nil } })) {
             Button(tr("OK"), role: .cancel) { model.joinError = nil }
         } message: { Text(verbatim: model.joinError ?? "") }
 
         .sheet(isPresented: Binding(get: { migrationShowingResult
-                                        || (model.needsGroupsMigrationAnswer && !migrationDeclined && model.pendingSharedJoin == nil) },
+                                        || (model.needsGroupsMigrationAnswer && !migrationDeclined && model.pendingPublicJoin == nil) },
                                     set: { if !$0 { if !migrationShowingResult { migrationDeclined = true }; migrationShowingResult = false } })) {
             GroupsMigrationSheet(declined: $migrationDeclined, showingResult: $migrationShowingResult).environmentObject(model)
         }
