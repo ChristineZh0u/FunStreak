@@ -43,6 +43,13 @@ There is also a free "Christine Zhou (Personal Team)" `LCHJ78Z78R`. **A free Per
 4. **Product > Archive**. Wait for the Organizer window.
 5. Do **not** archive or run the normal `FunStreak` scheme on a device with this team. It asks for Family Controls and can mark your App ID so that App Store Connect later complains.
 
+Build check (2026-12-04, commit 111739d, unsigned Release archive of **FunStreak-TestFlight**, build 84): archive
+succeeded. The app links no FamilyControls / DeviceActivity / ManagedSettings and has no Monitor extension. Entitlements
+file: CloudKit container, key-value storage, `aps-environment` = development (the App Store / TestFlight export swaps it
+to production from the distribution profile; check Organizer > Validate shows no push warning). Info.plist has
+`NSCameraUsageDescription` (en + zh-Hans in `zh-Hans.lproj/InfoPlist.strings`); no photo-library key is needed
+(PhotosPicker). `PrivacyInfo.xcprivacy` declares Photos or Videos (not linked, no tracking).
+
 ## Step 3. Upload (YOU DO THIS, 10 minutes)
 
 1. In Organizer select the archive > **Distribute App** > **App Store Connect** > **Upload** > leave defaults ("Automatically manage signing") > **Upload**.
