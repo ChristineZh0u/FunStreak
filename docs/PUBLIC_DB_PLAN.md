@@ -429,3 +429,141 @@ Reviews: a separate review of this plan before P0; a code review after P3 and af
 | U-P7 | Public DB writes use no personal iCloud storage (a full iCloud can still create/join) |
 | U-P8 | `.changedKeys` upsert of an existing record by its creator works without fetching it first |
 | U-P9 | Rate-limit behaviour (`requestRateLimited` + `retryAfterSeconds`) with 2-9 phones syncing |
+
+## 14. P9 plan: photo proof on check-in (for review, no code yet)
+
+Scope (user defaults): shared streaks only; optional; at most 1 photo per person per check-in day; camera or library;
+shrunk to about 200 KB; no EXIF or location; sealed with the streak key like every other box; members see it on the
+streak detail and in the check-in row; gone after 30 days. Personal (non-shared) habits get no photos in v1.
+
+### 14.1 Where photos live: a new `photo` Asset field on `SSBox`, one record per photo
+
+| Option | Verdict | Why |
+|---|---|---|
+| `photo` Asset on my existing member record | no | That record is re-saved on every sync with `.allKeys`, so the asset would upload again or be dropped; 30 days of photos would not fit one asset; one expired photo could not be deleted alone. |
+| New `SSPhoto` record type | no | Needs a second type and two more indexes in Development and Production, for no gain over the row below. |
+| **`SSBox` + new `photo` (Asset) field; each photo its own record** | **yes** | One new field, no new index (queries use the `tag` and `___createdBy` indexes that exist). Each photo record is deleted on its own at 30 days. Hub and member queries never see photos, because photos use their own tag (below). |
+
+- Photo tag: `photoTag = HKDF(streakKey, "photo")`, per key generation, like `StreakKey.tag`. A reader finds a
+  person's photos with `query(tag: photoTag, creator: that person)`, the same strong index path as member records.
+- `box` (small, sealed): `PhotoPayload { streakID, signingKey, day, habitID, createdAt, thumb }`. `thumb` is a 160 px
+  JPEG (about 8 KB) so the check-in row shows it without downloading the full photo.
+- `photo` (Asset): the full image, sealed with `Box.seal` (ChaChaPoly, AAD = photo tag + record name + kind `photo` +
+  generation) and padded to the next 16 KB, so the server sees only noise of a rounded size. The file is written sealed
+  to a temp file for `CKAsset(fileURL:)` and removed after the save.
+- My member record lists my photo record names by day (`photos: [LocalDay: String]`, last 30 days). A reader accepts a
+  photo only if it is listed there AND its `signingKey` matches the roster (same forgery rule as member records).
+- Reads are lazy: the row uses `thumb`; the full asset downloads only when someone opens it (`desiredKeys` leaves
+  `photo` out of every query). Decrypted photos are cached in Caches (file protection until first unlock, not in
+  backups) and deleted with the 30-day expiry.
+
+### 14.2 Shrinking and stripping
+
+- Source: `PhotosPicker` (no library permission needed: the picker runs outside the app and hands over only the chosen
+  image) and the camera (`UIImagePickerController`, `.camera`; needs `NSCameraUsageDescription`). Live Photos and videos
+  are refused in v1 (still image only).
+- Draw the pixels into a new bitmap with orientation applied, long edge 1600 px, then encode with ImageIO with **no
+  properties copied**: no EXIF, no GPS, no TIFF/maker data, no depth or Live Photo parts. HEIC when the phone can encode
+  it, else JPEG. Lower the quality in steps (0.8 down to 0.4), then the long edge (1280, 1024) until the file is at most
+  200 KB. A test decodes the result and checks that `kCGImagePropertyGPSDictionary` and `kCGImagePropertyExifDictionary`
+  are absent.
+
+### 14.3 Keys and rotation
+
+- New photos use the current streak key. A removed person never gets the next key, so photos after the removal stay
+  closed to them (they could already see the earlier ones).
+- Change to P6: a member keeps an old generation key **only for opening photos** until that generation's last photo is
+  30 days old, then deletes it. Without this, photos from before a rotation would turn unreadable for everyone at once.
+
+### 14.4 The 30-day delete (honest limit)
+
+- Writer side (the real delete): on every sync my phone deletes my own photo records older than 30 days, and all of them
+  when I leave, am removed, the streak ends, or I use "Delete all my shared data" (that last one already covers every
+  record I made).
+- Owner side: the public database lets only the creator delete a record, so the owner **cannot** delete another
+  person's photo. What the owner side does: readers ignore and un-cache any photo older than 30 days, and the hub never
+  lists one. A photo whose writer deleted the app stays on the server, sealed, until a developer purge. shortcut: no
+  purge job in v1; if orphan photos add up, add a server-to-server job (CloudKit Web Services) that deletes `SSBox`
+  records with a `photo` older than 31 days (needs a QUERYABLE index on modification time; UNVERIFIED U-P14).
+
+### 14.5 Schema change the user makes (Development first, then one deploy)
+
+1. CloudKit Console > container > **Development** > Schema > Record Types > `SSBox` > add field `photo`, type **Asset**.
+   No index. Nothing else changes.
+2. Best done **before** the first `SSBox` deploy (TESTFLIGHT step 9), so Production gets `SSBox` with `tag`, `box`,
+   `photo` and both indexes in one deploy. If `SSBox` is already deployed, deploy again later: adding a field is allowed.
+3. Asset fields cannot change type later; the field stays even if photos are dropped.
+
+### 14.6 Public database quota (estimate)
+
+Apple no longer publishes the public-database free limits. The last published numbers (WWDC 2015) were: asset storage
+10 GB plus 250 MB per active user, database 100 MB plus 10 MB per user, data transfer 2 GB/day plus 50 MB per user.
+UNVERIFIED U-P12: read the real ones in CloudKit Console > Usage before a wide release.
+
+| Per person, per shared streak | Size |
+|---|---|
+| One photo (sealed, padded) | about 208 KB asset + 10 KB box |
+| 30 days kept, 1 a day | about 6.5 MB |
+| Upload per day | about 0.2 MB |
+| Download per day, 8 others all open every full photo | about 1.7 MB (thumbnails only: about 0.1 MB) |
+
+So a person in 3 photo-heavy streaks stores about 20 MB and moves about 5 MB a day at worst: under the old per-user
+allowance (250 MB stored, 50 MB a day). Requests: one extra save per photo and one query per member per sync (the same
+query count as member records today). Guard rails: 1 photo per person per day per streak (the app refuses a second, the
+reader ignores extras), 300 KB hard cap on the sealed asset (readers refuse bigger), 30-day expiry.
+
+### 14.7 Usage strings (en + zh-Hans)
+
+| Key | English | 简体中文 |
+|---|---|---|
+| `NSCameraUsageDescription` | Take a photo to show your check-in to the people in your shared streak. | 拍一张照片，向共同打卡的伙伴展示你的打卡。 |
+
+`NSPhotoLibraryUsageDescription` is not needed: `PhotosPicker` asks for no library access. The add-only key
+`NSPhotoLibraryAddUsageDescription` is not needed either (the app never saves to the library).
+
+### 14.8 Privacy and App Review
+
+- App Privacy label (user decision): add **User Content > Photos or Videos**, purpose **App Functionality**, **not used
+  for tracking**. Note for the user: the photos are end-to-end sealed, so by Apple's wording ("data we can access") the
+  label could stay "Data Not Collected"; declaring them is the safer answer and is what the user chose. Update
+  `docs/PRIVACY_LABEL.md` and the privacy policy page together with the build that ships P9.
+- App Review 1.2 (user-generated content): apps that let people share photos must offer a way to report and block. The
+  streak is invite-only and the owner can already Remove someone, but plan for: "Hide photos from this person" (on this
+  phone) and "Report photo" (sends the developer an email with no photo attached, only the streak's opaque IDs). Needs
+  the user's yes (decision P9-D1).
+- Children (D5): photos raise the bar for a kids' audience. Keep the app out of the Kids category; recheck before release.
+
+### 14.9 UI
+
+- After Complete on a shared-streak habit (Today card, detail, completion banner): an optional "Add photo" button
+  (camera or library). One photo per day; "Change photo" replaces it (deletes the old record) until the day ends.
+- Detail > Everyone: a small thumbnail next to the person's check-in for the shown period; tap opens the full photo.
+- Check-in row (Today card's member list, where it exists): the same thumbnail. Missing or expired: nothing shown.
+- Upload fails (offline, quota): the check-in still counts; the photo waits and retries on the next sync, and the row
+  says "Photo not sent yet".
+
+### 14.10 Milestones and tests
+
+| # | Work | Tests |
+|---|---|---|
+| P9a | `PhotoPrep` (shrink, strip, HEIC/JPEG fallback) | size <= 200 KB; no EXIF/GPS after; orientation kept; huge and tiny inputs |
+| P9b | `PhotoPayload`, photo tag, seal/pad asset, `PublicStore` asset save/fetch (fake + CloudKit) | a removed member cannot open a post-removal photo; a forged photo (wrong signing key or not listed) is ignored; 2nd photo same day ignored; 300 KB cap |
+| P9c | 30-day expiry (writer delete, reader ignore), old-key keep-for-photos, leave/end/delete-all clean-up | expiry at day 31; photos survive a rotation for members; delete-all leaves none of mine |
+| P9d | UI: Add photo (camera + picker), thumbnails, full view, report/hide (if D1 yes), en + zh | UI test with a seeded photo; screenshots light + dark |
+
+### 14.11 Decisions for the user
+
+| # | Question | My default |
+|---|---|---|
+| P9-D1 | Add "Hide photos from this person" and "Report photo" for App Review 1.2? | yes |
+| P9-D2 | Keep the privacy label "Photos" declaration even though photos are end-to-end sealed? | yes (your call already) |
+| P9-D3 | Add the `photo` field now, before the first `SSBox` deploy (one deploy)? | yes |
+
+### 14.12 New UNVERIFIED rows
+
+| # | Assumption |
+|---|---|
+| U-P12 | Current public-database free limits (storage, transfer, requests) cover the 14.6 numbers |
+| U-P13 | A `CKAsset` on a public `SSBox` record saves and fetches with `desiredKeys` leaving it out of queries, and its upload counts against public, not personal, storage |
+| U-P14 | A server-to-server key can query by modification time and delete other users' public records (only for a later purge job) |
+| U-P15 | `PhotosPicker` hands over the image with no library prompt on iOS 17-27, and ImageIO's re-encode drops every metadata block |
