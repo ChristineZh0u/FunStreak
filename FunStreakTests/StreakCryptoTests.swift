@@ -132,6 +132,18 @@ final class StreakCryptoTests: XCTestCase {
         XCTAssertEqual(JoinLink.parse(withSlash), link, "GitHub Pages redirects /j to /j/")
     }
 
+    /// D2: funstreak:// only. A pasted whole message (en or zh) still finds the link.
+    func testAPastedMessageFindsTheLink() {
+        let link = JoinLink(secret: .random(), ownerSigningKey: StreakIdentity.random().signingPublic)
+        XCTAssertEqual(link.url, link.appURL)
+        let en = "Join my shared streak \"Read\" on Fun Streak. Open this link on your iPhone: \(link.url.absoluteString).  Don't have the app yet?"
+        let zh = "加入我在 Fun Streak 上的共同打卡“读书”。在 iPhone 上打开这个链接：\n\(link.url.absoluteString)\n还没有这个 App？"
+        XCTAssertEqual(JoinLink.parse(text: en), link)
+        XCTAssertEqual(JoinLink.parse(text: zh), link)
+        XCTAssertEqual(JoinLink.parse(text: "  \(link.url.absoluteString)  "), link)
+        XCTAssertNil(JoinLink.parse(text: "no link here"))
+    }
+
     func testGarbledOrForeignLinksAreRefused() {
         let good = JoinLink(secret: .random(), ownerSigningKey: StreakIdentity.random().signingPublic).fragment
         for bad in ["https://evil.example/j#\(good)",

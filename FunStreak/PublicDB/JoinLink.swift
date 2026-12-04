@@ -1,10 +1,11 @@
 import Foundation
 
-/// The invite link (plan V2.1, V2.5). It carries the invite secret `Kj` and the owner's signing public key, never the
-/// streak key. Everything secret is in the fragment, which browsers and web servers never send.
-///   https://christinezh0u.github.io/j#v1.<b64url Kj>.<b64url owner signing key>
-///   funstreak://join#v1.<…>.<…>         (fallback, also what the web page's button opens)
-/// shortcut: the universal-link domain needs the user-site repo and an AASA file (D2, not published yet).
+/// The invite link (plan V2.1, D2). It carries the invite secret `Kj` and the owner's signing public key, never the
+/// streak key. Everything secret is in the fragment.
+///   funstreak://join#v1.<b64url Kj>.<b64url owner signing key>      (the only link the app sends, D2)
+/// The `v1.` fragment is versioned and the parser already accepts an https form, so a universal link can be added
+/// later without changing old links. shortcut: no web page/AASA (D2: funstreak:// only); copy/paste covers chat apps
+/// that do not make the link tappable.
 struct JoinLink: Equatable {
     static let webHost = "christinezh0u.github.io"
     static let webPath = "/j"
@@ -14,10 +15,22 @@ struct JoinLink: Equatable {
     var ownerSigningKey: Data
 
     var fragment: String { "v1.\(Self.b64url(secret.raw)).\(Self.b64url(ownerSigningKey))" }
-    var webURL: URL { URL(string: "https://\(Self.webHost)\(Self.webPath)#\(fragment)")! }
+    /// The link the app sends and copies.
+    var url: URL { appURL }
     var appURL: URL { URL(string: "\(Self.scheme)://join#\(fragment)")! }
+    /// Not sent today (D2); kept so a universal link can be turned on later.
+    var webURL: URL { URL(string: "https://\(Self.webHost)\(Self.webPath)#\(fragment)")! }
 
-    /// Accepts the web link (with `/j` or `/j/`) and the app link; anything else is nil.
+    /// Pasted text: the first link in it (people paste the whole message), trimmed.
+    static func parse(text: String) -> JoinLink? {
+        for word in text.split(whereSeparator: { $0.isWhitespace || $0 == "\"" || $0 == "“" || $0 == "”" }) {
+            if let url = URL(string: String(word).trimmingCharacters(in: .punctuationCharacters.subtracting(CharacterSet(charactersIn: "_-")))),
+               let link = parse(url) { return link }
+        }
+        return nil
+    }
+
+    /// Accepts the app link and the (future) web link with `/j` or `/j/`; anything else is nil.
     static func parse(_ url: URL) -> JoinLink? {
         let isWeb = url.scheme == "https" && url.host?.lowercased() == webHost && (url.path == webPath || url.path == webPath + "/")
         let isApp = url.scheme == scheme && url.host == "join" && (url.path.isEmpty || url.path == "/")

@@ -1,8 +1,19 @@
 # Plan B: Shared Streaks on the CloudKit public database
 
 Status: **v2** (review docs/PUBLIC_DB_PLAN_REVIEW.md folded in, all 21 findings accepted). Section V2 below
-**overrides** sections 0-13 wherever they differ. Decisions: D1 owner Yes/No per join request; D2 universal link with
-`funstreak://` fallback, nothing published yet; D3 key rotation in the first public-DB TestFlight.
+**overrides** sections 0-13 wherever they differ. Decisions: D1 owner Yes/No per join request; **D2 decided: `funstreak://` links only** (no universal link, no
+`christinezh0u.github.io` site, no associated-domains entitlement, no AASA; V2.5 and the web parts of P5 are dropped);
+D3 key rotation in the first public-DB TestFlight.
+
+**D2 in practice (replaces V2.5):**
+- Link: `funstreak://join#v1.<b64url Kj>.<b64url owner signing key>`. The `v1.` fragment is versioned and the parser
+  also accepts a future `https://…/j#v1…` form, so a universal link can be added later without breaking old links.
+- The share sheet sends a short message (en / zh-Hans): `Join my shared streak "<name>" on Fun Streak. Open this link
+  on your iPhone: funstreak://join#v1.…  Don't have the app yet? Ask me for the TestFlight invite.`
+- **Copy invite link** button on the streak screen, and **Paste invite link** (Shared Streaks + menu, and Settings):
+  pasting the whole message works (`JoinLink.parse(text:)`), for chat apps that do not make `funstreak://` tappable.
+- No install page: the message tells people to ask for the TestFlight invite; after installing they tap or paste the
+  link again. `CFBundleURLTypes` gets the `funstreak` scheme (P5).
 
 ## V2. Review findings and their fixes
 

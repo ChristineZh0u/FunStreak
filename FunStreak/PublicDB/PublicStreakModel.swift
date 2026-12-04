@@ -1,0 +1,119 @@
+import Foundation
+
+/// Plan B P3 (docs/PUBLIC_DB_PLAN.md V2): what a phone remembers about a public-DB shared streak, and what each record
+/// carries inside its sealed box. Keys are never here: they live in the KeyStore.
+
+/// One person as the owner wrote them into the signed hub.
+struct PublicMember: Codable, Hashable {
+    var userID: UserID          // the server's creator ID of their records
+    var name: String
+    var signingKey: Data
+    var agreementKey: Data
+    var state: RosterState
+    var joinedAt: Date
+    var joinDay: LocalDay
+    var timeZoneID: String
+    var leftDay: LocalDay? = nil
+    var stint: Int = 0
+}
+
+/// A join request the owner has opened and not answered yet.
+struct PublicJoinRequest: Codable, Hashable {
+    var userID: UserID
+    var name: String
+    var signingKey: Data
+    var agreementKey: Data
+    var joinDay: LocalDay
+    var timeZoneID: String
+    var recordName: String
+}
+
+struct PublicShare: Codable, Hashable {
+    enum JoinState: String, Codable { case requested, joined, declined }
+
+    var myUserID: UserID
+    /// Pinned at share/join time: the owner's iCloud ID (creator of the invite) and signing key (from the link).
+    var ownerUserID: UserID
+    var ownerSigningKey: Data
+    var joinTag: String
+    var generation: Int = 1
+    /// The highest signed hub epoch accepted so far. An older or equal epoch from anyone is ignored.
+    var epoch: Int = 0
+    var inviteEpoch: Int = 0
+    var joinState: JoinState
+    var roster: [PublicMember] = []
+    /// Owner only: requests waiting for Yes/No, and the people who got No.
+    var requests: [PublicJoinRequest] = []
+    var declined: [Data] = []
+    /// My record names (random, review finding 5). The owner also has the hub and invite records.
+    var myRecordName: String
+    var hubRecordName: String? = nil
+    var inviteRecordName: String? = nil
+    var requestRecordName: String? = nil
+    /// Hash of what I published last, so an unchanged member record is not sent again.
+    var publishedDigest: String? = nil
+
+    var isOwner: Bool { myUserID == ownerUserID }
+}
+
+/// What a link holder (before approval) may see: only what the owner chose to put in the invite.
+struct PendingPublicJoin: Equatable, Identifiable {
+    var id: UUID { streakID }
+    var streakID: UUID
+    var goal: SharedStreakGoal
+    var createdDay: LocalDay
+    var ownerUserID: UserID
+    var ownerAgreementKey: Data
+    var ownerName: String
+    var link: JoinLink
+}
+
+// MARK: Payloads (inside boxes)
+
+/// The outer shape of every `SSBox.box`. `k` names the kind so a reader knows how to open `body`.
+/// shortcut: the kind is visible (hub vs member vs invite vs request); the plan's metadata note (3.4) covers it.
+struct PublicEnvelope: Codable, Equatable {
+    var k: String
+    var body: Data
+
+    static let invite = "invite", request = "join", hub = "hub", member = "member"
+}
+
+struct InvitePayload: Codable, Equatable {
+    var streakID: String
+    var goal: SharedGoalPayload
+    var ownerAgreementKey: Data
+    var ownerName: String
+    /// The streak key wrapped for each approved joiner, by their signing key (base64url). Only they can open theirs.
+    var wraps: [String: Data] = [:]
+    /// Signing keys (base64url) of people who got No.
+    var declined: [String] = []
+}
+
+struct JoinRequestPayload: Codable, Equatable {
+    var streakID: String
+    var name: String
+    var signingKey: Data
+    var agreementKey: Data
+    var joinDay: LocalDay
+    var timeZoneID: String
+}
+
+struct HubPayload: Codable, Equatable {
+    var streakID: String
+    var goal: SharedGoalPayload
+    var roster: [PublicMember]
+    var periods: PeriodRunsPayload
+    /// The streak key wrapped for every approved member (rotation, P6).
+    var wraps: [String: Data] = [:]
+}
+
+struct MemberPayload: Codable, Equatable {
+    var streakID: String
+    var signingKey: Data
+    var link: StreakLinkPayload
+    var heartbeat: [LocalDay]
+    var results: [ResultPayload]
+    var exceptions: [ExceptionPayload]
+    var leftDay: LocalDay? = nil
+}

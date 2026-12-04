@@ -87,9 +87,14 @@ enum SharedRecordRules {
     static func goal(_ rec: BackendRecord, hub: ZoneRef) -> Goal? {
         guard rec.kind == SharedKind.goal, isOwners(rec, hub: hub),
               let p: SharedGoalPayload = SharedCodec.decode(rec.payload),
-              let id = UUID(uuidString: p.streakID), SharedZones.hub(id) == hub.name, p.ownerUserID == hub.owner,
-              p.schemaVersion >= schemaVersion                                   // an older schema is not a shared-streak goal
+              let id = UUID(uuidString: p.streakID), SharedZones.hub(id) == hub.name, p.ownerUserID == hub.owner
         else { return nil }
+        return goal(p, streakID: id)
+    }
+
+    /// The checks that do not depend on where the goal came from (also used by the public-DB hub, Plan B).
+    static func goal(_ p: SharedGoalPayload, streakID id: UUID) -> Goal? {
+        guard p.streakID == id.uuidString, p.schemaVersion >= schemaVersion else { return nil }   // an older schema is not a shared-streak goal
         // A start far from the creation day is not a real goal.
         guard abs(p.createdDay.days(to: p.startDay)) <= 366 else { return nil }
         let rule = SharedStreakRule.decode(p.rule)
@@ -112,7 +117,12 @@ enum SharedRecordRules {
     /// know (then the local cache is used instead of guessing).
     static func runs(_ rec: BackendRecord, hub: ZoneRef, streakID: UUID) -> [SharedPeriodRun]? {
         guard rec.kind == SharedKind.periods, isOwners(rec, hub: hub),
-              let p: PeriodRunsPayload = SharedCodec.decode(rec.payload), p.streakID == streakID.uuidString else { return nil }
+              let p: PeriodRunsPayload = SharedCodec.decode(rec.payload) else { return nil }
+        return runs(p, streakID: streakID)
+    }
+
+    static func runs(_ p: PeriodRunsPayload, streakID: UUID) -> [SharedPeriodRun]? {
+        guard p.streakID == streakID.uuidString else { return nil }
         var out: [SharedPeriodRun] = []
         for r in p.runs.prefix(maxRuns) {
             // A run of 0 periods is never written by an owner: reject the whole record and use the local cache.
