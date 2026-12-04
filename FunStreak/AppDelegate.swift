@@ -18,6 +18,13 @@ final class ShareSceneDelegate: NSObject, UIWindowSceneDelegate {
     /// (review point 26, UNVERIFIED(U26)).
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         if let metadata = connectionOptions.cloudKitShareMetadata { deliver(metadata) }
+        // A tapped funstreak://join link that launched the app (Plan B, D2).
+        if let url = connectionOptions.urlContexts.first?.url { DispatchQueue.main.async { ShareLinkInbox.shared.url = url } }
+    }
+
+    /// A tapped funstreak://join link while the app runs.
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        if let url = URLContexts.first?.url { DispatchQueue.main.async { ShareLinkInbox.shared.url = url } }
     }
 
     private func deliver(_ metadata: CKShare.Metadata) {
@@ -64,5 +71,12 @@ enum AppBackend {
         let env = ProcessInfo.processInfo
         if env.environment["XCTestConfigurationFilePath"] != nil || env.arguments.contains("-noCloud") { return nil }
         return CloudKitBackend()
+    }
+
+    /// Plan B: the public database, with the same rule as `make()`.
+    static func makePublic() -> PublicStore? {
+        let env = ProcessInfo.processInfo
+        if env.environment["XCTestConfigurationFilePath"] != nil || env.arguments.contains("-noCloud") { return nil }
+        return CloudKitPublicStore()
     }
 }

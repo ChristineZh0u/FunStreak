@@ -59,7 +59,7 @@ final class PublicDBProbeTests: XCTestCase {
     func testAFullRunPassesEveryStepAndCleansUp() async {
         let db = FakeDB()
         let lines = await run(db, tag: "t1")
-        XCTAssertEqual(lines.map(\.step), [.publicSave, .publicDefaultOwner, .publicQuery, .publicCreatorQuery, .publicBigRecord,
+        XCTAssertEqual(lines.map(\.step), [.account, .publicSave, .publicDefaultOwner, .publicQuery, .publicCreatorQuery, .publicBigRecord,
                                              .publicDelete, .publicSubscribe, .publicUnsubscribe, .publicSubscriptionCap, .publicDelete])
         XCTAssertTrue(lines.allSatisfy(\.passed), "\(lines)")
         XCTAssertTrue(db.records.isEmpty, "the record is deleted again")
@@ -70,9 +70,9 @@ final class PublicDBProbeTests: XCTestCase {
         let db = FakeDB()
         db.failSave = CKError(.permissionFailure)
         let lines = await run(db, tag: "t2")
-        XCTAssertEqual(lines.first?.step, .publicSave)
-        XCTAssertEqual(lines.first?.passed, false)
-        XCTAssertTrue(lines.first?.detail.contains("10 permissionFailure") == true, lines.first?.detail ?? "")
+        let save = lines.first { $0.step == .publicSave }
+        XCTAssertEqual(save?.passed, false)
+        XCTAssertTrue(save?.detail.contains("10 permissionFailure") == true, save?.detail ?? "")
         XCTAssertFalse(lines.contains { $0.step == .publicQuery || $0.step == .publicDelete }, "no query or delete without a record")
         XCTAssertTrue(lines.contains { $0.step == .publicSubscribe }, "the subscription is still tried")
     }

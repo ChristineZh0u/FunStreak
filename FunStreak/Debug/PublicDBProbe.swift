@@ -48,11 +48,17 @@ enum PublicDBProbe {
                 lines.append(Line(step: s, passed: true, detail: detail))
                 return true
             } catch {
-                lines.append(Line(step: s, passed: false, detail: CloudErrorReport.oneLine(error)))
+                var detail = CloudErrorReport.oneLine(error)
+                if let ck = CloudErrorReport.ckError(error) { detail += " · " + CloudErrorReport.scrub(ck.localizedDescription) }
+                lines.append(Line(step: s, passed: false, detail: detail))
                 return false
             }
         }
-        let me = try? await myUserID()
+        var me: String?
+        _ = await step(.account) {
+            me = try await myUserID()
+            return "iCloud user ID read (\(me?.prefix(1) == "_" ? "ok" : "unusual form"))"
+        }
         let record = makeRecord(tag: tag, box: Data((0..<64).map { _ in UInt8.random(in: 0...255) }))
         var savedRecord: CKRecord?
         let saved = await step(.publicSave) {

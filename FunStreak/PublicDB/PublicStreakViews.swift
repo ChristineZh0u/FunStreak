@@ -1,0 +1,141 @@
+import SwiftUI
+import UIKit
+
+/// Plan B P5 screens (campfire Theme, en + zh-Hans): the invite link, joining, and pasting a link.
+
+struct InviteLinkItem: Identifiable {
+    let id = UUID()
+    let link: JoinLink
+}
+
+/// Owner: the invite message with its link. Share it with any app, or copy just the link (D2: funstreak:// only).
+struct InviteLinkSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let name: String
+    let link: JoinLink
+    @State private var copied = false
+
+    private var message: String { AppModel.inviteMessage(name: name, link: link) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.l) {
+                    SheetHeader(title: tr("Invite people"),
+                                subtitle: tr("Anyone with this link can ask to join. You say Yes or No to each person."))
+                    CampfireCard {
+                        Text(verbatim: message).font(Theme.Font.body).foregroundStyle(Theme.text).textSelection(.enabled)
+                    }
+                    ShareLink(item: message) { Label(tr("Share invite"), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }
+                        .buttonStyle(.campfirePrimary)
+                        .accessibilityIdentifier("invite-share")
+                    Button {
+                        UIPasteboard.general.string = link.url.absoluteString
+                        copied = true
+                    } label: {
+                        Label(copied ? tr("Link copied") : tr("Copy invite link"), systemImage: copied ? "checkmark" : "doc.on.doc")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.campfireSecondary)
+                    .accessibilityIdentifier("invite-copy")
+                    Text(tr("If the link is not tappable in a chat app, they can copy it and use Settings > Paste invite link."))
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                }
+                .padding(Theme.Space.xl)
+            }
+            .background(Theme.page.ignoresSafeArea())
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
+        }
+        .presentationDetents([.large])
+    }
+}
+
+/// "Join Read Together?": only what the owner put in the invite, the habit to count, then "Ask to join". Nothing of
+/// the streak is readable until the owner says Yes.
+struct PublicJoinSheet: View {
+    @EnvironmentObject private var model: AppModel
+    let pending: PendingPublicJoin
+    @State private var choice: Habit.ID?
+    @State private var makeNew = false
+    @State private var working = false
+
+    private var compatible: [Habit] { model.data.habits.filter { SharedStreakPeriods.isCompatible($0, pending.goal) } }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    SheetHeader(title: "\(pending.goal.emoji) \(pending.goal.name)", subtitle: pending.goal.schedule.summary)
+                    Text(tr("From \(pending.ownerName). They say Yes or No before you are in."))
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                    Text(tr("Everyone keeps their own streak. Together starts at 0 and counts the periods you all complete."))
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                }
+                .campfireRow()
+                Section(tr("Count my check-ins from")) {
+                    ForEach(compatible) { h in
+                        Button { choice = h.id; makeNew = false } label: {
+                            HStack {
+                                Text(verbatim: "\(h.emoji) \(h.name)").foregroundStyle(Theme.text)
+                                Spacer()
+                                if !makeNew && choice == h.id { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
+                            }
+                        }
+                    }
+                    Button { makeNew = true } label: {
+                        HStack {
+                            Text(tr("A new habit")).foregroundStyle(Theme.text)
+                            Spacer()
+                            if makeNew { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
+                        }
+                    }
+                }
+                .campfireRow()
+                Section {
+                    Button(tr("Ask to join")) {
+                        working = true
+                        Task { await model.finishPublicJoin(linking: makeNew ? nil : choice); working = false }
+                    }
+                    .buttonStyle(.campfirePrimary)
+                    .disabled(working || (!makeNew && choice == nil))
+                    .accessibilityIdentifier("public-join")
+                }
+                .listRowBackground(Color.clear)
+            }
+            .campfireScreen()
+            .navigationTitle(tr("Join?"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { model.pendingPublicJoin = nil } } }
+            .onAppear {
+                choice = SharedStreakPeriods.defaultLink(habits: model.data.habits, goal: pending.goal)?.id
+                makeNew = compatible.isEmpty
+            }
+        }
+    }
+}
+
+/// Settings: paste an invite (the whole message is fine), for chat apps that do not make funstreak:// tappable.
+struct PasteInviteSection: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var typed = ""
+
+    var body: some View {
+        Section {
+            PasteButton(payloadType: String.self) { strings in
+                guard let text = strings.first else { return }
+                Task { @MainActor in await model.openPastedInvite(text) }
+            }
+            .accessibilityIdentifier("paste-invite")
+            TextField(tr("Or paste the link here"), text: $typed)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .foregroundStyle(Theme.text)
+                .accessibilityIdentifier("paste-invite-field")
+                .onSubmit { let t = typed; typed = ""; Task { await model.openPastedInvite(t) } }
+        } header: {
+            Text(tr("Paste invite link")).foregroundStyle(Theme.textSecondary)
+        } footer: {
+            Text(tr("Got an invite to a shared streak? Paste the message or the link.")).foregroundStyle(Theme.textSecondary)
+        }
+        .campfireRow()
+    }
+}

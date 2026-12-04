@@ -19,7 +19,7 @@ struct FunStreakApp: App {
             model.pendingSharedJoin = UITestSeed.pendingJoinIfRequested()
             return model
         }
-        return AppModel(backend: AppBackend.make())
+        return AppModel(backend: AppBackend.make(), publicStore: AppBackend.makePublic())
     }
 
     var body: some Scene {
@@ -59,6 +59,11 @@ struct RootView: View {
         .task { await model.onBecameActive(); showMissedIfAny() }
         .onAppear { if tab != 0 && tab != 2 { tab = 0 } }       // an old Groups / History tab choice
         .sheet(item: $model.pendingSharedJoin) { p in SharedJoinSheet(pending: p).environmentObject(model) }
+        .sheet(item: $model.pendingPublicJoin) { p in PublicJoinSheet(pending: p).environmentObject(model) }
+        .alert(tr("Could not join"), isPresented: Binding(get: { model.joinError != nil }, set: { if !$0 { model.joinError = nil } })) {
+            Button(tr("OK"), role: .cancel) { model.joinError = nil }
+        } message: { Text(verbatim: model.joinError ?? "") }
+
         .sheet(isPresented: Binding(get: { migrationShowingResult
                                         || (model.needsGroupsMigrationAnswer && !migrationDeclined && model.pendingSharedJoin == nil) },
                                     set: { if !$0 { if !migrationShowingResult { migrationDeclined = true }; migrationShowingResult = false } })) {
@@ -71,7 +76,8 @@ struct RootView: View {
             // A tapped invitation (iOS already asked "Join?"): accept it, then show the Groups tab.
             ShareLinkInbox.shared.url = nil
             tab = 0                                   // Today opens the group once it is accepted
-            Task { await model.acceptInvite(url: url) }
+            // A funstreak://join link (Plan B, D2) opens the invite; anything else is an old CKShare link.
+            if let link = JoinLink.parse(url) { Task { await model.openJoinLink(link) } } else { Task { await model.acceptInvite(url: url) } }
         }
         .environment(\.locale, (AppLanguage(rawValue: languageRaw) ?? .system).locale)
     }

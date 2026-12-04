@@ -68,7 +68,7 @@ extension AppModel {
         /// The plain-text report "Copy details" copies. No names, emails or phone numbers.
         var details: String? = nil
     }
-    enum InviteStart { case sheet(SharingContext), problem(InviteProblem) }
+    enum InviteStart { case sheet(SharingContext), link(JoinLink), problem(InviteProblem) }
 
     static func inviteProblem(_ error: Error) -> InviteProblem {
         InviteProblem(message: message(for: error), cause: CloudErrorReport.oneLine(error),
@@ -81,6 +81,10 @@ extension AppModel {
         await refreshCloudStatus()
         guard canShare else { return .problem(InviteProblem(message: SharingTexts.inviteNeedsICloud)) }
         sharingError = nil
+        // Old CKShare streaks keep Apple's sheet; everything else uses a public-DB invite link (Plan B).
+        if sharedStreak(id)?.cloud == nil, publicSync != nil {
+            do { return .link(try await publicInviteLink(id)) } catch { return .problem(Self.inviteProblem(error)) }
+        }
         do { return .sheet(try await sharingContext(sharedStreak: id)) } catch { return .problem(Self.inviteProblem(error)) }
     }
 

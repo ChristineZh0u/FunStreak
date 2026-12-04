@@ -34,6 +34,22 @@
         }
       }
     },
+    "%@ did not let you in. You can remove it from this phone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ did not let you in. You can remove it from this phone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 没有同意你加入。你可以把它从这台手机上移除。"
+          }
+        }
+      }
+    },
     "%@ wants to join": {
       "extractionState": "stale",
       "localizations": {
@@ -1171,6 +1187,22 @@
         }
       }
     },
+    "A shared streak can have up to 9 people.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A shared streak can have up to 9 people."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一个共同打卡最多 9 人。"
+          }
+        }
+      }
+    },
     "A week where you hit the target keeps your streak.": {
       "localizations": {
         "en": {
@@ -1351,6 +1383,38 @@
         }
       }
     },
+    "Answer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复"
+          }
+        }
+      }
+    },
+    "Anyone with this link can ask to join. You say Yes or No to each person.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone with this link can ask to join. You say Yes or No to each person."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拿到这个链接的人都可以申请加入。每个人由你决定同意或不同意。"
+          }
+        }
+      }
+    },
     "Approve": {
       "extractionState": "stale",
       "localizations": {
@@ -1397,6 +1461,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "请创建者邀请别人"
+          }
+        }
+      }
+    },
+    "Ask to join": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask to join"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申请加入"
           }
         }
       }
@@ -2031,6 +2111,22 @@
         }
       }
     },
+    "Copy invite link": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy invite link"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制邀请链接"
+          }
+        }
+      }
+    },
     "Could not invite": {
       "localizations": {
         "en": {
@@ -2043,6 +2139,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法邀请"
+          }
+        }
+      }
+    },
+    "Could not join": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not join"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加入"
           }
         }
       }
@@ -2939,6 +3051,22 @@
         }
       }
     },
+    "From %@. They say Yes or No before you are in.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From %@. They say Yes or No before you are in."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 %@。对方同意后你才会加入。"
+          }
+        }
+      }
+    },
     "Fun Streak can check whether you used your phone after bedtime. If you did, the night does not count.": {
       "localizations": {
         "en": {
@@ -3213,6 +3341,22 @@
         }
       }
     },
+    "Got an invite to a shared streak? Paste the message or the link.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got an invite to a shared streak? Paste the message or the link."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收到了共同打卡的邀请？粘贴整条消息或链接即可。"
+          }
+        }
+      }
+    },
     "Group flame": {
       "extractionState": "stale",
       "localizations": {
@@ -3410,6 +3554,22 @@
         }
       }
     },
+    "If the link is not tappable in a chat app, they can copy it and use Settings > Paste invite link.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If the link is not tappable in a chat app, they can copy it and use Settings > Paste invite link."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果聊天 App 里的链接点不开，对方可以复制它，然后用“设置”>“粘贴邀请链接”。"
+          }
+        }
+      }
+    },
     "Inactive": {
       "extractionState": "stale",
       "localizations": {
@@ -3571,6 +3731,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "加入"
+          }
+        }
+      }
+    },
+    "Join my shared streak “%@” on Fun Streak. Open this link on your iPhone: %@  Don't have the app yet? Ask me for the TestFlight invite.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join my shared streak “%@” on Fun Streak. Open this link on your iPhone: %@  Don't have the app yet? Ask me for the TestFlight invite."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来和我一起在 Fun Streak 上做共同打卡“%@”吧。在 iPhone 上打开这个链接：%@  还没有这个 App？问我要 TestFlight 邀请。"
           }
         }
       }
@@ -3836,6 +4012,22 @@
         }
       }
     },
+    "Let %@ join “%@”?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let %@ join “%@”?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 %@ 加入“%@”吗？"
+          }
+        }
+      }
+    },
     "Light your first campfire": {
       "localizations": {
         "en": {
@@ -3864,6 +4056,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用“%@”"
+          }
+        }
+      }
+    },
+    "Link copied": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link copied"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "链接已复制"
           }
         }
       }
@@ -4602,6 +4810,38 @@
         }
       }
     },
+    "Only the owner can do this.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the owner can do this."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有创建者可以这样做。"
+          }
+        }
+      }
+    },
+    "Or paste the link here": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or paste the link here"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "或者把链接粘贴在这里"
+          }
+        }
+      }
+    },
     "Or type your own": {
       "extractionState": "stale",
       "localizations": {
@@ -4647,6 +4887,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "过去的周期"
+          }
+        }
+      }
+    },
+    "Paste invite link": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste invite link"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴邀请链接"
           }
         }
       }
@@ -5370,6 +5626,22 @@
         }
       }
     },
+    "Share invite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share invite"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送邀请"
+          }
+        }
+      }
+    },
     "Share this note with the group": {
       "localizations": {
         "en": {
@@ -5528,6 +5800,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "请在“设置”中登录 iCloud 后再邀请别人。"
+          }
+        }
+      }
+    },
+    "Sign in to iCloud in Settings to join a shared streak.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to iCloud in Settings to join a shared streak."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在“设置”中登录 iCloud 后再加入共同打卡。"
           }
         }
       }
@@ -6002,6 +6290,22 @@
         }
       }
     },
+    "The owner did not let you in.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The owner did not let you in."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建者没有同意你加入。"
+          }
+        }
+      }
+    },
     "The owner removed your invitation.": {
       "extractionState": "stale",
       "localizations": {
@@ -6015,6 +6319,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "创建者取消了你的邀请。"
+          }
+        }
+      }
+    },
+    "There is no Fun Streak invite link in what you pasted.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no Fun Streak invite link in what you pasted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你粘贴的内容里没有 Fun Streak 邀请链接。"
           }
         }
       }
@@ -6083,6 +6403,22 @@
         }
       }
     },
+    "This iPhone does not have the key for this shared streak. Ask for a new invite link to join again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This iPhone does not have the key for this shared streak. Ask for a new invite link to join again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 没有这个共同打卡的密钥。请要一个新的邀请链接重新加入。"
+          }
+        }
+      }
+    },
     "This invitation is for someone else. Ask the group owner to invite you.": {
       "localizations": {
         "en": {
@@ -6095,6 +6431,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "这个邀请是发给别人的。请让小组创建者邀请你。"
+          }
+        }
+      }
+    },
+    "This invite link does not work any more. Ask for a new one.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite link does not work any more. Ask for a new one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个邀请链接已经失效。请向对方要一个新的。"
           }
         }
       }
@@ -6550,6 +6902,22 @@
         }
       }
     },
+    "Waiting for %@ to let you in.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for %@ to let you in."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待 %@ 同意你加入。"
+          }
+        }
+      }
+    },
     "Waiting for others to join": {
       "localizations": {
         "en": {
@@ -6594,6 +6962,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "起床时间"
+          }
+        }
+      }
+    },
+    "Wants to join": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wants to join"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "想要加入"
           }
         }
       }
@@ -6707,6 +7091,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "你已经在这个小组里了。"
+          }
+        }
+      }
+    },
+    "You are already in this shared streak.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You are already in this shared streak."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已经在这个共同打卡里了。"
           }
         }
       }
@@ -7007,6 +7407,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "你已被移出这个小组。"
+          }
+        }
+      }
+    },
+    "You were taken out of this shared streak. Your own habit and streak stay.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You were taken out of this shared streak. Your own habit and streak stay."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已被移出这个共同打卡。你自己的习惯和连续记录都保留。"
           }
         }
       }
@@ -7393,6 +7809,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "待批准"
+          }
+        }
+      }
+    },
+    "the owner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the owner"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建者"
           }
         }
       }

@@ -29,6 +29,10 @@ extension AppModel {
     }
 
     func startSharing() {
+        if let publicStore {
+            publicSync = PublicStreakSync(store: publicStore, local: self, keys: keyStore, now: { [weak self] in self?.currentTime ?? Date() },
+                                          timeZone: Calendar.current.timeZone, displayName: { [weak self] in self?.displayName ?? "Friend" })
+        }
         guard let backend else { return }
         sharedSharing = SharedStreakSharing(backend: backend, store: self, now: { [weak self] in self?.currentTime ?? Date() },
                                             timeZone: Calendar.current.timeZone, displayName: { [weak self] in self?.displayName ?? "Friend" })
@@ -54,7 +58,12 @@ extension AppModel {
 
     @MainActor
     func refreshCloudStatus() async {
-        guard let backend else { cloudStatus = .unavailable; return }
+        guard let backend else {
+            // Public DB only (tests): signed in when the store knows a user.
+            if let publicStore { cloudStatus = (try? await publicStore.currentUser()) != nil ? .available : .noAccount }
+            else { cloudStatus = .unavailable }
+            return
+        }
         switch await backend.accountStatus() {
         case .available: cloudStatus = .available
         case .noAccount: cloudStatus = .noAccount
@@ -81,9 +90,10 @@ extension AppModel {
     /// Fetches, acts on what others wrote, publishes mine. Skips quickly if it just ran, so our own writes do not loop.
     @MainActor
     func syncGroups(force: Bool = false) async {
-        guard let shared = sharedSharing, data.sharedStreaks.contains(where: { $0.cloud != nil }) else { return }
-        if sharingBusy { return }
         if !force, let last = lastSyncAt, currentTime.timeIntervalSince(last) < 2 { return }
+        if !sharingBusy { await syncPublicStreaks() }                    // Plan B streaks (public DB)
+        guard let shared = sharedSharing, data.sharedStreaks.contains(where: { $0.cloud != nil }) else { lastSyncAt = currentTime; refresh(); return }
+        if sharingBusy { return }
         sharingBusy = true
         defer { sharingBusy = false; lastSyncAt = currentTime }
         do {
@@ -101,7 +111,7 @@ extension AppModel {
 
     /// After a local change, send it soon (not on every tap).
     func scheduleSharingSync() {
-        guard sharedSharing != nil, data.sharedStreaks.contains(where: { $0.cloud != nil }) else { return }
+        guard (sharedSharing != nil && data.sharedStreaks.contains(where: { $0.cloud != nil })) || (publicSync != nil && hasPublicStreaks) else { return }
         syncTask?.cancel()
         syncTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(1.5))
@@ -141,6 +151,12 @@ extension AppModel {
             return tr("This link does not work any more. Ask for a new one.")
         case BackendError.lookupFailed:
             return tr("This person isn't using iCloud with that email or phone. Try another one.")
+        case PublicSyncError.inviteNotFound: return SharingTexts.inviteLinkGone
+        case PublicSyncError.alreadyMember: return tr("You are already in this shared streak.")
+        case PublicSyncError.full: return tr("A shared streak can have up to 9 people.")
+        case PublicSyncError.declined: return tr("The owner did not let you in.")
+        case PublicSyncError.noKeys: return SharingTexts.lostKey
+        case PublicSyncError.notOwner: return tr("Only the owner can do this.")
         case SharingError.groupFull: return tr("A group can have up to 20 people.")
         case SharingError.notOwner: return tr("Only the group owner can invite people.")
         case SharingError.alreadyInGroup: return tr("You are already in this group.")
@@ -164,6 +180,7 @@ extension AppModel {
     /// database for this app. My habits and their history stay.
     @MainActor
     func deleteAllSharedData() async {
+        if let ps = publicSync { await withSharingGate { try? await ps.deleteAllMyData() } }
         guard let shared = sharedSharing, let backend else { return }
         await withSharingGate {
             for s in data.sharedStreaks where s.cloud != nil { try? await shared.leave(s.id) }
@@ -172,5 +189,5 @@ extension AppModel {
     }
 
     /// Everything the Groups tab needs to know before it offers sharing.
-    var canShare: Bool { backend != nil && cloudStatus == .available }
+    var canShare: Bool { (backend != nil || publicStore != nil) && cloudStatus == .available }
 }

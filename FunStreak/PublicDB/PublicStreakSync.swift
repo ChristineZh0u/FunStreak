@@ -184,7 +184,8 @@ final class PublicStreakSync {
         let member = SharedStreakMember(memberID: AppData.meID, userID: me, name: displayName(), habitID: habit, joinDay: joinDay,
                                         timeZoneID: timeZone.identifier, heartbeatDays: [joinDay])
         var s = SharedStreak(id: p.streakID, goal: p.goal, members: [member], createdDay: p.createdDay)
-        s.pub = PublicShare(myUserID: me, ownerUserID: p.ownerUserID, ownerSigningKey: p.link.ownerSigningKey, joinTag: joinTag,
+        s.pub = PublicShare(myUserID: me, ownerUserID: p.ownerUserID, ownerSigningKey: p.link.ownerSigningKey, ownerName: p.ownerName,
+                            joinTag: joinTag,
                             joinState: .requested, myRecordName: Self.newRecordName(), requestRecordName: recordName)
         local.update { d in
             d.sharedStreaks.removeAll { $0.id == p.streakID }            // an old copy from an earlier stay

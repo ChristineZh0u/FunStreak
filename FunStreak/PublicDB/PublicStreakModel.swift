@@ -37,6 +37,8 @@ struct PublicShare: Codable, Hashable {
     /// Pinned at share/join time: the owner's iCloud ID (creator of the invite) and signing key (from the link).
     var ownerUserID: UserID
     var ownerSigningKey: Data
+    /// The owner's name from the invite, for "Waiting for Sam to let you in" before the hub is readable.
+    var ownerName: String? = nil
     var joinTag: String
     var generation: Int = 1
     /// The highest signed hub epoch accepted so far. An older or equal epoch from anyone is ignored.

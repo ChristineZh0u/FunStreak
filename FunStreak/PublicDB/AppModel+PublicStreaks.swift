@@ -1,0 +1,95 @@
+import Foundation
+
+/// Plan B P5: the app side of public-DB shared streaks (docs/PUBLIC_DB_PLAN.md, D1-D3). New shares go to the public
+/// database; streaks from the old CKShare builds keep their old path until the clean-up milestone (P7).
+extension AppModel {
+    /// The invite text the share sheet sends (D2: funstreak:// only, so it says what to do without the app).
+    static func inviteMessage(name: String, link: JoinLink) -> String {
+        let url = link.url.absoluteString
+        return tr("Join my shared streak “\(name)” on Fun Streak. Open this link on your iPhone: \(url)  Don't have the app yet? Ask me for the TestFlight invite.")
+    }
+
+    var hasPublicStreaks: Bool { data.sharedStreaks.contains { $0.pub != nil } }
+
+    /// An invite link from a tap (funstreak://) or a paste: open the invite and show the join sheet.
+    @MainActor
+    func openJoinLink(_ link: JoinLink) async {
+        guard let ps = publicSync else { joinError = SharingTexts.joinNeedsICloud; return }
+        await refreshCloudStatus()
+        guard canShare else { joinError = SharingTexts.joinNeedsICloud; return }
+        do {
+            pendingPublicJoin = try await ps.openInvite(link)
+            joinError = nil
+        } catch {
+            joinError = Self.message(for: error)
+        }
+    }
+
+    /// Pasted text (the whole message is fine). False when there is no invite link in it.
+    @MainActor
+    @discardableResult
+    func openPastedInvite(_ text: String) async -> Bool {
+        guard let link = JoinLink.parse(text: text) else { joinError = SharingTexts.noInviteLinkInText; return false }
+        await openJoinLink(link)
+        return true
+    }
+
+    /// The join sheet's answer: ask the owner, counting this habit (or a new one made from the goal).
+    @MainActor
+    func finishPublicJoin(linking habit: Habit.ID?) async {
+        guard let p = pendingPublicJoin, let ps = publicSync else { return }
+        let id: Habit.ID
+        if let habit { id = habit } else {
+            let h = Habit(name: p.goal.name, emoji: p.goal.emoji, schedule: p.goal.schedule)
+            upsertHabit(h)
+            id = h.id
+        }
+        do {
+            try await withSharingGate { try await ps.requestJoin(p, habit: id) }
+            pendingPublicJoin = nil
+            openSharedID = p.streakID
+            joinError = nil
+        } catch { joinError = Self.message(for: error) }
+    }
+
+    /// Owner: Yes or No to one join request (D1).
+    @MainActor
+    func answerJoinRequest(_ id: UUID, user: UserID, yes: Bool) async {
+        guard let ps = publicSync else { return }
+        do { try await withSharingGate { try await ps.answer(id, request: user, yes: yes) }; sharingError = nil }
+        catch { sharingError = Self.message(for: error) }
+    }
+
+    /// Owner: the link to share (puts the streak on the public DB first if needed).
+    @MainActor
+    func publicInviteLink(_ id: UUID) async throws -> JoinLink {
+        guard let ps = publicSync else { throw StepFailure(step: .account, error: BackendError.notSignedIn) }
+        if sharedStreak(id)?.pub == nil { try await withSharingGate { try await ps.share(id) } }
+        return try ps.link(id)
+    }
+
+    /// Reconcile every public-DB streak (called from `syncGroups`).
+    @MainActor
+    func syncPublicStreaks() async {
+        guard let ps = publicSync, hasPublicStreaks else { return }
+        let failures = await withSharingGate { await ps.reconcileAll() }
+        let real = failures.values.first { e in
+            if let b = e as? BackendError { return !b.isTransient && b != .notSignedIn }
+            if let s = e as? StepFailure, let b = s.error as? BackendError { return !b.isTransient && b != .notSignedIn }
+            return true
+        }
+        if let real { sharingError = Self.message(for: real) }
+    }
+
+    /// What the detail screen says about my place in a public-DB streak, or nil when I am simply in.
+    func publicStateNote(_ s: SharedStreak) -> String? {
+        guard let pub = s.pub else { return nil }
+        let owner = s.members.first { $0.userID == pub.ownerUserID }?.name ?? pub.ownerName ?? tr("the owner")
+        switch pub.joinState {
+        case .requested: return tr("Waiting for \(owner) to let you in.")
+        case .declined: return tr("\(owner) did not let you in. You can remove it from this phone.")
+        case .removed: return tr("You were taken out of this shared streak. Your own habit and streak stay.")
+        case .leaving, .joined, .ended: return nil
+        }
+    }
+}

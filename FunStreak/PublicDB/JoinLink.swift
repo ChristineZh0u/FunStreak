@@ -28,9 +28,16 @@ struct JoinLink: Equatable {
 
     /// Pasted text: the first link in it (people paste the whole message), trimmed.
     static func parse(text: String) -> JoinLink? {
-        for word in text.split(whereSeparator: { $0.isWhitespace || $0 == "\"" || $0 == "“" || $0 == "”" }) {
-            if let url = URL(string: String(word).trimmingCharacters(in: .punctuationCharacters.subtracting(CharacterSet(charactersIn: "_-")))),
-               let link = parse(url) { return link }
+        // Find each link start, wherever it is (Chinese text puts "：" right before it, with no space).
+        for prefix in ["\(scheme)://", "https://"] {
+            var rest = text[...]
+            while let r = rest.range(of: prefix, options: .caseInsensitive) {
+                let tail = rest[r.lowerBound...]
+                let end = tail.firstIndex { $0.isWhitespace || "\"“”'‘’<>（）()，。！？、".contains($0) } ?? tail.endIndex
+                let candidate = String(tail[..<end]).trimmingCharacters(in: .punctuationCharacters.subtracting(CharacterSet(charactersIn: "_-")))
+                if let url = URL(string: candidate), let link = parse(url) { return link }
+                rest = rest[r.upperBound...]
+            }
         }
         return nil
     }

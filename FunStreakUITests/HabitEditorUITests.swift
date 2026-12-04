@@ -188,6 +188,36 @@ final class SharedStreakUITests: XCTestCase {
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch.exists)
     }
 
+    /// Plan B (D2): Settings > Paste invite link. Text without a link says so; a link without iCloud says sign in.
+    func testPastingAnInviteLinkInSettings() throws {
+        XCTAssertTrue(app.tabBars.buttons["Settings"].tapUntil { app.navigationBars["Settings"].exists })
+        let field = app.textFields["paste-invite-field"]
+        for _ in 0..<8 where !field.exists || !field.isHittable { app.swipeUp() }
+        if !field.exists { print("TREE", app.debugDescription) }
+        XCTAssertTrue(field.waitUntilHittable(), "no paste field")
+        field.tap()
+        field.typeText("hello\n")
+        let alert = app.alerts["Could not join"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts["There is no Fun Streak invite link in what you pasted."].exists)
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(alert.waitUntilGone(timeout: 5))
+        // The `-selectedTab 0` launch argument wins over the saved tab when the root redraws (test-only), so go back.
+        if !field.waitForExistence(timeout: 2) {
+            app.tabBars.buttons["Settings"].tap()
+            for _ in 0..<8 where !field.exists || !field.isHittable { app.swipeUp() }
+        }
+        XCTAssertTrue(field.waitUntilHittable(), "no paste field")
+        field.tap()
+        field.typeText("Open this: funstreak://join#v1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.X2E\n")
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts["Sign in to iCloud in Settings to join a shared streak."].exists)
+        if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
+            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/paste-invite-no-icloud.png"))
+        }
+        alert.buttons["OK"].tap()
+    }
+
     /// Without iCloud, "Invite people" shows why instead of doing nothing.
     func testInviteWithoutICloudShowsTheSignInAlert() throws {
         app.terminate()

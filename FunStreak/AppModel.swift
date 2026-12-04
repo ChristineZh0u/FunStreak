@@ -19,6 +19,14 @@ final class AppModel: ObservableObject, LocalStore {
     var sharedSharing: SharedStreakSharing?
     /// An accepted shared-streak invitation waiting for the join sheet (pick or create the habit to link).
     @Published var pendingSharedJoin: PendingSharedJoin?
+    /// Plan B: shared streaks on the CloudKit public database (docs/PUBLIC_DB_PLAN.md). Nil without iCloud.
+    let publicStore: PublicStore?
+    let keyStore: KeyStore
+    var publicSync: PublicStreakSync?
+    /// An opened invite link waiting for the join sheet (Plan B).
+    @Published var pendingPublicJoin: PendingPublicJoin?
+    /// Why opening, pasting or joining an invite did not work. Shown as an alert by the root view.
+    @Published var joinError: String?
     @Published var cloudStatus: CloudStatus = .unknown
     @Published var sharingBusy = false
     @Published var sharingError: String?
@@ -35,8 +43,12 @@ final class AppModel: ObservableObject, LocalStore {
          nightStore: SleepNightStore = AppGroupNightStore(),
          screenTime: ScreenTimeMonitoring = DeviceActivityScreenTime(),
          now: @escaping () -> Date = Date.init,
-         backend: SharingBackend? = nil) {
+         backend: SharingBackend? = nil,
+         publicStore: PublicStore? = nil,
+         keyStore: KeyStore = KeychainKeyStore()) {
         self.backend = backend
+        self.publicStore = publicStore
+        self.keyStore = keyStore
         self.repository = repository
         self.calculator = calculator
         self.nightStore = nightStore

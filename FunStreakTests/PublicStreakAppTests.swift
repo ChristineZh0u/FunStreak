@@ -1,0 +1,84 @@
+import XCTest
+@testable import FunStreak
+
+/// Plan B P5: the app glue. Two AppModels on one fake public DB: invite message, paste, ask to join, Yes, both agree.
+@MainActor
+final class PublicStreakAppTests: XCTestCase {
+    private var now = Date(timeIntervalSince1970: 1_800_000_000)
+    private var db: InMemoryPublicDB!
+    override func setUp() { db = InMemoryPublicDB(now: { self.now }) }
+
+    private func model(_ user: UserID?, habits: [Habit] = []) -> AppModel {
+        let repo = InMemoryRepository()
+        try? repo.save(AppData(habits: habits, groups: [], results: []))
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        return AppModel(repository: repo, calculator: StreakCalculator(calendar: c), nightStore: InMemoryNightStore(),
+                        screenTime: NoScreenTime(), now: { self.now }, backend: nil,
+                        publicStore: db.store(for: user), keyStore: InMemoryKeyStore())
+    }
+
+    func testTheInviteMessageCarriesAPasteableLink() {
+        let link = JoinLink(secret: .random(), ownerSigningKey: StreakIdentity.random().signingPublic, ownerUserID: "_a")
+        let text = AppModel.inviteMessage(name: "读书", link: link)
+        XCTAssertTrue(text.contains(link.url.absoluteString))
+        XCTAssertTrue(text.contains("读书"))
+        XCTAssertEqual(JoinLink.parse(text: text), link, "pasting the whole message works")
+        XCTAssertFalse(text.contains("https://"), "D2: funstreak:// only")
+    }
+
+    func testInviteAskYesAndBothPhonesAgree() async throws {
+        let readA = Habit(name: "Read", emoji: "📖"), readB = Habit(name: "Read", emoji: "📖")
+        let a = model("_a", habits: [readA]), b = model("_b", habits: [readB])
+        let s = try XCTUnwrap(a.createSharedStreak(habit: readA.id, startDay: a.todayKey))
+        guard case .link(let link) = await a.startInvite(sharedStreak: s.id) else { return XCTFail("no link") }
+        XCTAssertEqual(link.ownerUserID, "_a")
+
+        let opened = await b.openPastedInvite("Join my shared streak \"Read\"… \(link.url.absoluteString) Don't have the app yet?")
+        XCTAssertTrue(opened)
+        XCTAssertNil(b.joinError)
+        XCTAssertEqual(b.pendingPublicJoin?.goal.name, "Read")
+        await b.finishPublicJoin(linking: readB.id)
+        XCTAssertNil(b.pendingPublicJoin)
+        XCTAssertEqual(b.sharedStreak(s.id)?.pub?.joinState, .requested)
+        XCTAssertNotNil(b.publicStateNote(b.sharedStreak(s.id)!), "Waiting for A to let you in")
+
+        await a.syncGroups(force: true)
+        XCTAssertEqual(a.sharedStreak(s.id)?.pub?.requests.map(\.userID), ["_b"])
+        await a.answerJoinRequest(s.id, user: "_b", yes: true)
+        await b.syncGroups(force: true)
+        await a.syncGroups(force: true)
+        XCTAssertEqual(b.sharedStreak(s.id)?.pub?.joinState, .joined)
+        XCTAssertEqual(a.sharedStreak(s.id)?.members.count, 2)
+        XCTAssertEqual(b.sharedStreak(s.id)?.members.count, 2)
+        XCTAssertEqual(a.sharedActions(a.sharedStreak(s.id)!), [.leave, .end], "owner with others: Leave and End")
+    }
+
+    func testPastingTextWithoutALinkSaysSo() async {
+        let b = model("_b")
+        let opened = await b.openPastedInvite("hello there")
+        XCTAssertFalse(opened)
+        XCTAssertEqual(b.joinError, SharingTexts.noInviteLinkInText)
+    }
+
+    func testJoiningSignedOutSaysSignIn() async {
+        let b = model(nil)
+        let link = JoinLink(secret: .random(), ownerSigningKey: StreakIdentity.random().signingPublic, ownerUserID: "_a")
+        await b.openJoinLink(link)
+        XCTAssertEqual(b.joinError, SharingTexts.joinNeedsICloud)
+        XCTAssertNil(b.pendingPublicJoin)
+    }
+
+    func testALeaverIsHiddenFromToday() async throws {
+        let readA = Habit(name: "Read", emoji: "📖"), readB = Habit(name: "Read", emoji: "📖")
+        let a = model("_a", habits: [readA]), b = model("_b", habits: [readB])
+        let s = try XCTUnwrap(a.createSharedStreak(habit: readA.id, startDay: a.todayKey))
+        guard case .link(let link) = await a.startInvite(sharedStreak: s.id) else { return XCTFail() }
+        await b.openJoinLink(link)
+        await b.finishPublicJoin(linking: readB.id)
+        await a.syncGroups(force: true)
+        await a.answerJoinRequest(s.id, user: "_b", yes: true)
+        await b.syncGroups(force: true)
+        await b.leaveSharedStreak(s.id)
+        XCTAssertFalse(b.todaySharedStreaks.contains { $0.id == s.id }, "out of sight while the leave finishes")
+    }
+}

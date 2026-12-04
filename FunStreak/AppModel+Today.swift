@@ -14,7 +14,7 @@ extension AppModel: TodayModeling {
     var todayNow: Date { currentTime }
     var todayCalendar: Calendar { calendar }
     var todayDisplayName: String? { hasChosenName ? displayName : nil }
-    var todaySharedStreaks: [SharedStreak] { data.sharedStreaks }
+    var todaySharedStreaks: [SharedStreak] { data.sharedStreaks.filter { $0.pub?.joinState != .leaving } }   // a leaver waits out of sight
 
     /// Due today: the schedule says the day (or night, for sleep) is due. Times-per-period is always "due".
     func isDueToday(habit: Habit.ID) -> Bool {

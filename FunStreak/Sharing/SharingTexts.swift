@@ -43,6 +43,11 @@ enum SharingTexts {
         tr("Your iCloud storage is full. Free up a little space in Settings > [your name] > iCloud, then try again.")
     }
     static var copyDetails: String { tr("Copy details") }
+    static var joinNeedsICloud: String { tr("Sign in to iCloud in Settings to join a shared streak.") }
+    static func joinQuestion(_ person: String, _ streak: String) -> String { tr("Let \(person) join “\(streak)”?") }
+    static var noInviteLinkInText: String { tr("There is no Fun Streak invite link in what you pasted.") }
+    static var inviteLinkGone: String { tr("This invite link does not work any more. Ask for a new one.") }
+    static var lostKey: String { tr("This iPhone does not have the key for this shared streak. Ask for a new invite link to join again.") }
     static var schemaNotReady: String { tr("iCloud setup is not finished for this app version. Please update the app.") }
     static var migrationPendingNote: String {
         tr("It finishes when you are online. A group you started also waits until its oldest member takes it over.")

@@ -25,6 +25,8 @@ struct SharedStreakDetailView: View {
     @State private var removing: SharedStreakMember?
     @State private var inviting = false
     @State private var inviteProblem: AppModel.InviteProblem?
+    @State private var inviteLink: InviteLinkItem?
+    @State private var answering: PublicJoinRequest?
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 44
 
     var body: some View {
@@ -55,6 +57,9 @@ struct SharedStreakDetailView: View {
                     Text(tr("Goal: \(s.goal.schedule.summary)")).font(.subheadline).foregroundStyle(Theme.textSecondary)
                     if let p = st.currentPeriod?.period, p.start != p.end {
                         Text(verbatim: dates(p)).font(.caption).foregroundStyle(Theme.textSecondary)
+                    }
+                    if let note = model.publicStateNote(s) {
+                        Text(verbatim: note).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     }
                     if let note = stateNote(st.state) {
                         Text(verbatim: note).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
@@ -100,7 +105,8 @@ struct SharedStreakDetailView: View {
                         }
                         .accessibilityElement(children: .combine)
                         .contextMenu {
-                            if s.cloud?.isOwner == true, !line.isMe, let m = s.members.first(where: { $0.memberID == line.id }), m.userID != nil {
+                            if (s.cloud?.isOwner == true || (s.pub?.isOwner == true && s.pub?.joinState == .joined)), !line.isMe,
+                               let m = s.members.first(where: { $0.memberID == line.id }), m.userID != nil, m.leftDay == nil {
                                 Button(SharingTexts.removeButton, role: .destructive) { removing = m }
                             }
                         }
@@ -124,7 +130,24 @@ struct SharedStreakDetailView: View {
                 }
                 // The owner (or the creator before it is shared) invites with Apple's sharing sheet.
                 // It is never greyed out for iCloud: a tap always does something (the sheet, or why not).
-                if s.endedDay == nil && (s.cloud?.isOwner ?? s.members.contains { $0.memberID == AppData.meID && $0.isCreator }) {
+                // Owner: join requests, each one Yes/No (D1).
+                if let pub = s.pub, pub.isOwner, pub.joinState == .joined, !pub.requests.isEmpty {
+                    block(tr("Wants to join")) {
+                        ForEach(pub.requests, id: \.userID) { r in
+                            Button { answering = r } label: {
+                                HStack {
+                                    Text(verbatim: r.name.isEmpty ? tr("Friend") : r.name).foregroundStyle(Theme.text)
+                                    Spacer()
+                                    Text(tr("Answer")).foregroundStyle(Theme.accent)
+                                }
+                            }
+                            .accessibilityIdentifier("join-request")
+                        }
+                    }
+                }
+                let canInvite = s.pub.map { $0.isOwner && $0.joinState == .joined }
+                    ?? (s.cloud?.isOwner ?? s.members.contains { $0.memberID == AppData.meID && $0.isCreator })
+                if s.endedDay == nil && canInvite {
                     Button(tr("Invite people")) { invite() }
                         .buttonStyle(.campfireSecondary)
                         .disabled(inviting || model.sharingBusy)
@@ -149,6 +172,19 @@ struct SharedStreakDetailView: View {
         // Room below the last button, so it scrolls fully clear of the floating tab bar.
         .contentMargins(.bottom, 72, for: .scrollContent)
         .navigationTitle(s.goal.name)
+        .sheet(item: $inviteLink) { item in InviteLinkSheet(name: s.goal.name, link: item.link).environmentObject(model) }
+        .alert(answering.map { SharingTexts.joinQuestion($0.name.isEmpty ? tr("Friend") : $0.name, s.goal.name) } ?? "",
+               isPresented: Binding(get: { answering != nil }, set: { if !$0 { answering = nil } })) {
+            Button(SharingTexts.yes) {
+                if let r = answering { Task { await model.answerJoinRequest(streakID, user: r.userID, yes: true) } }
+                answering = nil
+            }
+            Button(SharingTexts.no, role: .destructive) {
+                if let r = answering { Task { await model.answerJoinRequest(streakID, user: r.userID, yes: false) } }
+                answering = nil
+            }
+            Button(tr("Not now"), role: .cancel) { answering = nil }
+        }
         .alert(SharingTexts.inviteFailedTitle, isPresented: Binding(get: { inviteProblem != nil }, set: { if !$0 { inviteProblem = nil } })) {
             if let details = inviteProblem?.details {
                 Button(SharingTexts.copyDetails) { UIPasteboard.general.string = details; inviteProblem = nil }
@@ -194,6 +230,7 @@ struct SharedStreakDetailView: View {
             defer { inviting = false }
             switch await model.startInvite(sharedStreak: streakID) {
             case .problem(let p): inviteProblem = p
+            case .link(let link): inviteLink = InviteLinkItem(link: link)
             case .sheet(let ctx):
                 let shown = CloudSharingPresenter.present(ctx) { error in
                     if let error { inviteProblem = AppModel.inviteProblem(StepFailure(step: .sharingSheet, error: error, raw: error)) }
