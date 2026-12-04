@@ -169,7 +169,8 @@ enum Limits {
     /// Trims a shown string: strips control and bidi-override characters, then caps the length.
     static func clean(_ text: String, max: Int) -> String {
         let stripped = text.unicodeScalars.filter { s in
-            !(s.properties.isBidiControl || s.value < 0x20 || s == "\u{2028}" || s == "\u{2029}" || s == "\u{FEFF}")
+            !(s.properties.isBidiControl || s.value < 0x20 || s.value == 0x7F || s == "\u{2028}" || s == "\u{2029}" || s == "\u{FEFF}"
+              || s == "\u{200B}")       // zero-width space (feed review #10); ZWJ U+200D stays for emoji
         }
         return String(String.UnicodeScalarView(stripped).prefix(max))
     }
