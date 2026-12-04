@@ -1,6 +1,169 @@
 # Plan B: Shared Streaks on the CloudKit public database
 
-Status: PLAN ONLY, for review. No code yet.
+Status: **v2** (review docs/PUBLIC_DB_PLAN_REVIEW.md folded in, all 21 findings accepted). Section V2 below
+**overrides** sections 0-13 wherever they differ. Decisions: D1 owner Yes/No per join request; D2 universal link with
+`funstreak://` fallback, nothing published yet; D3 key rotation in the first public-DB TestFlight.
+
+## V2. Review findings and their fixes
+
+### V2.1 Keys and identities (findings 1, 2, 3, 15)
+
+| Key | Who has it | Where it lives | Use |
+|---|---|---|---|
+| Identity: Curve25519 **signing** key + **key-agreement** key | each person, one pair per streak | iCloud Keychain | sign hubs (owner), receive wraps, seal join requests |
+| Streak key `K` (256-bit), per **generation** | approved members only | iCloud Keychain | seal hub + member boxes (HKDF: `encKey`, `tagKey`) |
+| Invite secret `Kj` (256-bit) | anyone with the link | link + owner's Keychain | find and open the invite record, nothing else |
+
+- **The link never carries `K`.** It carries `Kj` and the owner's 32-byte signing public key:
+  `https://christinezh0u.github.io/j#v1.<b64url Kj>.<b64url ownerSigningKey>` (fallback `funstreak://join#…`).
+- **Invite record** (tag = HMAC(Kj, "fs-join-tag-v1")): sealed with `Kj`, **signed by the owner**: streak name,
+  emoji and schedule (only what the owner chose to show), owner's key-agreement public key, `inviteEpoch`. This is all
+  a joiner (or anyone with a forwarded link) can see before approval.
+- **Join request** (same join tag): the joiner makes their identity keys, then seals a request **to the owner's
+  key-agreement key** (ephemeral X25519 + HKDF-SHA256 + ChaChaPoly): display name, the joiner's two public keys, and
+  their signature over it. Other link holders cannot open it.
+- **Approval (Yes)**: the owner adds the joiner to the roster in a new signed hub (epoch + 1) that carries `K` wrapped
+  to the joiner's key-agreement key. **No (or not answered)**: nothing; the request is ignored and dead.
+- **Reset invite link** = new `Kj` + new join tag + new signed invite record; old links stop working. No full rotation.
+- **Signed hub** (finding 2): hub envelope = `{format, generation, epoch, signerKey, sealedBox, signature}`; the
+  signature (Ed25519-style Curve25519 signing) covers `tag | generation | epoch | sealedBox`. Readers accept only:
+  signer == the pinned owner key (pinned from the link at join), or a key named by an accepted transfer; and only the
+  **highest epoch**; equal epoch from two signers = reject both, keep the last accepted (fork guard).
+- **Hand-off** = the old owner signs a hub (epoch + 1) whose payload names the successor's signing key; the successor
+  then writes their own hub (epoch + 2) signed with their key. A former owner's later hubs are rejected (not the
+  current signer).
+- **Owner vanished**: after 30 days without a **server `modificationDate`** change on the owner's hub (finding 9, not a
+  payload date), the one deterministic successor (oldest active roster entry) may sign a takeover hub; readers accept
+  only that successor and only after 30 days by their own clock against the server date.
+- **Storage** (finding 3): all keys in Keychain with `kSecAttrSynchronizable = true` (iCloud Keychain, uses no iCloud
+  storage quota) and `kSecAttrAccessibleAfterFirstUnlock` (never `ThisDeviceOnly`), one service per app, account =
+  `"<kind>.<streakID>.<generation>"`. A second device on the same Apple ID gets the same keys and the same creator ID,
+  so it is the same member (writes the same record; last writer wins on that person's own record).
+- **iCloud Keychain off**: keys stay on this phone (still in encrypted backups). A new phone without them sees "my
+  record exists but I cannot open the hub" -> **lost key** path: "This phone does not have the key for this shared
+  streak. Ask for a new invite link to rejoin." (a new stint). If the lost key belongs to the **owner**, the owner can
+  no longer manage the streak; the app says "Turn on iCloud Keychain to manage this streak from a new phone" in
+  Settings and on the streak; after 30 days the successor rule takes over.
+- **Crypto details** (15): length-prefixed padding (4-byte big-endian length + data + zeros to a 512-byte bucket),
+  zlib before sealing, AAD = `"fs-box-v2|" + tag + "|" + recordName + "|" + kind + "|" + generation + "|" + epoch`,
+  random 96-bit nonces (safe at this volume), HKDF without salt and distinct info strings, `open` failures never log
+  plaintext or keys.
+
+### V2.2 Records, names, indexes, schema (findings 4, 5, 10, 13, 14)
+
+| Record type | Field | Type | Index |
+|---|---|---|---|
+| `SSBox` | `tag` | String | QUERYABLE |
+| `SSBox` | `box` | Bytes (single) | none |
+| `SSBox` | system `creatorUserRecordID` (Console: `___createdBy`) | Reference (system) | QUERYABLE |
+
+- **Random record names** (UUID) for every record; my record names are kept in Keychain with the keys. After a
+  reinstall I find mine by `tag == T AND creatorUserRecordID == me`. Readers never trust names; per creator they take
+  the newest `modificationDate`. recordName stays in AAD. No deterministic names, no `-1` fallback.
+- **Queries**: one query per known member (`tag == T AND creatorUserRecordID == X`) for at most 9 members, plus one join-
+  tag query capped at 2 pages for the owner; more than 1 pending request per creator is ignored. A flood of junk under
+  a copied tag costs the reader at most those 2 pages.
+- **Delete all my data** (10): query `creatorUserRecordID == me` (all streaks) and delete every result, page by page.
+  Also covers lost names/keys. Required for App Store 5.1.1(v).
+- **Schema wording** (13): adding types, fields and indexes later works; only removing or retyping is impossible. The
+  risk is a wrong field type. Both indexes go in the first deploy.
+- **Types** (14): no `Reference` fields of our own; `box` stays under 900 KB (planned size about 6 KB); check the
+  per-type security role (World read, iCloud create, Creator write) after deploy.
+- **Developer purge** (4, 9): runbook step "monthly: Console > Public DB > query `SSBox` by old tags / dead creators >
+  delete", and a Console storage alert. Junk only the developer can remove.
+
+### V2.3 Sync behaviour (findings 6, 7, 12)
+
+- **Eventual consistency** (6, VERIFY): after my save, merge my saved record locally; "missing from a query" never
+  means deleted; re-query once about 5 s later. Deletion is learned only from a tombstone in a payload (`leftDay`,
+  `ended`) or a hub roster change.
+- **`__defaultOwner__`** (7, VERIFY): resolve my own ID once with `fetchUserRecordID()`; map `__defaultOwner__` (and
+  `CKCurrentUserDefaultName`) to it in every reader; unit-test the mapper (reuse `CloudKitBackend.resolveUser`).
+- **Push** (12): one `CKQuerySubscription` per tag with a deterministic `subscriptionID` (`"ss-" + tag`), "already
+  exists" is success; recreate after every rotation/tag change; silent only; pushes are hints (throttled, dropped after
+  force-quit, my own writes fire my own push). Max subscriptions per user is a P0 VERIFY with 6 streaks.
+- **Timing metadata** (16a): member writes are delayed by a random 0-10 minutes and at most once per hour (a check-in
+  still shows at once on my own phone; "complete together" banners use my local state).
+
+### V2.4 Leave, end, remove, rotation (findings 8, 9)
+
+- **Plain truth** (9): nobody can modify or delete someone else's record. Remove cannot delete the person's records;
+  End cannot delete members' records; a late leaver leaves records behind. A record is **dead** when its creator is
+  removed/left, the streak ended, or it belongs to an old generation; readers ignore dead records; each client deletes
+  its own dead records on its next launch; the rest waits for the developer purge.
+- **Liveness inputs**: only the signed hub (`ended`, roster states, `leftDay`) and server `modificationDate`. Payload
+  heartbeat days are shown but never used for the 30-day owner rule.
+- **Rotation order** (8): (1) new `K'` (generation + 1), (2) new hub under the new tag, signed, epoch + 1, with wraps for
+  the remaining members, (3) the old hub's final signed version: "moved to generation g+1" + wraps (no roster with the
+  removed person), all in one save batch. The removed person sees only that a new tag exists; documented.
+- **Retention**: hubs and wraps of the last 3 generations stay; members move over and delete their own old-generation
+  records. Old-tag records written by the removed person cannot be cleaned (purge). The tag is per generation (16b).
+
+### V2.5 Link and install path (findings 11, 17)
+
+- Page text: "Install Fun Streak, then tap this link again." The page shows "Copy link" (the page copies the full URL,
+  fragment included, to the clipboard). No automatic clipboard reading in the app.
+- AASA in a user-site repo `christinezh0u.github.io` with `.nojekyll`, `components` for both `/j` and `/j/*`; Apple
+  CDN caching delays changes (hours to days) for TestFlight/App Store builds. Not published until the user says yes.
+- Universal links do not fire when typed in Safari or tapped on the same domain: the page's button uses `funstreak://`.
+- The link is a secret but only for asking to join (finding 1); chat apps and history may keep it, so "Reset invite
+  link" is offered on the streak screen.
+
+### V2.6 Migration and account (findings 18, 19)
+
+- Old-data clean-up runs **once** (flag in the data file), signed in: delete my own `ss-*` zones (VERIFY works with a
+  full iCloud), delete old `CKDatabaseSubscription`s, leave accepted shares. Local-only streaks say "Together history
+  with your partners starts fresh on the new sharing".
+- Public reads without an account and with iCloud Drive off: VERIFY in P0. On account switch, delete the old account's
+  keys from Keychain with the streaks (existing purge).
+
+### V2.7 Alternatives (finding 21)
+
+- **Keep CKShare, handle the quota error**: rejected. Build 65 failed on a full free-tier iCloud (the user's own account),
+  which is common; the friend's case was the missing Production `cloudkit.share`. Either blocks real people.
+- **Minimal public-DB version** (link carries `K`, no approval, soft remove): half the work, but the link would be a
+  password and the UI would have to say so. Rejected by D1/D3.
+- **Tiny backend** (e.g. a Worker + KV with per-streak write tokens): server ACLs would give owner delete, approval and
+  purge. Kept as the fallback if P0 shows rate limits or consistency problems that the public DB cannot meet.
+
+### V2.8 P0 probe checks (all VERIFY items)
+
+| Check | How |
+|---|---|
+| save / query by `tag` / subscription / delete | P0 (done, `860ea3f`) |
+| query consistency | write, then query 10 times 1 s apart; report the first query that sees it |
+| `__defaultOwner__` | compare `creatorUserRecordID` of my saved record with `fetchUserRecordID()` |
+| `creatorUserRecordID` index | query `tag == T AND creatorUserRecordID == me` |
+| 1 MB record | save a 900 KB box, then delete it |
+| subscriptions per user | save 6 subscriptions, delete them |
+| foreign update/delete -> `permissionFailure` | two accounts: phone B updates/deletes phone A's probe record (manual step, logged) |
+| reads signed out / iCloud Drive off | run the query step signed out (manual) |
+| push on TestFlight | device step in DEVICE_TEST (U-P4) |
+
+### V2.9 Milestones (replace section 10)
+
+| # | What | Effort |
+|---|---|---|
+| P0 | probe (done) + the V2.8 checks | 0.5 d |
+| P1 | identity keys, `K`/`Kj`, HKDF, sealed boxes with padding + AAD, signed hub envelope, sealed join request, key wraps, link format, Keychain key store (+ in-memory fake) | 1.5 d |
+| P2 | `PublicStore` + `InMemoryPublicStore` (creator-only writes, server creator incl. `__defaultOwner__`, eventual-consistency and flood injection) + `CloudKitPublicStore` | 1 d |
+| P3 | invite record, join request, owner Yes/No, signed hubs, member records, reconcile with existing rules | 2.5 d |
+| P4 | leave, end, remove, hand-off, takeover, dead records, delete all my data | 2 d |
+| P5 | invite UI, link routing (universal + `funstreak://`), `j/index.html` + AASA files in the repo (not published) | 1 d |
+| P6 | rotation (remove) + reset invite link, 3-generation retention | 1 d |
+| P7 | old-data clean-up, remove CKShare paths, docs, privacy text | 1 d |
+| P8 | device pass | user |
+
+About 11-12 days. New tests (finding 20): forged hub from a non-owner, former-owner rewrite, equal-epoch fork, flood of
+200 junk records under a copied tag (bounded cost), double rotation with an offline member, restore without keys,
+squatted record name, `__defaultOwner__` mapping.
+
+### V2.10 New UNVERIFIED rows
+
+U-P10 query consistency delay; U-P11 `__defaultOwner__` on the writer's device; U-P12 `creatorUserRecordID` QUERYABLE
+query; U-P13 subscriptions per user (6+); U-P14 iCloud Keychain restore and device-to-device transfer of
+synchronizable keys; U-P15 AASA served by GitHub Pages as `application/octet-stream`; U-P16 request limits (read the
+Console dashboard; no invented numbers); U-P17 public reads with iCloud Drive off; U-P18 zone delete with a full iCloud.
 Why: with CKShare, every shared streak lives in the owner's private database and uses their personal iCloud storage.
 On build 65 a full iCloud blocked Invite (`save CKShare · CKError 25 quotaExceeded`), and Production also lacked
 `cloudkit.share`. The public database counts against the app's container quota, not the person's.
