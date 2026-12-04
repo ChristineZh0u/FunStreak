@@ -430,11 +430,50 @@ Reviews: a separate review of this plan before P0; a code review after P3 and af
 | U-P8 | `.changedKeys` upsert of an existing record by its creator works without fetching it first |
 | U-P9 | Rate-limit behaviour (`requestRateLimited` + `retryAfterSeconds`) with 2-9 phones syncing |
 
-## 14. P9 plan: photo proof on check-in (for review, no code yet)
+## 14. P9 plan: photo proof on check-in
 
 Scope (user defaults): shared streaks only; optional; at most 1 photo per person per check-in day; camera or library;
 shrunk to about 200 KB; no EXIF or location; sealed with the streak key like every other box; members see it on the
 streak detail and in the check-in row; gone after 30 days. Personal (non-shared) habits get no photos in v1.
+
+### 14.0 v2: review findings and their fixes (`docs/P9_PHOTO_PLAN_REVIEW.md`, all accepted; 14.0 overrides 14.1-14.12)
+
+User decisions: P9-D1 yes (report + hide), P9-D2 yes (declare Photos), P9-D3 yes (field added before the first `SSBox` deploy).
+
+| # | Sev | Finding | Fix (as built) |
+|---|---|---|---|
+| 1 | blocker | Photo query per member per sync breaks the request count and needs cursors | No photo query at all. Record name `p-` + HMAC(current key, "fs-photo-name-v1" + user + day). My member record lists `photos: [{day, name, gen}]`; readers fetch **by record ID** only names they have not cached, and check the record's creator is that member. Same name = 1 photo per day; "Change photo" overwrites it. Squatted name (other creator) -> the writer uses `name-1`. `photoTag` stays for a uniform AAD/schema and is never queried. (The `___createdBy` index exists in Development, but photos do not need it.) |
+| 2 | blocker | "Report photo" did nothing; nobody could take a photo down | Report sheet: reason + switch "Attach the photo so the developer can look" (default on; the reporter chooses). Sent with Mail, or the share sheet when Mail is not set up, to xinyinaonao@gmail.com. Body: streak tag, photo record name, a hash of the creator ID, day, app version; never a key. The developer deletes the record by `recordName` in CloudKit Console > Production (see 14.13). The app hides the photo and that person's photos at once; the owner can also Remove them. Response target: 24 hours, in the help text. |
+| 3 | major | Guideline 1.2 has four parts: filter, report, block, contact | Block = "Hide photos from this person", keyed by creator ID, stored in the data file, applied in every streak. Filter = every photo is blurred until tapped ("Tap to view"), with Report on it. Sender-side `SensitiveContentAnalysis` is not in v1 (needs an entitlement; U-P17). Contact = Settings > About (support email + URL). Photo rules shown once before the first photo. Review notes say groups are invite-only, owner-approved, at most 9. Fallback if rejected: ship without P9. |
+| 4 | major | Rotation: old photos unreadable after reinstall; removed member keeps old keys | Each new hub carries a **key chain**: older keys still needed for photos (closed in the last 30 days), sealed under the new key. Members and new joiners restore missing old keys from it (decision: a new joiner may see the last 30 days, same group). A member drops an old key when the hub chain no longer lists it. Listings carry `gen`. Honest text: a removed person can still open photos from **before** the removal until they expire; photos after it are closed to them, and their own later photos are ignored (not in the roster). |
+| 5 | major | Asset or Bytes? | **Bytes**, field name **`photoData`** (so a later Asset `photo` stays possible). A sealed photo is at most 300 KB, far under the 1 MB record limit; no temp files, no CloudKit asset cache. Every query and thumbnail fetch leaves `photoData` out (`desiredKeys`). |
+| 6 | major | Plaintext and temp files | No asset temp file (Bytes). A photo waiting to upload is kept **sealed** in Application Support/PendingPhotos (file protection until first unlock, excluded from backup), deleted after the save. The picker result is loaded into memory only. Caches keep only **sealed** bytes; decryption happens in memory when a view opens; thumbnails in memory only. |
+| 7 | major | Expiry used the writer's local day and clock | Expiry = server time of the photo record + 30 x 24 h, on every phone. A photo whose `day` is more than 2 days from the server time is ignored. Deletes after leave, removal or end are queued in the data file and retried (offline). Photo records are deleted before the member record that lists them. A phone not opened for 40 days leaves its photos on the server longer; readers ignore them after 30 days. |
+| 8 | major | Stripping and Live Photos | ImageIO thumbnail decode (max 1600 px, transform applied), redraw into sRGB, encode with **no properties** (only the quality key). HEIC for the photo, JPEG fallback; JPEG 160 px thumb. `PhotosPicker(matching: .images)`: Live Photos arrive as stills, no videos. Tests use fixtures with GPS, EXIF, TIFF, IPTC and orientation 6. |
+| 9 | major | Permissions and localization | Camera button only when the camera exists; denied/restricted shows "Open Settings". Camera string in `InfoPlist.xcstrings` (en + zh-Hans), like the app name. `PrivacyInfo.xcprivacy` declares Photos or Videos (not linked, no tracking, App Functionality). Buttons have en + zh accessibility labels. |
+| 10 | minor | Metadata a photo record leaks | Added to 3.4 (below): check-in times and photo counts per member are visible to anyone who has the tag; creator IDs link one person across streaks. No upload delay in v1. |
+| 11 | minor | Inconsistent names | `photoTag = HMAC(key, "fs-photo-tag-v1|g<gen>")`. Indexes: `tag` and `___createdBy` QUERYABLE (both exist in Development). |
+| 12 | minor | Ordering | Photo record first, then the member record that lists it. A failed upload stays pending and never delays the check-in sync. Listings older than 30 days are ignored. |
+| 13 | minor | Quota | Worst case 9 x 30 x ~220 KB = about 60 MB per busy streak on the server. Thumbnails are fetched once per photo and cached sealed. U-P12 must be read in Console > Usage before a wide TestFlight. |
+| 14 | minor | Kids | The age-rating answer for user-generated content changes when P9 ships (SUBMIT_STEPS). |
+| 15 | minor | Deploy order | Field is `photoData` (Bytes). Add it in Development before the first `SSBox` deploy. |
+
+Milestones (review check 9): built as one commit as the user asked, but in this order: P9a PhotoPrep, P9b1 payload/names/seal on the fake store, P9b2 CloudKit save/fetch by name + pending queue, P6 key chain, P9c expiry and deletes, P9d1 UI, P9e report/hide/blur/rules/contact/manifest.
+
+### 14.13 Taking a reported photo down (developer, no server)
+
+1. Read the report email: it names the photo record (`p-...`) and the day.
+2. CloudKit Console > container `iCloud.com.christinezhou.funstreak` > **Production** > Records > Public database >
+   record type `SSBox` > look up by record name > Delete. (UNVERIFIED U-P16: lookup by name without a recordName index.)
+3. If the photo was attached and breaks the rules, ask the streak owner to Remove that person, or reply to the reporter.
+4. Target: within 24 hours. Keep the report email; do not forward the photo.
+
+### 3.4 addendum (P9): what photo records show an outsider
+
+Anyone who knows a streak's photo tag (members only; the tag is derived from the key) sees per photo: the time the
+record was written (about the check-in time), its creator ID and its rounded size. Outsiders without the tag can still
+list public records by creator, so the count and times of a person's photos are visible. Creator IDs are the same
+across streaks, so one person's records can be linked. No content, name, habit or day is readable.
 
 ### 14.1 Where photos live: a new `photo` Asset field on `SSBox`, one record per photo
 
@@ -567,3 +606,8 @@ reader ignores extras), 300 KB hard cap on the sealed asset (readers refuse bigg
 | U-P13 | A `CKAsset` on a public `SSBox` record saves and fetches with `desiredKeys` leaving it out of queries, and its upload counts against public, not personal, storage |
 | U-P14 | A server-to-server key can query by modification time and delete other users' public records (only for a later purge job) |
 | U-P15 | `PhotosPicker` hands over the image with no library prompt on iOS 17-27, and ImageIO's re-encode drops every metadata block |
+| U-P16 | Console Production can fetch and delete a public record by `recordName` (report takedown path) |
+| U-P17 | `SensitiveContentAnalysis` availability, entitlement and minimum iOS for a sender-side filter (not in v1) |
+| U-P18 | Guideline 1.2 wording, and whether report + hide + blur is accepted for an invite-only group app (only Apple can say) |
+| U-P19 | `___createdBy` index exists in Production (not needed by photos after finding 1) |
+| U-P20 | Download time of a 200 KB sealed photo on cellular, and 8 in a row, on a real device |

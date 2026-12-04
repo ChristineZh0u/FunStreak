@@ -96,4 +96,13 @@ Simulator probe on 2026-12-04 (CloudKit Development, iCloud signed in, personal 
 | U-P10 | The key rotation reaches a phone that was offline for several removes (hubs kept 30 days) | Remove | two phones, one offline | fake |
 | U-P11 | The old CKShare clean-up deletes my `ss-*` zones and leaves accepted ones on a real account | P7 clean-up | a phone with a build-65 streak | fake |
 
+| U-P12 | Public-database free limits cover photos (about 60 MB per busy streak) | P9 | Console > Usage | estimate only |
+| U-P13 | A `photoData` Bytes field (up to 300 KB) saves and is left out of queries by `desiredKeys` | P9 | Development, then Production | fake |
+| U-P15 | `PhotosPicker` gives the image with no library prompt; the ImageIO re-encode drops every metadata block | P9 | device | metadata stripping unit-tested |
+| U-P16 | Console Production can fetch and delete a public record by `recordName` (report takedown) | P9 | Console | not checked |
+| U-P17 | `SensitiveContentAnalysis` for a sender-side filter (not in v1) | P9 | docs + device | not used |
+| U-P18 | Guideline 1.2: report + hide + blur accepted for an invite-only group app | P9 | App Review | only Apple can say |
+| U-P19 | `___createdBy` index exists in Production | invite lookup | Console after deploy | Development only |
+| U-P20 | A 200 KB sealed photo downloads fast enough on cellular, and 8 in a row | P9 | device | not checked |
+
 U40, U43-U47 (CKShare shared streaks) no longer apply: that path is removed in P7.
