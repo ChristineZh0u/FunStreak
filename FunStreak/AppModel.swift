@@ -19,6 +19,8 @@ final class AppModel: ObservableObject, LocalStore {
     let publicStore: PublicStore?
     let keyStore: KeyStore
     var publicSync: PublicStreakSync?
+    /// P9: the hidden-people list in iCloud key-value storage (nil in tests and without iCloud).
+    var hiddenPhotosSync: HiddenPhotosSync?
     /// An opened invite link waiting for the join sheet (Plan B).
     @Published var pendingPublicJoin: PendingPublicJoin?
     /// Why opening, pasting or joining an invite did not work. Shown as an alert by the root view.

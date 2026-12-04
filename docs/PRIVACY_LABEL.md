@@ -60,3 +60,6 @@ chose to declare them:
 Functionality). The privacy policy page must say: photos are optional, seen only by the streak's members, sealed on the
 phone, deleted after 30 days, and a reported photo may be sent to the developer only if the reporter attaches it.
 Age rating: answer "Yes" to user-generated content when the P9 build is submitted.
+
+The "Hide photos from this person" list (opaque creator IDs) is kept in the person's own iCloud key-value storage so
+it follows their Apple ID; we cannot read it. Not collected.

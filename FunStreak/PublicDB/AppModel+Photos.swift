@@ -58,6 +58,7 @@ extension AppModel {
     /// "Hide photos from this person": by creator ID, in every streak, kept in the data file.
     func hidePhotos(from user: UserID) {
         commit { d in if !d.hiddenPhotoCreators.contains(user) { d.hiddenPhotoCreators.append(user) } }
+        hiddenPhotosSync?.push(HiddenPhotosSync.merge(data.hiddenPhotoCreators, hiddenPhotosSync?.remote ?? []))
     }
 
     func acceptPhotoRules() { commit { $0.photoRulesAccepted = true } }

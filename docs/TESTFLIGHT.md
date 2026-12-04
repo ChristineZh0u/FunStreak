@@ -111,6 +111,11 @@ QUERYABLE. If anything differs, fix it in Development first.
 **8b. Optional check on the simulator.** Settings > Developer > Public DB probe > Run (Debug build, iCloud signed in).
 Every line should say PASS (done 2026-12-04: all 11 checks passed).
 
+**8c. Key-value storage (P9 hide list).** The app now asks for iCloud key-value storage
+(`com.apple.developer.ubiquity-kvstore-identifier`). With automatic signing Xcode adds it to the App ID and profile when
+you archive. If Xcode shows a signing error about it: Xcode > target **FunStreak-TestFlight** > Signing & Capabilities >
+iCloud > tick **Key-value storage**, then archive again.
+
 ## Step 9. Deploy the schema to Production (YOU DO THIS, 5 minutes)
 
 1. CloudKit Console > container > **Deploy Schema Changes...**. The list should show the `SSBox` type, its two fields and

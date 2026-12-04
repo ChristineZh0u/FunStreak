@@ -105,4 +105,6 @@ Simulator probe on 2026-12-04 (CloudKit Development, iCloud signed in, personal 
 | U-P19 | `___createdBy` index exists in Production | invite lookup | Console after deploy | Development only |
 | U-P20 | A 200 KB sealed photo downloads fast enough on cellular, and 8 in a row | P9 | device | not checked |
 
+| U-P21 | iCloud key-value storage (`ubiquity-kvstore-identifier` entitlement) is in the TestFlight provisioning profile, and a hidden person shows as hidden on a second phone of the same Apple ID | P9 hide list | two phones, one Apple ID | in-memory fake only |
+
 U40, U43-U47 (CKShare shared streaks) no longer apply: that path is removed in P7.

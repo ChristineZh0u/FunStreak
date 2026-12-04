@@ -33,6 +33,8 @@ extension AppModel {
         if let publicStore {
             publicSync = PublicStreakSync(store: publicStore, local: self, keys: keyStore, now: { [weak self] in self?.currentTime ?? Date() },
                                           timeZone: Calendar.current.timeZone, displayName: { [weak self] in self?.displayName ?? "Friend" })
+            // Only with the real public store (never in tests or -noCloud runs).
+            if publicStore is CloudKitPublicStore { startHiddenPhotosSync(HiddenPhotosSync(store: NSUbiquitousKeyValueStore.default)) }
         }
         guard let backend else { return }
         updatesTask = Task { [weak self] in
