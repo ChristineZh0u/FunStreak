@@ -34,8 +34,13 @@ enum PublicDBProbe {
         var detail: String
     }
 
-    /// Runs every step even after a failure where that makes sense, so one run shows as much as possible.
-    static func run(_ db: ProbeDatabase, tag: String = "probe" + String(UUID().uuidString.prefix(8)).lowercased()) async -> [Line] {
+    /// Runs every step even after a failure where that makes sense, so one run shows as much as possible. Covers the
+    /// VERIFY checks of plan V2.8: query consistency, `__defaultOwner__`, the creator index, a 900 KB box and 6
+    /// subscriptions. Foreign update/delete, signed-out reads and push on TestFlight are manual (DEVICE_TEST).
+    static func run(_ db: ProbeDatabase, myUserID: () async throws -> String,
+                    pause: (Double) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
+                    tag: String = "probe" + String(UUID().uuidString.prefix(8)).lowercased(),
+                    bigBoxBytes: Int = 900_000) async -> [Line] {
         var lines: [Line] = []
         func step(_ s: CloudStep, _ body: () async throws -> String) async -> Bool {
             do {
@@ -47,22 +52,55 @@ enum PublicDBProbe {
                 return false
             }
         }
+        let me = try? await myUserID()
         let record = makeRecord(tag: tag, box: Data((0..<64).map { _ in UInt8.random(in: 0...255) }))
+        var savedRecord: CKRecord?
         let saved = await step(.publicSave) {
             let r = try await db.save(record)
+            savedRecord = r
             return "saved \(r.recordType), creator \(r.creatorUserRecordID == nil ? "none" : "set")"
         }
         if saved {
-            _ = await step(.publicQuery) {
-                let found = try await db.query(tag: tag)
-                guard found.contains(record.recordID.recordName) else { throw ProbeError.notFound(found.count) }
-                return "found by tag (\(found.count))"
+            // V2.8 / U-P11: the writer's own view of its creator ID.
+            _ = await step(.publicDefaultOwner) {
+                let creator = savedRecord?.creatorUserRecordID?.recordName ?? "nil"
+                let kind = creator == me ? "my user ID" : (creator == CKCurrentUserDefaultName ? "__defaultOwner__" : "other")
+                return "creator on my device = \(kind)"
             }
+            // V2.8 / U-P10: how long until a query sees a fresh record (up to 10 tries, 1 s apart).
+            _ = await step(.publicQuery) {
+                for attempt in 1...10 {
+                    let found = try await db.query(tag: tag, creator: nil)
+                    if found.contains(record.recordID.recordName) { return "found by tag on try \(attempt) of 10" }
+                    await pause(1)
+                }
+                throw ProbeError.notFound(0)
+            }
+            // V2.8 / U-P12: the creatorUserRecordID QUERYABLE index.
+            _ = await step(.publicCreatorQuery) {
+                guard let me else { throw ProbeError.noUser }
+                let found = try await db.query(tag: tag, creator: CKRecord.ID(recordName: me))
+                guard found.contains(record.recordID.recordName) else { throw ProbeError.notFound(found.count) }
+                return "found by tag + creator"
+            }
+        }
+        // V2.8: a 900 KB box saves (plan limit) and is deleted again.
+        let big = makeRecord(tag: tag, box: Data(count: bigBoxBytes))
+        if await step(.publicBigRecord, { _ = try await db.save(big); return "saved \(bigBoxBytes / 1000) KB box" }) {
+            _ = await step(.publicDelete) { try await db.delete(big.recordID); return "big record deleted" }
         }
         let sub = makeSubscription(tag: tag)
         if await step(.publicSubscribe, { try await db.saveSubscription(sub); return "subscription saved" }) {
             _ = await step(.publicUnsubscribe) { try await db.deleteSubscription(sub.subscriptionID); return "subscription deleted" }
         }
+        // V2.8 / U-P13: six subscriptions at once (one per streak for a person in 6 streaks).
+        let six = (1...6).map { makeSubscription(tag: tag + "-\($0)") }
+        var made: [CKSubscription.ID] = []
+        _ = await step(.publicSubscriptionCap) {
+            for s in six { try await db.saveSubscription(s); made.append(s.subscriptionID) }
+            return "6 subscriptions saved"
+        }
+        for id in made { try? await db.deleteSubscription(id) }
         if saved {
             _ = await step(.publicDelete) { try await db.delete(record.recordID); return "record deleted" }
         }
@@ -71,14 +109,21 @@ enum PublicDBProbe {
 
     enum ProbeError: Error, CustomStringConvertible {
         case notFound(Int)
-        var description: String { if case .notFound(let n) = self { return "record not in query result (\(n) found)" }; return "" }
+        case noUser
+        var description: String {
+            switch self {
+            case .notFound(let n): "record not in query result (\(n) found)"
+            case .noUser: "no iCloud user ID"
+            }
+        }
     }
 }
 
 /// The four public-DB calls the probe makes, so a test can run it without iCloud.
 protocol ProbeDatabase {
     func save(_ record: CKRecord) async throws -> CKRecord
-    func query(tag: String) async throws -> [String]
+    /// `creator` adds `AND creatorUserRecordID == creator` (needs the `___createdBy` QUERYABLE index).
+    func query(tag: String, creator: CKRecord.ID?) async throws -> [String]
     func saveSubscription(_ s: CKSubscription) async throws
     func deleteSubscription(_ id: CKSubscription.ID) async throws
     func delete(_ id: CKRecord.ID) async throws
@@ -87,8 +132,10 @@ protocol ProbeDatabase {
 extension CKDatabase: ProbeDatabase {
     // `save(_ record:) async throws -> CKRecord` is CloudKit's own method.
 
-    func query(tag: String) async throws -> [String] {
-        let q = CKQuery(recordType: PublicDBProbe.recordType, predicate: NSPredicate(format: "tag == %@", tag))
+    func query(tag: String, creator: CKRecord.ID?) async throws -> [String] {
+        let predicate = creator.map { NSPredicate(format: "tag == %@ AND creatorUserRecordID == %@", tag, CKRecord.Reference(recordID: $0, action: .none)) }
+            ?? NSPredicate(format: "tag == %@", tag)
+        let q = CKQuery(recordType: PublicDBProbe.recordType, predicate: predicate)
         let (results, _) = try await records(matching: q, desiredKeys: ["tag"], resultsLimit: 20)
         return results.compactMap { id, r in (try? r.get()) != nil ? id.recordName : nil }
     }
@@ -111,7 +158,9 @@ struct PublicDBProbeView: View {
                 Button {
                     running = true
                     Task {
-                        lines = await PublicDBProbe.run(CKContainer(identifier: CloudKitBackend.containerID).publicCloudDatabase)
+                        let container = CKContainer(identifier: CloudKitBackend.containerID)
+                        lines = await PublicDBProbe.run(container.publicCloudDatabase,
+                                                        myUserID: { try await container.userRecordID().recordName })
                         running = false
                     }
                 } label: { Text(verbatim: running ? "Running…" : "Run public DB probe") }

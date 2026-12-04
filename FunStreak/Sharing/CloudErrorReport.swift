@@ -20,6 +20,10 @@ enum CloudStep: String {
     case publicSubscribe = "public subscription save"
     case publicUnsubscribe = "public subscription delete"
     case publicDelete = "public delete"
+    case publicDefaultOwner = "public creator ID on my device"
+    case publicCreatorQuery = "public query by tag + creator"
+    case publicBigRecord = "public 900 KB record"
+    case publicSubscriptionCap = "public 6 subscriptions"
 }
 
 /// An error with the step it happened in and, when there was one, the CloudKit error behind it (unmapped).
