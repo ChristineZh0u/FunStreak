@@ -251,8 +251,7 @@ struct HabitEditor: View {
                 DatePicker(tr("Start"), selection: $draft.sharedStart, in: Date()..., displayedComponents: .date)
                 let goal = SharedStreakGoal(name: draft.name, emoji: draft.emoji, schedule: draft.schedule,
                                             startDay: LocalDay(draft.sharedStart, in: model.timeZone), firstWeekday: model.calendar.firstWeekday)
-                let startText = SharedStreakPeriods.resolvedStart(goal).start(in: model.timeZone)
-                    .formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+                let startText = DateText.shortDay(SharedStreakPeriods.resolvedStart(goal), timeZone: model.timeZone)
                 Text(tr("Starts \(startText)"))
                     .font(.footnote).foregroundStyle(Theme.textSecondary)
             }

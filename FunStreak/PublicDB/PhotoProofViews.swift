@@ -154,7 +154,7 @@ struct PhotoViewer: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Text(verbatim: "\(who) · \(photo.day)").font(.footnote).foregroundStyle(Theme.textSecondary)
+                Text(verbatim: "\(who) · \(DateText.shortDay(photo.day))").font(.footnote).foregroundStyle(Theme.textSecondary)
                 if !isMine {
                     HStack {
                         Button(tr("Report photo")) { reporting = true }.buttonStyle(.campfireSecondary)
