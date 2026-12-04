@@ -205,6 +205,16 @@ final class PublicStreakSyncTests: XCTestCase {
         do { _ = try await c.sync.openInvite(fake); XCTFail() } catch PublicSyncError.inviteNotFound {}
     }
 
+    func testAFloodUnderTheJoinTagCannotHideTheInvite() async throws {
+        let (a, id, _) = try await owner()
+        let link = JoinLink.parse(try a.sync.link(id).url)!
+        XCTAssertEqual(link.ownerUserID, "_a", "the owner's iCloud ID is in the link")
+        db.flood(tag: link.secret.joinTag, count: 2000, by: "_troll")     // more than the fallback scan reads
+        let c = PPhone("C", db: db, clock: clock)
+        let pending = try await c.sync.openInvite(link)
+        XCTAssertEqual(pending.goal.name, "Read Together", "found by tag + creator")
+    }
+
     func testAnOpenedLinkForAStreakIAmInSaysSo() async throws {
         let (a, b, id, _, _) = try await pair()
         do { _ = try await b.sync.openInvite(JoinLink.parse(try a.sync.link(id).url)!); XCTFail() } catch PublicSyncError.alreadyMember {}

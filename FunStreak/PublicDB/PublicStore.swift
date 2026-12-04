@@ -22,6 +22,8 @@ protocol PublicStore: AnyObject {
     /// Records with this tag (and creator, when given). Without a creator at most `PublicStoreLimits.openPages` pages are
     /// read, so a flood of junk under a copied tag has a bounded cost (review finding 4). May lag behind recent writes.
     func query(tag: String, creator: UserID?) async throws -> [PublicBox]
+    /// Records with this tag, page by page, up to `maxPages` pages (the fallback when the creator is unknown).
+    func scan(tag: String, maxPages: Int) async throws -> [PublicBox]
     /// Deletes one of my records. Gone already = success.
     func delete(recordName: String) async throws
     /// Every record I created, all tags (for "Delete all my shared data", App Store 5.1.1(v)).
@@ -106,9 +108,9 @@ final class InMemoryPublicDB {
         locked { if on { subscriptions[user, default: []].insert(tag) } else { subscriptions[user]?.remove(tag) } }
     }
 
-    /// For tests: a stranger floods a tag.
+    /// For tests: a stranger floods a tag. The names sort first, so a capped open query sees only junk.
     func flood(tag: String, count: Int, by user: UserID) {
-        for i in 0..<count { _ = try? put(PublicBox(recordName: "junk-\(user)-\(i)", tag: tag, box: Data(count: 64), creator: user, modifiedAt: now()), by: user) }
+        for i in 0..<count { _ = try? put(PublicBox(recordName: "!junk-\(user)-\(String(format: "%05d", i))", tag: tag, box: Data(count: 64), creator: user, modifiedAt: now()), by: user) }
     }
 }
 
@@ -134,6 +136,11 @@ final class InMemoryPublicStore: PublicStore {
         try db.takeFailure()
         return db.find(tag: tag, creator: creator, reader: user,
                        limit: creator == nil ? PublicStoreLimits.pageSize * PublicStoreLimits.openPages : nil)
+    }
+
+    func scan(tag: String, maxPages: Int) async throws -> [PublicBox] {
+        try db.takeFailure()
+        return db.find(tag: tag, creator: nil, reader: user, limit: PublicStoreLimits.pageSize * maxPages)
     }
 
     func delete(recordName: String) async throws {
@@ -224,6 +231,10 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
             return try await run(NSPredicate(format: "tag == %@ AND creatorUserRecordID == %@", tag, ref), maxPages: nil)
         }
         return try await run(NSPredicate(format: "tag == %@", tag), maxPages: PublicStoreLimits.openPages)
+    }
+
+    func scan(tag: String, maxPages: Int) async throws -> [PublicBox] {
+        try await run(NSPredicate(format: "tag == %@", tag), maxPages: maxPages)
     }
 
     func delete(recordName: String) async throws {

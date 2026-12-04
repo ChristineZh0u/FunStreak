@@ -2,7 +2,7 @@ import Foundation
 
 /// The invite link (plan V2.1, D2). It carries the invite secret `Kj` and the owner's signing public key, never the
 /// streak key. Everything secret is in the fragment.
-///   funstreak://join#v1.<b64url Kj>.<b64url owner signing key>      (the only link the app sends, D2)
+///   funstreak://join#v1.<b64url Kj>.<b64url owner signing key>.<b64url owner iCloud ID>   (the only link sent, D2)
 /// The `v1.` fragment is versioned and the parser already accepts an https form, so a universal link can be added
 /// later without changing old links. shortcut: no web page/AASA (D2: funstreak:// only); copy/paste covers chat apps
 /// that do not make the link tappable.
@@ -13,8 +13,13 @@ struct JoinLink: Equatable {
 
     var secret: InviteSecret
     var ownerSigningKey: Data
+    /// The owner's iCloud user record name, so the invite is found by tag + creator and a flood cannot hide it.
+    /// Empty only in tests; then the invite is searched page by page.
+    var ownerUserID: UserID = ""
 
-    var fragment: String { "v1.\(Self.b64url(secret.raw)).\(Self.b64url(ownerSigningKey))" }
+    var fragment: String {
+        "v1.\(Self.b64url(secret.raw)).\(Self.b64url(ownerSigningKey)).\(Self.b64url(Data(ownerUserID.utf8)))"
+    }
     /// The link the app sends and copies.
     var url: URL { appURL }
     var appURL: URL { URL(string: "\(Self.scheme)://join#\(fragment)")! }
@@ -36,10 +41,13 @@ struct JoinLink: Equatable {
         let isApp = url.scheme == scheme && url.host == "join" && (url.path.isEmpty || url.path == "/")
         guard isWeb || isApp, let fragment = url.fragment else { return nil }
         let parts = fragment.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 3, parts[0] == "v1",
+        guard parts.count == 4, parts[0] == "v1",
               let secret = b64urlDecode(String(parts[1])), secret.count == 32,
-              let owner = b64urlDecode(String(parts[2])), owner.count == 32 else { return nil }
-        return JoinLink(secret: InviteSecret(raw: secret), ownerSigningKey: owner)
+              let owner = b64urlDecode(String(parts[2])), owner.count == 32,
+              let userData = b64urlDecode(String(parts[3])), userData.count <= 128,
+              let user = String(data: userData, encoding: .utf8),
+              user.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }) else { return nil }
+        return JoinLink(secret: InviteSecret(raw: secret), ownerSigningKey: owner, ownerUserID: user)
     }
 
     static func b64url(_ data: Data) -> String {

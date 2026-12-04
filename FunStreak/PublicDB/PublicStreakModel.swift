@@ -29,7 +29,9 @@ struct PublicJoinRequest: Codable, Hashable {
 }
 
 struct PublicShare: Codable, Hashable {
-    enum JoinState: String, Codable { case requested, joined, declined }
+    /// `leaving`: I left; my tombstone is out and I wait for the owner's hub to show it, then clean up (or 30 days).
+    /// `removed` / `ended`: a read-only copy stays on this phone; nothing is published any more.
+    enum JoinState: String, Codable { case requested, joined, declined, leaving, removed, ended }
 
     var myUserID: UserID
     /// Pinned at share/join time: the owner's iCloud ID (creator of the invite) and signing key (from the link).
@@ -52,6 +54,9 @@ struct PublicShare: Codable, Hashable {
     var requestRecordName: String? = nil
     /// Hash of what I published last, so an unchanged member record is not sent again.
     var publishedDigest: String? = nil
+    /// When I left (for the 30-day clean-up cap) and when the owner ended it (the hub stays 30 more days).
+    var leftAt: Date? = nil
+    var endedAt: Date? = nil
 
     var isOwner: Bool { myUserID == ownerUserID }
 }
@@ -106,6 +111,9 @@ struct HubPayload: Codable, Equatable {
     var periods: PeriodRunsPayload
     /// The streak key wrapped for every approved member (rotation, P6).
     var wraps: [String: Data] = [:]
+    /// Hand-off: the old owner's signed hub names the next owner. Readers then pin that key and iCloud ID.
+    var successorKey: Data? = nil
+    var successorUserID: UserID? = nil
 }
 
 struct MemberPayload: Codable, Equatable {

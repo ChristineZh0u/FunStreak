@@ -121,20 +121,21 @@ final class StreakCryptoTests: XCTestCase {
 
     func testTheLinkCarriesTheInviteSecretAndOwnerKeyOnly() throws {
         let owner = StreakIdentity.random()
-        let link = JoinLink(secret: .random(), ownerSigningKey: owner.signingPublic)
+        let link = JoinLink(secret: .random(), ownerSigningKey: owner.signingPublic, ownerUserID: "_0123456789abcdef0123456789abcdef")
         XCTAssertEqual(JoinLink.parse(link.webURL), link)
         XCTAssertEqual(JoinLink.parse(link.appURL), link)
         XCTAssertTrue(link.webURL.absoluteString.hasPrefix("https://christinezh0u.github.io/j#v1."))
         XCTAssertTrue(link.appURL.absoluteString.hasPrefix("funstreak://join#v1."))
         XCTAssertNil(link.webURL.query, "nothing secret outside the fragment")
-        XCTAssertLessThan(link.webURL.absoluteString.count, 130)
+        XCTAssertLessThan(link.url.absoluteString.count, 200)
+        XCTAssertEqual(JoinLink.parse(link.url)?.ownerUserID, "_0123456789abcdef0123456789abcdef")
         let withSlash = URL(string: "https://christinezh0u.github.io/j/#\(link.fragment)")!
         XCTAssertEqual(JoinLink.parse(withSlash), link, "GitHub Pages redirects /j to /j/")
     }
 
     /// D2: funstreak:// only. A pasted whole message (en or zh) still finds the link.
     func testAPastedMessageFindsTheLink() {
-        let link = JoinLink(secret: .random(), ownerSigningKey: StreakIdentity.random().signingPublic)
+        let link = JoinLink(secret: .random(), ownerSigningKey: StreakIdentity.random().signingPublic, ownerUserID: "_0123456789abcdef0123456789abcdef")
         XCTAssertEqual(link.url, link.appURL)
         let en = "Join my shared streak \"Read\" on Fun Streak. Open this link on your iPhone: \(link.url.absoluteString).  Don't have the app yet?"
         let zh = "加入我在 Fun Streak 上的共同打卡“读书”。在 iPhone 上打开这个链接：\n\(link.url.absoluteString)\n还没有这个 App？"
@@ -154,7 +155,9 @@ final class StreakCryptoTests: XCTestCase {
                     "https://christinezh0u.github.io/j#v1.\(good.dropFirst(3)).extra",
                     "funstreak://other#\(good)",
                     "http://christinezh0u.github.io/j#\(good)",
-                    "https://christinezh0u.github.io/j#v1.!!!!.????"] {
+                    "https://christinezh0u.github.io/j#v1.!!!!.????",
+                    "funstreak://join#\(good.split(separator: ".").prefix(3).joined(separator: "."))",           // no owner part
+                    "funstreak://join#\(good.split(separator: ".").prefix(3).joined(separator: ".")).\(JoinLink.b64url(Data("a b".utf8)))"] {
             XCTAssertNil(URL(string: bad).flatMap(JoinLink.parse), bad)
         }
     }

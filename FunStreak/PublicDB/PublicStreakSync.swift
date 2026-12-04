@@ -62,7 +62,7 @@ final class PublicStreakSync {
     /// The link to send (owner only).
     func link(_ id: UUID) throws -> JoinLink {
         guard let p = streak(id)?.pub, p.isOwner else { throw PublicSyncError.notOwner }
-        return JoinLink(secret: try inviteSecret(id), ownerSigningKey: try identity(id).signingPublic)
+        return JoinLink(secret: try inviteSecret(id), ownerSigningKey: try identity(id).signingPublic, ownerUserID: p.ownerUserID)
     }
 
     // MARK: Share (owner)
@@ -96,7 +96,7 @@ final class PublicStreakSync {
         try? await store.subscribe(tag: kj.joinTag)
     }
 
-    private func writeInvite(_ s: SharedStreak, pub: inout PublicShare) async throws {
+    func writeInvite(_ s: SharedStreak, pub: inout PublicShare) async throws {
         let ident = try identity(s.id), kj = try inviteSecret(s.id), k = try streakKey(s.id, generation: pub.generation)
         guard let name = pub.inviteRecordName else { return }
         var wraps: [String: Data] = [:]
@@ -114,13 +114,14 @@ final class PublicStreakSync {
                              box: SharedCodec.encode(PublicEnvelope(k: PublicEnvelope.invite, body: try env.encoded())))
     }
 
-    private func writeHub(_ s: SharedStreak, pub: inout PublicShare) async throws {
+    func writeHub(_ s: SharedStreak, pub: inout PublicShare, successor: PublicMember? = nil) async throws {
         let ident = try identity(s.id), k = try streakKey(s.id, generation: pub.generation)
         guard let name = pub.hubRecordName else { return }
         var wraps: [String: Data] = [:]
         for m in pub.roster where m.state == .approved { wraps[Self.keyID(m.signingKey)] = try SealedToKey.wrap(k, for: m.agreementKey) }
         let payload = HubPayload(streakID: s.id.uuidString, goal: SharedRecordRules.payload(s, owner: pub.ownerUserID), roster: pub.roster,
-                                 periods: SharedRecordRules.payload(runs: s.ledger, streakID: s.id), wraps: wraps)
+                                 periods: SharedRecordRules.payload(runs: s.ledger, streakID: s.id), wraps: wraps,
+                                 successorKey: successor?.signingKey, successorUserID: successor?.userID)
         pub.epoch += 1
         let ctx = BoxContext(tag: k.tag, recordName: name, kind: PublicEnvelope.hub, generation: k.generation, epoch: pub.epoch)
         let sealed = try Box.seal(SharedCodec.encode(payload), key: k.encKey, context: ctx)
@@ -131,12 +132,23 @@ final class PublicStreakSync {
 
     // MARK: Join (link holder)
 
+    /// How far the fallback search goes when the owner's ID is not in the link or not found under it.
+    static let inviteScanPages = 10
+
     /// Opens the invite the link points to. Shows only what the owner put in it (name, emoji, schedule).
+    /// Found by join tag + the owner's creator ID from the link (a flood cannot hide it), else page by page.
     func openInvite(_ link: JoinLink) async throws -> PendingPublicJoin {
-        let boxes = try await cloudStep(.publicQuery) { try await store.query(tag: link.secret.joinTag, creator: nil) }
+        var boxes: [PublicBox] = []
+        if !link.ownerUserID.isEmpty {
+            boxes = try await cloudStep(.publicCreatorQuery) { try await store.query(tag: link.secret.joinTag, creator: link.ownerUserID) }
+        }
+        if !boxes.contains(where: { $0.creator == link.ownerUserID }) {
+            boxes += try await cloudStep(.publicQuery) { try await store.scan(tag: link.secret.joinTag, maxPages: Self.inviteScanPages) }
+        }
         var best: (env: SignedEnvelope, box: PublicBox)?
         for b in boxes {
-            guard let outer: PublicEnvelope = SharedCodec.decode(b.box), outer.k == PublicEnvelope.invite,
+            guard link.ownerUserID.isEmpty || b.creator == link.ownerUserID,
+                  let outer: PublicEnvelope = SharedCodec.decode(b.box), outer.k == PublicEnvelope.invite,
                   let env = try? SignedEnvelope.decode(outer.body),
                   env.isValid(tag: link.secret.joinTag, expectedSigner: link.ownerSigningKey) else { continue }
             if best == nil || env.epoch > best!.env.epoch { best = (env, b) }
@@ -210,7 +222,7 @@ final class PublicStreakSync {
     @discardableResult
     func reconcileAll() async -> [UUID: Error] {
         var failures: [UUID: Error] = [:]
-        for s in local.snapshot.sharedStreaks where s.pub != nil && s.pub?.joinState != .declined {
+        for s in local.snapshot.sharedStreaks where s.pub != nil {
             do { try await reconcile(s.id) } catch { failures[s.id] = error }
         }
         return failures
@@ -218,13 +230,23 @@ final class PublicStreakSync {
 
     func reconcile(_ id: UUID) async throws {
         guard let pub = streak(id)?.pub else { return }
-        if pub.joinState == .requested { try await checkAnswer(id) }
-        guard let pub = streak(id)?.pub, pub.joinState == .joined else { return }
+        switch pub.joinState {
+        case .requested: try await checkAnswer(id)
+        case .leaving: try await finishLeaving(id); return
+        case .ended: if pub.isOwner { try await ownerAfterEnd(id) }; return
+        case .declined, .removed: return
+        case .joined: break
+        }
+        guard streak(id)?.pub?.joinState == .joined else { return }
         try await readHub(id)
-        if streak(id)?.pub?.isOwner == true { try await readRequests(id) }
+        guard let now = streak(id)?.pub, now.joinState == .joined else { return }   // removed, ended or handed over while reading
+        if now.isOwner { try await readRequests(id) }
         try await cloudStep(.publish) { try await publishMine(id) }
-        try await importOthers(id)
-        if streak(id)?.pub?.isOwner == true { try await publishHubIfChanged(id) }
+        let leavers = try await importOthers(id)
+        if streak(id)?.pub?.isOwner == true {
+            if !leavers.isEmpty { try await recordLeavers(id, leavers) }
+            try await publishHubIfChanged(id)
+        }
     }
 
     /// Joiner: the owner's answer is in the invite record (signed by the pinned owner key).
@@ -240,16 +262,18 @@ final class PublicStreakSync {
               let p: InvitePayload = SharedCodec.decode(plain) else { return }      // not visible yet: try again later
         let me = Self.keyID(ident.signingPublic)
         if p.declined.contains(me) {
-            edit(id) { $0.pub?.joinState = .declined }
+            if let r = pub.requestRecordName { try? await store.delete(recordName: r) }    // a dead record: mine to delete
+            edit(id) { $0.pub?.joinState = .declined; $0.pub?.requestRecordName = nil }
             return
         }
         guard let wrapped = p.wraps[me], let k = try? SealedToKey.unwrap(wrapped, with: ident.agreement) else { return }
         try keys.set(k.raw, for: KeyAccount.streakKey(id, generation: k.generation))
-        edit(id) { $0.pub?.joinState = .joined; $0.pub?.generation = k.generation }
+        if let r = pub.requestRecordName { try? await store.delete(recordName: r) }
+        edit(id) { $0.pub?.joinState = .joined; $0.pub?.generation = k.generation; $0.pub?.requestRecordName = nil }
         try? await store.subscribe(tag: k.tag)
     }
 
-    private func newestSigned(_ boxes: [PublicBox], kind: String, tag: String, signer: Data, minEpoch: Int) -> (SignedEnvelope, PublicBox)? {
+    func newestSigned(_ boxes: [PublicBox], kind: String, tag: String, signer: Data, minEpoch: Int) -> (SignedEnvelope, PublicBox)? {
         var best: (SignedEnvelope, PublicBox)?
         for b in boxes {
             guard let outer: PublicEnvelope = SharedCodec.decode(b.box), outer.k == kind,
@@ -260,24 +284,47 @@ final class PublicStreakSync {
         return best
     }
 
-    /// The signed hub: only the pinned owner key, only the owner's records, only a newer-or-equal epoch.
+    /// The signed hub: only the pinned owner key, only the owner's records, only a newer-or-equal epoch. Applies the
+    /// roster, goal and periods, and the owner's signed decisions about me (removed, ended, hand-off). When the owner's
+    /// hub is missing or 30 days quiet (server date), the one deterministic successor may take over (plan V2.1).
     private func readHub(_ id: UUID) async throws {
         guard let s = streak(id), let pub = s.pub else { return }
         let k = try streakKey(id, generation: pub.generation)
         let boxes = try await cloudStep(.publicQuery) { try await store.query(tag: k.tag, creator: pub.ownerUserID) }
-        guard let found = newestSigned(boxes, kind: PublicEnvelope.hub, tag: k.tag, signer: pub.ownerSigningKey, minEpoch: pub.epoch) else { return }
+        let hasOwnerHub = boxes.contains { b in b.creator == pub.ownerUserID && (SharedCodec.decode(b.box) as PublicEnvelope?)?.k == PublicEnvelope.hub }
+        let found = newestSigned(boxes, kind: PublicEnvelope.hub, tag: k.tag, signer: pub.ownerSigningKey, minEpoch: pub.epoch)
+        if pub.isOwner { return }                          // the owner is the authority; its own copy is newer or equal
+        if let found, let hub = openHub(found, key: k, id: id) {
+            apply(hub, epoch: found.0.epoch, to: id)
+            try await afterHub(id, hub)
+            if Self.isQuiet(found.1, now: now()) { try await considerTakeover(id, ownerHubMissing: false) }
+        } else if !hasOwnerHub, pub.epoch > 0 {
+            // Missing: lag, or the old owner deleted it after a hand-off. Only a hub signed by the deterministic
+            // successor can move us on; a lag alone changes nothing.
+            try await considerTakeover(id, ownerHubMissing: true)
+        }
+    }
+
+    static func isQuiet(_ box: PublicBox, now: Date) -> Bool {
+        now.timeIntervalSince(box.modifiedAt) >= SharedStreakSharing.abandonAfter
+    }
+
+    func openHub(_ found: (SignedEnvelope, PublicBox), key k: StreakKey, id: UUID) -> HubPayload? {
         let (env, box) = found
-        guard env.generation == pub.generation,
+        guard env.generation == k.generation,
               let plain = try? Box.open(env.sealed, key: k.encKey,
                                         context: BoxContext(tag: k.tag, recordName: box.recordName, kind: PublicEnvelope.hub,
                                                             generation: env.generation, epoch: env.epoch)),
-              let hub: HubPayload = SharedCodec.decode(plain), hub.streakID == id.uuidString else { return }   // lagging: keep what I have
-        if pub.isOwner { return }                          // the owner is the authority; its own copy is newer or equal
+              let hub: HubPayload = SharedCodec.decode(plain), hub.streakID == id.uuidString else { return nil }
+        return hub
+    }
+
+    func apply(_ hub: HubPayload, epoch: Int, to id: UUID) {
         let goal = SharedRecordRules.goal(hub.goal, streakID: id)
         let runs = SharedRecordRules.runs(hub.periods, streakID: id)
         let roster = Array(hub.roster.prefix(Self.inviteCap + 1 + 20))                    // bounded even if the owner misbehaves
         edit(id) { st in
-            st.pub?.epoch = env.epoch
+            st.pub?.epoch = epoch
             st.pub?.roster = roster
             if let goal {
                 st.unsupported = goal.unsupported
@@ -316,8 +363,8 @@ final class PublicStreakSync {
     }
 
     /// My one member record: link, heartbeat, my last 60 days of results and my breaks. Sent only when it changed.
-    func publishMine(_ id: UUID) async throws {
-        guard let s = streak(id), let pub = s.pub, pub.joinState == .joined,
+    func publishMine(_ id: UUID, leftDay: LocalDay? = nil) async throws {
+        guard let s = streak(id), let pub = s.pub, pub.joinState == .joined || leftDay != nil,
               let me = s.members.last(where: { $0.memberID == AppData.meID && $0.leftDay == nil }) else { return }
         let ident = try identity(id), k = try streakKey(id, generation: pub.generation)
         let d = local.snapshot
@@ -334,7 +381,7 @@ final class PublicStreakSync {
         let payload = MemberPayload(streakID: id.uuidString, signingKey: ident.signingPublic,
                                     link: StreakLinkPayload(streakID: id.uuidString, habitID: me.habitID, name: displayName(),
                                                             joinDay: me.joinDay, timeZoneID: timeZone.identifier),
-                                    heartbeat: heartbeat, results: results, exceptions: breaks)
+                                    heartbeat: heartbeat, results: results, exceptions: breaks, leftDay: leftDay)
         let plain = SharedCodec.encode(payload)
         let digest = SHA256.hash(data: plain + Data(k.tag.utf8)).map { String(format: "%02x", $0) }.joined()
         guard digest != pub.publishedDigest else { return }
@@ -369,8 +416,10 @@ final class PublicStreakSync {
     /// Each roster member's own record (by creator, signed key must match the roster), validated and capped like the
     /// private-DB path. A person whose record was not read this time keeps what this phone already had.
     /// shortcut: mirrors SharedStreakSharing.importOthers; merge the two when the CKShare path is removed (P7).
-    private func importOthers(_ id: UUID) async throws {
-        guard let s = streak(id), let pub = s.pub else { return }
+    @discardableResult
+    func importOthers(_ id: UUID) async throws -> [UserID: LocalDay] {
+        guard let s = streak(id), let pub = s.pub else { return [:] }
+        var leavers: [UserID: LocalDay] = [:]
         let k = try streakKey(id, generation: pub.generation)
         let maxUpdated = now().addingTimeInterval(86_400)
         var members: [SharedStreakMember] = []
@@ -394,6 +443,7 @@ final class PublicStreakSync {
                           let p: MemberPayload = SharedCodec.decode(plain), p.streakID == id.uuidString,
                           p.signingKey == e.signingKey else { continue }            // another member's forgery under this creator? never
                     readIDs.insert(mid)
+                    if let left = p.leftDay, left >= e.joinDay, left <= today.adding(1) { leavers[e.userID] = left }   // their tombstone
                     if p.link.streakID == id.uuidString, p.link.joinDay >= s.createdDay.adding(-1), p.link.joinDay <= today.adding(1) {
                         habitID = p.link.habitID
                         tz = TimeZone(identifier: p.link.timeZoneID) != nil ? p.link.timeZoneID : "UTC"
@@ -433,5 +483,6 @@ final class PublicStreakSync {
                 else { d.results.append(incoming) }
             }
         }
+        return leavers
     }
 }
