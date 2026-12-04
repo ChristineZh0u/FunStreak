@@ -9,6 +9,12 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                // Our own title right under the status bar, like Today and Feed (no empty bar row above it).
+                Text(verbatim: tr("Settings")).font(.largeTitle.bold()).foregroundStyle(Theme.text)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("settings-title")
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 Picker(tr("Language"), selection: $languageRaw) {
                     ForEach(AppLanguage.allCases) { Text(verbatim: $0.nativeName).foregroundStyle(Theme.text).tag($0.rawValue) }
                 }
@@ -68,7 +74,8 @@ struct SettingsView: View {
                 #endif
             }
             .campfireScreen()
-            .navigationTitle(tr("Settings"))
+            .contentMargins(.top, 0, for: .scrollContent)
+            .toolbar(.hidden, for: .navigationBar)
             .confirmationDialog(SharingTexts.deleteAllTitle, isPresented: $confirmDeleteAll, titleVisibility: .visible) {
                 Button(SharingTexts.deleteAllTitle, role: .destructive) { Task { await model.deleteAllSharedData() } }
             } message: { Text(SharingTexts.deleteAllMessage) }

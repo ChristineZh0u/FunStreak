@@ -190,7 +190,7 @@ final class SharedStreakUITests: XCTestCase {
 
     /// Plan B (D2): Settings > Paste invite link. Text without a link says so; a link without iCloud says sign in.
     func testPastingAnInviteLinkInSettings() throws {
-        XCTAssertTrue(app.tabBars.buttons["Settings"].tapUntil { app.navigationBars["Settings"].exists })
+        XCTAssertTrue(app.tabBars.buttons["Settings"].tapUntil { app.staticTexts["settings-title"].exists })
         let field = app.textFields["paste-invite-field"]
         for _ in 0..<8 where !field.exists || !field.isHittable { app.swipeUp() }
         if !field.exists { print("TREE", app.debugDescription) }
@@ -239,7 +239,7 @@ final class SharedStreakUITests: XCTestCase {
 
     /// P9 / App Review 1.2: Settings > About shows how to reach the developer.
     func testSettingsShowsTheSupportContact() throws {
-        XCTAssertTrue(app.tabBars.buttons["Settings"].tapUntil { app.navigationBars["Settings"].exists })
+        XCTAssertTrue(app.tabBars.buttons["Settings"].tapUntil { app.staticTexts["settings-title"].exists })
         let mail = app.links["xinyinaonao@gmail.com"].exists ? app.links["xinyinaonao@gmail.com"] : app.buttons["xinyinaonao@gmail.com"]
         for _ in 0..<8 where !mail.exists || !mail.isHittable { app.swipeUp() }
         XCTAssertTrue(mail.exists, "no support email in Settings")
