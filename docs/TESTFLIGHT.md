@@ -114,6 +114,18 @@ Schema > Record Types shows `FSRecord` with `kind` (String) and `payload` (Bytes
    If an alert shows instead, tap **Copy details** and send it to me.
 5. Check: Console > **Development** > Schema > Record Types now lists `cloudkit.share`.
 6. Optional clean-up: delete the test streak in the app (Yes). Data in Development never reaches Production.
+   If Invite says "Your iCloud storage is full", that Apple ID has no room for the share: free a little space
+   (Settings > your name > iCloud) or sign the simulator in with another Apple ID, then try again.
+
+**8c. Fallback only, if 8b cannot be done: import a schema file.** UNVERIFIED: the `cloudkit.share` fields in the file
+were written by hand and not checked against Apple.
+1. **First make a backup:** CloudKit Console > container > **Development** > Schema > **Export Schema**. Keep the file.
+2. **Import replaces the whole Development schema** (every type, field, index and role in Development).
+3. Console > **Development** > Schema > **Import Schema** > choose
+   `/Users/zhouchrs/workplace/iphoneApp/funstreak-store/schema-with-share.ckdb`
+   (`FSRecord` with `kind` String and `payload` Bytes (List), `Users`, and `cloudkit.share`).
+4. Check Record Types: `FSRecord` still shows `kind` (String) and `payload` (Bytes (List)), and `cloudkit.share` is listed.
+   If the import fails or anything looks wrong, import your backup from step 1 and tell me.
 
 ## Step 9. Deploy the schema to Production (YOU DO THIS, 5 minutes)
 

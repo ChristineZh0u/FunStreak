@@ -100,7 +100,7 @@ enum CloudErrorReport {
         if let ck = ckError(error) {
             let ns = ck as NSError
             lines.append("error: \(ns.domain) \(codeText(ck.errorCode))")
-            lines.append("description: \(ck.localizedDescription)")
+            lines.append("description: \(scrub(ck.localizedDescription))")
             if let retry = ck.retryAfterSeconds { lines.append("retry after: \(Int(retry)) s") }
             if let server = ck.serverRecord {
                 lines.append("server record: \(server.recordType) \(recordKind(server.recordID.recordName)), tag \(server.recordChangeTag == nil ? "none" : "yes")")
@@ -120,6 +120,27 @@ enum CloudErrorReport {
             lines.append("error: \(String(describing: inner))")
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// CloudKit's own text can name zones and users (`zoneID=ss-hub-<uuid>:__defaultOwner__`, `_<32 hex>` user ids).
+    /// Keep only the kind of zone, and drop the ids.
+    static func scrub(_ text: String) -> String {
+        var s = text
+        let rules: [(String, String)] = [
+            (#"zoneID=([A-Za-z0-9_.-]+)(:[A-Za-z0-9_]+)?"#, "zoneID=<zone>"),
+            (#"\bss-(hub|inbox|m)-[A-Za-z0-9_-]+"#, "ss-$1"),
+            (#"\b_[0-9a-f]{32}\b"#, "<user>"),
+            (#"0x[0-9a-f]+"#, "0x…"),
+        ]
+        for (pattern, template) in rules {
+            s = s.replacingOccurrences(of: pattern, with: template, options: .regularExpression)
+        }
+        // A zone name that survived inside zoneID= is put back as its kind.
+        if let range = text.range(of: #"zoneID=([A-Za-z0-9_.-]+)"#, options: .regularExpression) {
+            let name = String(text[range].dropFirst("zoneID=".count))
+            s = s.replacingOccurrences(of: "zoneID=<zone>", with: "zoneID=\(zoneKind(name))")
+        }
+        return s
     }
 
     static var appBuild: String {

@@ -61,6 +61,19 @@ final class CloudErrorReportTests: XCTestCase {
         XCTAssertEqual(CloudErrorReport.oneLine(f), "step: save hub records · CKError 2 partialFailure · inside: 15 serverRejectedRequest")
     }
 
+    /// The real description from the simulator run (19:25): the zone id must not reach the clipboard.
+    func testTheDescriptionHasNoZoneOrUserIDs() {
+        let raw = "Error saving record <CKRecordID: 0x1039cc680; recordName=cloudkit.zoneshare, zoneID=ss-hub-a9074521-5f80-42fe-8920-9ff9bc961ee1:__defaultOwner__> to server: Quota exceeded"
+        let clean = CloudErrorReport.scrub(raw)
+        XCTAssertEqual(clean, "Error saving record <CKRecordID: 0x…; recordName=cloudkit.zoneshare, zoneID=ss-hub> to server: Quota exceeded")
+        XCTAssertEqual(CloudErrorReport.scrub("in ss-m-abc-_0123456789abcdef0123456789abcdef and ss-inbox-x-y"), "in ss-m and ss-inbox")
+        XCTAssertEqual(CloudErrorReport.scrub("by _0123456789abcdef0123456789abcdef"), "by <user>")
+        let e = CKError(.quotaExceeded, userInfo: [NSLocalizedDescriptionKey: raw])
+        let text = CloudErrorReport.text(StepFailure(step: .createShare, error: e), build: "x")
+        XCTAssertFalse(text.contains("a9074521"), text)
+        XCTAssertTrue(text.contains("zoneID=ss-hub>"), text)
+    }
+
     func testServerRecordAndRetryAreReported() {
         let server = CKRecord(recordType: CloudKitBackend.recordType, recordID: CKRecord.ID(recordName: "goal", zoneID: hubZone))
         let e = CKError(.serverRecordChanged, userInfo: [CKRecordChangedErrorServerRecordKey: server, CKErrorRetryAfterKey: 3.0])
