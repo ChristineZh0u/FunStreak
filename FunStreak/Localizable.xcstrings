@@ -7831,6 +7831,22 @@
         }
       }
     },
+    "You": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你"
+          }
+        }
+      }
+    },
     "You already asked to join this shared streak. Wait for the owner's answer.": {
       "localizations": {
         "en": {

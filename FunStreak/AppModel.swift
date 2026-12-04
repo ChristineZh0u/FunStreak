@@ -254,6 +254,24 @@ final class AppModel: ObservableObject, LocalStore {
                                            skipped: skippedDays(habit: habit, member: member))
     }
 
+    /// Feed F1: my current and best streak for a habit as of the end of `day` (the same rules as `current`/`best`,
+    /// on the history up to that day). Used to recompute milestone marks on every publish.
+    func streakAsOf(habit: Habit.ID, day: LocalDay) -> (cur: Int, best: Int) {
+        let sch = schedule(of: habit)
+        let success = successDays(habit: habit, member: AppData.meID, sleep: nil).filter { $0 <= day }
+        if case .timesPerPeriod(let p, let target) = sch {
+            let ex = excusedDaysFor(habit, member: AppData.meID).filter { $0 <= day }
+            let sv = savedDaysFor(habit, member: AppData.meID).filter { $0 <= day }
+            return (ScheduleStreak.periods(p, target: target, success: success, today: day, firstWeekday: firstWeekday,
+                                           firstDay: success.min(), excused: ex, saved: sv),
+                    ScheduleStreak.periodsBest(p, target: target, success: success, today: day, firstWeekday: firstWeekday,
+                                               firstDay: success.min(), excused: ex, saved: sv))
+        }
+        let skipped = skippedDays(habit: habit, member: AppData.meID).filter { $0 <= day }
+        return (ScheduleStreak.dayBased(sch, success: success, today: day, firstDay: success.min(), skipped: skipped),
+                ScheduleStreak.dayBasedBest(sch, success: success, today: day, firstDay: success.min(), skipped: skipped))
+    }
+
     /// Excused days for a habit (mine only): they discount a period's target. Others' excuses are not local.
     private func excusedDaysFor(_ habit: Habit.ID, member: UUID) -> Set<LocalDay> {
         guard member == AppData.meID else { return [] }

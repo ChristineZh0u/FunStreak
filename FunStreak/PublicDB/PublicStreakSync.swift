@@ -30,6 +30,8 @@ final class PublicStreakSync {
     let photos: PhotoFiles
     /// When each streak's join requests were last listed (in memory). While a flood is seen, the listing backs off.
     var requestsListedAt: [UUID: Date] = [:]
+    /// Feed F1: my milestone facts for one of my habits (set by the app; nil in tests that do not need them).
+    var feedMarks: ((UUID) -> FeedMarks?)?
     static let floodBackoff: TimeInterval = 600
 
     static let inviteCap = SharedStreakSharing.inviteCap
@@ -502,7 +504,8 @@ final class PublicStreakSync {
                                     link: StreakLinkPayload(streakID: id.uuidString, habitID: me.habitID, name: displayName(),
                                                             joinDay: me.joinDay, timeZoneID: timeZone.identifier),
                                     heartbeat: heartbeat, results: results, exceptions: breaks, leftDay: leftDay,
-                                    photos: pub.myPhotos.filter { $0.day >= today.adding(-30) })
+                                    photos: pub.myPhotos.filter { $0.day >= today.adding(-30) },
+                                    feed: feedMarks?(me.habitID))
         let plain = try SharedCodec.encodeStrict(payload)
         let digest = SHA256.hash(data: plain + Data(k.tag.utf8)).map { String(format: "%02x", $0) }.joined()
         guard digest != pub.publishedDigest else { return }
@@ -548,6 +551,7 @@ final class PublicStreakSync {
         var exceptions: [StreakException] = []
         var readIDs = Set<UUID>()
         var listedPhotos: [UserID: [PhotoRef]] = [:]
+        var feeds: [UserID: FeedMarks?] = [:]
         for e in pub.roster where e.userID != pub.myUserID {
             let mid = SharedStreakSharing.memberID(e.userID, joinDay: e.joinDay, stint: e.stint)
             let known = s.members.first { $0.memberID == mid }
@@ -566,6 +570,7 @@ final class PublicStreakSync {
                           p.signingKey == e.signingKey else { continue }            // another member's forgery under this creator? never
                     readIDs.insert(mid)
                     listedPhotos[e.userID] = p.photos ?? []
+                    feeds[e.userID] = p.feed
                     if let left = p.leftDay, left >= e.joinDay, left <= today.adding(1) { leavers[e.userID] = left }   // their tombstone
                     if p.link.streakID == id.uuidString, p.link.joinDay >= s.createdDay.adding(-1), p.link.joinDay <= today.adding(1) {
                         habitID = p.link.habitID
@@ -607,6 +612,12 @@ final class PublicStreakSync {
             }
         }
         await refreshPhotos(id, listed: listedPhotos)
+        // Members not read this time keep what this phone had; people no longer approved drop out.
+        let approved = Set(pub.roster.filter { $0.state == .approved }.map(\.userID))
+        edit(id) { st in
+            for (u, f) in feeds { st.feedMarks[u] = f ?? nil }
+            st.feedMarks = st.feedMarks.filter { approved.contains($0.key) }
+        }
         return leavers
     }
 }

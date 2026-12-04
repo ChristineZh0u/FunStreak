@@ -225,4 +225,6 @@ struct MemberPayload: Codable, Equatable {
     var leftDay: LocalDay? = nil
     /// P9: my photo records of the last 30 days.
     var photos: [PhotoRef]? = nil
+    /// Feed F1: my milestone facts (optional; older builds ignore it).
+    var feed: FeedMarks? = nil
 }
