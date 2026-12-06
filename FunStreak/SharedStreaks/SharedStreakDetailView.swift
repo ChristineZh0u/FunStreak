@@ -40,6 +40,23 @@ struct SharedStreakDetailView: View {
         .background(Theme.page.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottom) { SharedCompletionBanner() }
+        .refreshable { await model.checkForRequests() }
+        // Push can be slow or lost (TestFlight): while this screen is open the owner looks again every 30 s.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                if Task.isCancelled { break }
+                if model.sharedStreak(streakID)?.pub?.isOwner == true { await model.checkForRequests() }
+            }
+        }
+    }
+
+    private func requestCheckText(_ c: RequestCheck) -> String {
+        var t = tr("Last check \(c.at.formatted(date: .omitted, time: .shortened)): \(c.listed) found, \(c.shown) shown")
+        if c.skippedUnreadable > 0 { t += tr(", \(c.skippedUnreadable) could not be read") }
+        if let e = c.error { t += "\n" + tr("Check failed: ") + e }
+        if let p = c.push { t += "\n" + tr("Push is off: ") + p }
+        return t
     }
 
     private func content(_ s: SharedStreak, _ st: SharedStreakStatus) -> some View {
@@ -179,6 +196,14 @@ struct SharedStreakDetailView: View {
                             }
                             .accessibilityIdentifier("join-request")
                         }
+                    }
+                }
+                if let pub = s.pub, pub.isOwner, pub.joinState == .joined {
+                    block(tr("Requests")) {
+                        Button(tr("Check for requests")) { Task { await model.checkForRequests() } }
+                            .buttonStyle(.campfireSecondary)
+                            .accessibilityIdentifier("check-requests")
+                        if let c = pub.requestCheck { Text(verbatim: requestCheckText(c)).font(.caption).foregroundStyle(c.error == nil && c.push == nil ? Theme.textSecondary : Theme.warn) }
                     }
                 }
                 if let pub = s.pub, pub.isOwner, pub.requestsFlooded {

@@ -32,6 +32,19 @@ struct PublicJoinRequest: Codable, Hashable {
     var wasRemoved: Bool? = nil
 }
 
+/// Owner: what the last "look for join requests" saw, shown on the group screen so a miss is never silent.
+struct RequestCheck: Codable, Hashable {
+    var at: Date
+    /// Records under the join tag (the owner's own invite included), and why some were not shown.
+    var listed = 0
+    var shown = 0
+    var skippedUnreadable = 0
+    var skippedOther = 0
+    /// A failed step, in plain words (nil when the check worked). `push` is a failed push subscription.
+    var error: String? = nil
+    var push: String? = nil
+}
+
 struct PublicShare: Codable, Hashable {
     /// `leaving`: I left; my tombstone is out and I wait for the owner's hub to show it, then clean up (or 30 days).
     /// `removed` / `ended`: a read-only copy stays on this phone; nothing is published any more.
@@ -76,6 +89,7 @@ struct PublicShare: Codable, Hashable {
     var replacedCheckedAt: Date? = nil
     /// Owner: the request listing hit its cap (a flood under the join tag, code review #4). The UI suggests a reset.
     var requestsFlooded = false
+    var requestCheck: RequestCheck? = nil
     /// Joiner: when I asked (a request that waits 30 days, or 7 days with no invite visible, ends, code review #12).
     var requestedAt: Date? = nil
     var inviteMissingSince: Date? = nil
@@ -100,7 +114,7 @@ struct PublicShare: Codable, Hashable {
         case myUserID, ownerUserID, ownerSigningKey, ownerName, joinTag, generation, epoch, inviteEpoch, joinState, roster,
              requests, declined, myRecordName, hubRecordName, inviteRecordName, requestRecordName, publishedDigest,
              hubNames, hubClosedAt, nextHubName, generationMovedAt, myPhotos, leftAt, endedAt,
-             hubMissingSince, replacedCheckedAt, requestsFlooded, requestedAt, inviteMissingSince
+             hubMissingSince, replacedCheckedAt, requestsFlooded, requestedAt, inviteMissingSince, requestCheck
     }
 
     /// Fields added after the first public-DB build are optional in the file, so an older copy still loads.
@@ -134,6 +148,7 @@ struct PublicShare: Codable, Hashable {
         replacedCheckedAt = try? c.decodeIfPresent(Date.self, forKey: .replacedCheckedAt)
         requestsFlooded = (try? c.decodeIfPresent(Bool.self, forKey: .requestsFlooded)) ?? false
         requestedAt = try? c.decodeIfPresent(Date.self, forKey: .requestedAt)
+        requestCheck = try? c.decodeIfPresent(RequestCheck.self, forKey: .requestCheck)
         inviteMissingSince = try? c.decodeIfPresent(Date.self, forKey: .inviteMissingSince)
     }
 }

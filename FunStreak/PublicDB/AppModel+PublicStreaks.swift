@@ -95,6 +95,10 @@ extension AppModel {
         if let real { sharingError = Self.message(for: real) }
     }
 
+    /// "Check for requests" and pull-to-refresh on the group screen: sync now, even when the last sync was seconds ago.
+    @MainActor
+    func checkForRequests() async { await syncGroups(force: true) }
+
     /// What the detail screen says about my place in a public-DB streak, or nil when I am simply in.
     func publicStateNote(_ s: SharedStreak) -> String? {
         guard let pub = s.pub else { return nil }

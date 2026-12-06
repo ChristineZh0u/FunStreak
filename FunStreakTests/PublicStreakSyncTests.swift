@@ -245,4 +245,22 @@ final class PublicStreakSyncTests: XCTestCase {
         XCTAssertEqual(a.streak(id)?.members.count, 2)
         XCTAssertEqual(b.streak(id)?.members.count, 2)
     }
+
+    /// Bug build 90: the owner never saw a request and nothing said why. Every check now leaves a visible record.
+    func testOwnerCheckRecordsWhatItFoundAndWhyItFailed() async throws {
+        let (a, id, _) = try await owner()
+        let b = PPhone("B", db: db, clock: clock)
+        try await b.sync.requestJoin(try await b.sync.openInvite(JoinLink.parse(try a.sync.link(id).url)!), habit: b.habit("Read").id)
+        await converge([a])
+        let ok = try XCTUnwrap(a.streak(id)?.pub?.requestCheck)
+        XCTAssertEqual(ok.shown, 1)
+        XCTAssertEqual(ok.listed, 2, "my invite and B's request")
+        XCTAssertNil(ok.error)
+        XCTAssertNil(ok.push)
+        // A failed check is shown, not swallowed.
+        db.failNext = .schemaNotReady
+        let failures = await a.sync.reconcileAll()
+        XCTAssertFalse(failures.isEmpty)
+        XCTAssertNotNil(a.streak(id)?.pub?.requestCheck?.error)
+    }
 }
