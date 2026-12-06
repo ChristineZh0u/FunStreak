@@ -396,7 +396,7 @@ their check-in item. No editing a comment after sending (delete and write again)
 
 ## v2. Review findings and their fixes (`docs/FEED_PLAN_REVIEW.md`, all accepted; v2 overrides the sections above)
 
-Decisions: the Feed ships in **1.1** (branch `feed-1.1`), not 1.0. This branch builds F0 and the **likes-only** Feed first;
+Decisions: the Feed ships in the first release **0.1** (branch `feed-1.1`, merged with master). This branch builds F0 and the **likes-only** Feed first;
 comments, owner hide and the comment filter follow after 1.0 is approved (marked "comments" below). Hide person = one switch
 for photos and likes (and later comments).
 

@@ -85,3 +85,20 @@ Other Diagnostic Data**, **not linked to the user**, **not used for tracking**, 
 change from "Data Not Collected" to declaring Other Diagnostic Data (App Functionality, not linked). UNVERIFIED: some reviewers treat
 a user-initiated, user-reviewed e-mail as not "collected" (Apple's definition excludes data the person sends on their own request
 that is not stored by the app). The safe choice is to declare it. The user must confirm in App Store Connect.
+
+
+## Release 0.1: the label to enter (everything in one release)
+
+Version 0.1 ships Shared Streaks, photos, the Feed (likes, comments), Save to Photos, join notifications and the debug report.
+**Enter these in App Store Connect > App Privacy** (all: not linked to the user, not used for tracking):
+
+| Data type | Purpose | Why |
+|---|---|---|
+| User Content > **Photos or Videos** | App Functionality | photos on a check-in (sealed; we cannot read them) |
+| User Content > **Other User Content** | App Functionality | comments (sealed; we cannot read them) |
+| Diagnostics > **Other Diagnostic Data** | App Functionality | Settings > Send debug report (text the person reads and sends) |
+
+- **Does not change the label:** likes (not text), Save to Photos (the photo goes to the person's own library; add-only permission), join notifications (the alert text is fixed and carries nothing from the record; Apple holds the device token, the app never sees it), photo retention.
+- `PrivacyInfo.xcprivacy` now declares the same three types (`NSPrivacyCollectedDataTypePhotosorVideos`, `NSPrivacyCollectedDataTypeOtherUserContent`, `NSPrivacyCollectedDataTypeOtherDiagnosticData`), not linked, no tracking, App Functionality.
+- Age rating: answer **Yes** to user-generated content. Keep the app out of the Kids category.
+- Policy page: the drafts in `funstreak-store/privacy-policy.draft.html` and `site/privacy.draft.html` cover photos, comments, retention, report and hide; add the debug report and notification sentences (also in those drafts).

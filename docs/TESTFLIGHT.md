@@ -6,7 +6,7 @@ Rough time: 1 to 2 hours of your hands, plus waiting (build processing 10 to 30 
 
 ## What the TestFlight build is
 
-- Scheme **FunStreak-TestFlight** (target `FunStreak-TestFlight`). Same bundle id `com.christinezhou.funstreak`, version **0.1.0**.
+- Scheme **FunStreak-TestFlight** (target `FunStreak-TestFlight`). Same bundle id `com.christinezhou.funstreak`, version **0.1**.
 - The build number is the git commit count, set at build time. **Commit before every new upload**, or the upload is refused as a duplicate.
 - **Left out:** Family Controls and the Screen Time monitor extension (Apple has not approved them for distribution).
   Sleep habits show "not available in this build" in English and Chinese.
@@ -57,7 +57,7 @@ to production from the distribution profile; check Organizer > Validate shows no
 
 ## Step 4. Wait for processing (YOU DO THIS, 10 to 30 minutes)
 
-App Store Connect > your app > **TestFlight**. The build shows "Processing", then appears with a version `0.1.0 (<build number>)`.
+App Store Connect > your app > **TestFlight**. The build shows "Processing", then appears with a version `0.1 (<build number>)`.
 You also get an email. If it says "Missing Compliance", answer step 5.
 
 ## Step 5. Export compliance (YOU DO THIS, 1 minute, only if asked)
@@ -88,14 +88,17 @@ Not needed for 2 phones.
 2. Open the invitation email on the phone (or the TestFlight app shows the app) > **Accept** > **Install**.
 3. Make sure iCloud is on for both Apple IDs (Settings > your name > iCloud).
 
-## Release 1.0 order (do these in this order)
+## Release 0.1 order (do these in this order)
+
+Version **0.1** is the first release and includes everything: Shared Streaks, photos, the Feed with likes and comments, Save to Photos, and join notifications.
 
 1. **Deploy the schema** to Production (step 9 below). Without it, every Invite fails on TestFlight.
-2. **Archive** FunStreak-TestFlight in Xcode (step 2): version **1.0**, build = git commit count (88 or higher).
+2. **Archive** FunStreak-TestFlight in Xcode (step 2): version **0.1**, build = git commit count.
 3. **Upload** (step 3), wait for processing (step 4), export compliance if asked (step 5).
 4. **Test on 2 iPhones**: `docs/DEVICE_TEST.md`, all 12 main steps plus the photo steps P1-P5.
 
-Feed is **not** in 1.0 (it ships in 1.1).
+The Feed is in 0.1. Check the archive's entitlements once: `codesign -d --entitlements :- <the .app inside the archive> | grep -A1 aps`
+must say `production` (join notifications need it), and `icloud-container-environment` must not say Development in the shipped app.
 
 ## Step 8. Check the schema in Development (YOU DO THIS, 10 minutes)
 
