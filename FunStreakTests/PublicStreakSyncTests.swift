@@ -263,4 +263,29 @@ final class PublicStreakSyncTests: XCTestCase {
         XCTAssertFalse(failures.isEmpty)
         XCTAssertNotNil(a.streak(id)?.pub?.requestCheck?.error)
     }
+
+    /// The debug report is read by a person and sent by e-mail: it carries no names, notes, keys or record names.
+    func testDebugReportHasNoHabitNameNoteMemberNameOrRecordName() {
+        let record = "9F8E7D6C-1234-4ABC-9DEF-0123456789AB"
+        var pub = PublicShare(myUserID: "_0123456789abcdef0123456789abcdef", ownerUserID: "_0123456789abcdef0123456789abcdef",
+                              ownerSigningKey: Data(repeating: 7, count: 32), joinTag: "tag0123456789abcdef0123456789ab",
+                              joinState: .joined, myRecordName: record, requestRecordName: record)
+        pub.requestCheck = RequestCheck(at: clock.date, listed: 2, shown: 1, skippedUnreadable: 1,
+                                        error: "public query: record \(record) owner _0123456789abcdef0123456789abcdef failed", push: nil)
+        let members = [SharedStreakMember(memberID: UUID(), userID: "_0123456789abcdef0123456789abcdef", name: "Zelda Memberson",
+                                          habitID: UUID(), joinDay: LocalDay(year: 2026, month: 12, day: 1), timeZoneID: "UTC")]
+        var s = SharedStreak(id: UUID(), goal: SharedStreakGoal(name: "Secret Habit Name", emoji: "📖", schedule: .daily,
+                                                               startDay: LocalDay(year: 2026, month: 12, day: 1), firstWeekday: 2),
+                             members: members, createdDay: LocalDay(year: 2026, month: 12, day: 1))
+        s.pub = pub
+        let env = DebugReport.Environment(version: "1.0", build: "92", os: "iOS 18", device: "iPhone15,2", locale: "en_US",
+                                          timeZone: "UTC", iCloud: "signed in", cloudKit: "Production")
+        let text = DebugReport.text(env, streaks: [s], errors: ["CKErrorDomain 12 invalidArguments for \(record)"], salt: "salt")
+        for secret in ["Secret Habit Name", "Zelda", "Memberson", record, "0123456789abcdef", "tag0123", "📖"] {
+            XCTAssertFalse(text.contains(secret), "leaked: \(secret)")
+        }
+        XCTAssertTrue(text.contains("2 listed, 1 shown, 1 unreadable"))
+        XCTAssertTrue(text.contains("owner"))
+        XCTAssertTrue(text.contains("1.0 (92)"))
+    }
 }

@@ -36,6 +36,7 @@ struct SettingsView: View {
                 PasteInviteSection()
                 HiddenPeopleSection()
                 AboutSection()
+                DebugReportRow()
 
                 // The old people-groups: the saved copy, and a note while leaving them waits (review M5a #5, #18).
                 if model.groupsBackupURL != nil || model.groupsMigrationPending {

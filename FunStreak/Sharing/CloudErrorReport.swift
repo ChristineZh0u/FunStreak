@@ -50,6 +50,7 @@ func cloudStep<T>(_ step: CloudStep, _ body: () async throws -> T) async throws 
     CKErrorRecorder.reset()
     do { return try await body() } catch let f as StepFailure { throw f } catch {
         let f = StepFailure(step: step, error: error, raw: CKErrorRecorder.last)
+        DebugErrorLog.record(f)
         Logger(subsystem: "FunStreak", category: "sharing").error("\(CloudErrorReport.oneLine(f), privacy: .public)")
         throw f
     }

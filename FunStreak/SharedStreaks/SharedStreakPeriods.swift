@@ -57,12 +57,18 @@ enum SharedStreakPeriods {
         return out
     }
 
-    /// The start of the first period a member is required in. One rule for everyone (§15 #6): the first period that
-    /// starts AFTER the join day; the creator's first period is the one starting on or after the goal's start day. A
-    /// period never starts before the goal's start day.
+    /// The start of the first period a member is required in. The creator: the first period starting on or after the
+    /// goal's start day. Everyone else counts from the SAME day they join: the period that CONTAINS the join day (so
+    /// a weekly or monthly joiner counts in the current week or month too). Before the goal's start day, or when the
+    /// goal starts mid-period, a joiner starts where the creator starts. A finished period is never reached: the join
+    /// day is the day the owner said Yes at the latest (`PublicStreakSync.answer`).
     static func activeFrom(_ m: SharedStreakMember, goal: SharedStreakGoal) -> LocalDay {
-        let earliest = m.isCreator ? goal.startDay : max(m.joinDay.adding(1), goal.startDay)
-        return firstPeriod(startingOnOrAfter: earliest, goal: goal).start
+        let first = resolvedStart(goal)
+        if m.isCreator || m.joinDay <= goal.startDay { return first }
+        let own: LocalDay
+        if case .timesPerPeriod = goal.schedule { own = period(containing: m.joinDay, goal: goal)?.start ?? m.joinDay }
+        else { own = firstPeriod(startingOnOrAfter: m.joinDay, goal: goal).start }
+        return max(own, first)
     }
 
     /// The first day the creator counts from, shown in the editor instead of the raw date ("Starts Mon, Dec 7").

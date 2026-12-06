@@ -239,9 +239,14 @@ final class PublicStreakSync {
             let active = pub.roster.filter { $0.state == .approved }.count
             guard active < Self.inviteCap + 1 else { throw PublicSyncError.full }       // the owner plus 8
             let stint = (pub.roster.filter { $0.userID == userID }.map(\.stint).max() ?? -1) + 1
+            // They count from the day they asked. If the owner answers after that period has ended, from the owner's
+            // today instead, so a finished period is never rewritten. Both phones read this day from the hub.
+            var joinDay = r.joinDay
+            if let p = SharedStreakPeriods.period(containing: joinDay, goal: s.goal), p.end < today { joinDay = today }
+            else if SharedStreakPeriods.period(containing: joinDay, goal: s.goal) == nil, joinDay < today { joinDay = today }
             pub.roster.removeAll { $0.userID == userID && $0.state == .approved }
             pub.roster.append(PublicMember(userID: userID, name: Limits.clean(r.name, max: 40), signingKey: r.signingKey,
-                                           agreementKey: r.agreementKey, state: .approved, joinedAt: now(), joinDay: r.joinDay,
+                                           agreementKey: r.agreementKey, state: .approved, joinedAt: now(), joinDay: joinDay,
                                            timeZoneID: TimeZone(identifier: r.timeZoneID) != nil ? r.timeZoneID : "UTC", stint: stint))
             try await cloudStep(.saveHubRecords) { try await writeHub(s, pub: &pub) }
         } else {
@@ -261,7 +266,7 @@ final class PublicStreakSync {
         await flushDeletes()
         var failures: [UUID: Error] = [:]
         for s in local.snapshot.sharedStreaks where s.pub != nil {
-            do { try await reconcile(s.id) } catch { failures[s.id] = error; noteRequestCheckFailed(s.id, error) }
+            do { try await reconcile(s.id) } catch { failures[s.id] = error; DebugErrorLog.record(error); noteRequestCheckFailed(s.id, error) }
         }
         return failures
     }
@@ -445,6 +450,13 @@ final class PublicStreakSync {
                 if let c = goal.creatorUserID { st.creatorUserID = c }
             }
             st.ownerLedger = runs
+            // My join day is the one the owner wrote (a late Yes moves it to the owner's day).
+            if let me = st.pub?.myUserID, st.pub?.isOwner == false,
+               let e = roster.last(where: { $0.userID == me && $0.state == .approved }),
+               let i = st.members.lastIndex(where: { $0.memberID == AppData.meID && $0.leftDay == nil }), st.members[i].joinDay != e.joinDay {
+                st.members[i].joinDay = e.joinDay
+                st.members[i].heartbeatDays.insert(e.joinDay)
+            }
         }
     }
 

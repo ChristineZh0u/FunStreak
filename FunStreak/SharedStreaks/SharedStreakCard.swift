@@ -71,7 +71,7 @@ struct SharedStreakCardView: View {
     private func lineText(_ k: TodayViewModel.SharedLine.Kind) -> String {
         switch k {
         case .progress(let done, let target): "\(done)/\(target)"
-        case .joining: tr("Joining")
+        case .joining: tr("Starts soon")
         case .excused: tr("Excused")
         case .away: tr("Away")
         }

@@ -76,14 +76,25 @@ final class SharedPeriodMathTests: XCTestCase {
         XCTAssertEqual(SharedStreakPeriods.activeFrom(member(joined: d(30, 11), creator: true), goal: goal(.timesPerPeriod(.week, 3), start: d(30, 11))), d(30, 11))
     }
 
-    func testAJoinerStartsWithTheNextFullPeriod() {
+    func testAJoinerCountsFromTheSameDayAndInThePeriodThatContainsIt() {
         let daily = goal(.daily)
-        XCTAssertEqual(SharedStreakPeriods.activeFrom(member(joined: d(2)), goal: daily), d(3), "daily: the next local day")
-        let weekly = goal(.timesPerPeriod(.week, 3))
-        XCTAssertEqual(SharedStreakPeriods.activeFrom(member(joined: d(2)), goal: weekly), d(7), "mid-week: next week")
-        XCTAssertEqual(SharedStreakPeriods.activeFrom(member(joined: d(7)), goal: weekly), d(14), "on day one: still next week (Q2)")
+        XCTAssertEqual(SharedStreakPeriods.activeFrom(member(joined: d(2)), goal: daily), d(2), "daily: the same day")
+        // The goal started on a Monday, so the joiner counts in the current week too.
+        let weekly = goal(.timesPerPeriod(.week, 3), start: d(30, 11))
+        XCTAssertEqual(SharedStreakPeriods.activeFrom(member(joined: d(2)), goal: weekly), d(30, 11), "mid-week: this week")
+        XCTAssertEqual(SharedStreakPeriods.activeFrom(member(joined: d(7)), goal: weekly), d(7), "on day one: that week")
+        let monthly = goal(.timesPerPeriod(.month, 5), start: d(1))
+        XCTAssertEqual(SharedStreakPeriods.activeFrom(member(joined: d(9)), goal: monthly), d(1), "this month")
         let wd = goal(.weekdays([2, 4, 6]))
-        XCTAssertEqual(SharedStreakPeriods.activeFrom(member(joined: d(2)), goal: wd), d(4), "the next due day")
+        XCTAssertEqual(SharedStreakPeriods.activeFrom(member(joined: d(2)), goal: wd), d(2), "a due day: the same day")
+        XCTAssertEqual(SharedStreakPeriods.activeFrom(member(joined: d(3)), goal: wd), d(4), "not due: the next due day")
+    }
+
+    func testAJoinerNeverCountsBeforeTheCreatorsFirstPeriod() {
+        // The goal starts mid-week, so its first week is the next one for everybody.
+        let w = goal(.timesPerPeriod(.week, 3), start: d(2))
+        XCTAssertEqual(SharedStreakPeriods.activeFrom(member(joined: d(3)), goal: w), d(7))
+        XCTAssertEqual(SharedStreakPeriods.activeFrom(member(joined: d(1)), goal: w), d(7))
     }
 
     func testAJoinerBeforeTheStartWaitsForTheStart() {

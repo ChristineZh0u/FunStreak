@@ -103,7 +103,7 @@ struct SharedStreakDetailView: View {
                     block(tr("Your progress")) {
                         HStack {
                             if let myRow {
-                                Text(verbatim: myRow.state == .joining ? tr("Joining: counts from the next period") : "\(myRow.done)/\(myRow.target)")
+                                Text(verbatim: myRow.state == .joining ? startsText(mine, s.goal) : "\(myRow.done)/\(myRow.target)")
                                     .font(.title3.monospacedDigit().weight(.semibold))
                             }
                             Spacer()
@@ -320,6 +320,12 @@ struct SharedStreakDetailView: View {
         return "\(p.start.start(in: model.timeZone).formatted(f)) – \(p.end.start(in: model.timeZone).formatted(f))"
     }
 
+    /// "Starts Fri, Dec 4": a joiner counts from the day they join; only a future start day or the next due day waits.
+    private func startsText(_ m: SharedStreakMember, _ goal: SharedStreakGoal) -> String {
+        let startText = DateText.shortDay(SharedStreakPeriods.activeFrom(m, goal: goal))
+        return tr("Starts \(startText)")
+    }
+
     private func stateNote(_ state: SharedStreakState) -> String? {
         switch state {
         case .waiting: tr("Waiting for others to join")
@@ -334,7 +340,7 @@ struct SharedStreakDetailView: View {
     private func lineText(_ k: TodayViewModel.SharedLine.Kind) -> String {
         switch k {
         case .progress(let done, let target): "\(done)/\(target)"
-        case .joining: tr("Joining")
+        case .joining: tr("Starts soon")
         case .excused: tr("Excused")
         case .away: tr("Away")
         }
