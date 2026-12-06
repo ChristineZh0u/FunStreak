@@ -72,11 +72,12 @@ extension PublicStreakSync {
         queueDeletes(pub.myPhotos.map(\.name))                 // first in the queue, so deleted first
         for p in photos.pending(id) { photos.removePending(p.ref.name) }
         for name in (s0.photos.map(\.name) + pub.myPhotos.map(\.name)) { photos.uncache(name) }
-        edit(id) { $0.photos = []; $0.pub?.myPhotos = [] }
+        edit(id) { $0.photos = []; $0.pub?.myPhotos = []; $0.pub?.myComments = [:]; $0.pub?.commentPending = false }
+        commentCache[id] = nil
         // Every other record name is queued in the data file BEFORE keys and state go (code review #7): a failed delete
         // is retried on each sync until it worked. Deleting by name needs no key.
         let hubs = pub.isOwner || pub.joinState == .leaving ? [pub.hubRecordName] + pub.hubNames.values.map { $0 } : []
-        let names = Array(Set(([pub.myRecordName, pub.requestRecordName, pub.inviteRecordName, pub.reactRecordName] + hubs).compactMap({ $0 })))
+        let names = Array(Set(([pub.myRecordName, pub.requestRecordName, pub.inviteRecordName, pub.reactRecordName, pub.commentRecordName] + hubs).compactMap({ $0 })))
             + pub.myPhotos.map(\.name)
         queueDeletes(names)
         await flushDeletes()
@@ -104,11 +105,12 @@ extension PublicStreakSync {
         if let invite = pub.inviteRecordName { try? await store.delete(recordName: invite) }
         try? await store.unsubscribe(tag: pub.joinTag)          // my member record stays with the hub for the late phones
         // The group is over: my photos and my likes record go now. Every member does the same when they read the end hub.
-        queueDeletes(pub.myPhotos.map(\.name) + [pub.reactRecordName].compactMap { $0 })
+        queueDeletes(pub.myPhotos.map(\.name) + [pub.reactRecordName, pub.commentRecordName].compactMap { $0 })
         for p in pub.myPhotos { photos.uncache(p.name) }
         for p in photos.pending(id) { photos.removePending(p.ref.name) }
         pub.myPhotos = []
         pub.reactRecordName = nil
+        pub.commentRecordName = nil
         let final = pub
         edit(id) { st in
             st.photos = []

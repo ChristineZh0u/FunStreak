@@ -32,6 +32,8 @@ final class PublicStreakSync {
     var requestsListedAt: [UUID: Date] = [:]
     /// Feed F1: my milestone facts for one of my habits (set by the app; nil in tests that do not need them).
     var feedMarks: ((UUID) -> FeedMarks?)?
+    /// Feed comments of the other people, per streak and person. In memory only (the file is rewritten on every edit).
+    var commentCache: [UUID: [UserID: [String: FeedComment]]] = [:]
     static let floodBackoff: TimeInterval = 600
 
     static let inviteCap = SharedStreakSharing.inviteCap
@@ -284,6 +286,7 @@ final class PublicStreakSync {
         await syncMyPhotos(id)
         try await cloudStep(.publish) { try await publishMine(id) }
         try? await saveReactions(id)                              // unsent likes, or my record moving to a new key
+        try? await saveComments(id)                               // unsent comments, or my record moving to a new key
         let leavers = try await importOthers(id)
         if streak(id)?.pub?.isOwner == true {
             if !leavers.isEmpty { try await recordLeavers(id, leavers) }

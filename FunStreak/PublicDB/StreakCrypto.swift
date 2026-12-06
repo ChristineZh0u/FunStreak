@@ -30,6 +30,8 @@ struct StreakKey: Equatable {
     var photoTag: String { StreakKDF.tag(raw, info: "fs-photo-tag-v1|g\(generation)") }
     /// Feed F3: each person's reactions record (likes) carries this tag; found per creator, never by an open query.
     var reactTag: String { StreakKDF.tag(raw, info: "fs-react-tag-v1|g\(generation)") }
+    /// Feed comments: their own tag, so a build that only knows likes never sees (or deletes) a comments record.
+    var commentTag: String { StreakKDF.tag(raw, info: "fs-cmt-tag-v1|g\(generation)") }
     func photoName(user: UserID, day: LocalDay) -> String { "p-" + StreakKDF.tag(raw, info: "fs-photo-name-v1|\(user)|\(day)") }
 }
 

@@ -84,6 +84,11 @@ struct PublicShare: Codable, Hashable {
     var reactRecordName: String? = nil
     var reactGen: Int? = nil
     var reactPending = false
+    /// Feed comments: my comments (the source of truth on this phone), my comments record, its generation, unsent changes.
+    var myComments: [String: FeedComment] = [:]
+    var commentRecordName: String? = nil
+    var commentGen: Int? = nil
+    var commentPending = false
     /// P9: my photo records for this streak (kept until deleted), the newest listed in my member record.
     var myPhotos: [PhotoRef] = []
     /// When I left (for the 30-day clean-up cap) and when the owner ended it (the hub stays 30 more days).
@@ -106,7 +111,7 @@ struct PublicShare: Codable, Hashable {
              requests, declined, myRecordName, hubRecordName, inviteRecordName, requestRecordName, publishedDigest,
              hubNames, hubClosedAt, nextHubName, generationMovedAt, myPhotos, leftAt, endedAt,
              hubMissingSince, replacedCheckedAt, requestsFlooded, requestedAt, inviteMissingSince,
-             myLikes, reactRecordName, reactGen, reactPending
+             myLikes, reactRecordName, reactGen, reactPending, myComments, commentRecordName, commentGen, commentPending
     }
 
     /// Fields added after the first public-DB build are optional in the file, so an older copy still loads.
@@ -145,6 +150,10 @@ struct PublicShare: Codable, Hashable {
         reactRecordName = try? c.decodeIfPresent(String.self, forKey: .reactRecordName)
         reactGen = try? c.decodeIfPresent(Int.self, forKey: .reactGen)
         reactPending = (try? c.decodeIfPresent(Bool.self, forKey: .reactPending)) ?? false
+        myComments = (try? c.decodeIfPresent([String: FeedComment].self, forKey: .myComments)) ?? [:]
+        commentRecordName = try? c.decodeIfPresent(String.self, forKey: .commentRecordName)
+        commentGen = try? c.decodeIfPresent(Int.self, forKey: .commentGen)
+        commentPending = (try? c.decodeIfPresent(Bool.self, forKey: .commentPending)) ?? false
     }
 }
 
@@ -183,7 +192,7 @@ struct PublicEnvelope: Codable, Equatable {
     var k: String
     var body: Data
 
-    static let invite = "invite", request = "join", hub = "hub", member = "member", react = "react"
+    static let invite = "invite", request = "join", hub = "hub", member = "member", react = "react", comment = "cmt"
 }
 
 struct InvitePayload: Codable, Equatable {
@@ -252,7 +261,27 @@ struct FeedLike: Codable, Hashable {
     }
 }
 
-/// Inside a reactions record's box. Comments come later (optional field then).
+/// Feed comments: one comment. Never edited: a delete is a tombstone (`deleted`, no text), and a tombstone wins a merge.
+struct FeedComment: Codable, Hashable {
+    var item: String
+    var text: String?
+    var at: Date                // for display and order only
+    var itemDay: LocalDay
+    var deleted: Bool = false
+
+    static func merge(_ a: [String: FeedComment], _ b: [String: FeedComment]) -> [String: FeedComment] {
+        a.merging(b) { x, y in x.deleted ? x : (y.deleted ? y : x) }
+    }
+}
+
+/// Inside a comments record's box (its own tag and kind `cmt`).
+struct CommentsPayload: Codable, Equatable {
+    var streakID: String
+    var signingKey: Data
+    var comments: [String: FeedComment]
+}
+
+/// Inside a reactions record's box.
 struct ReactionsPayload: Codable, Equatable {
     var streakID: String
     var signingKey: Data
