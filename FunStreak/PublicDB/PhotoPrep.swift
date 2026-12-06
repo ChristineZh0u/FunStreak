@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// Decode with ImageIO's thumbnail path (bounded memory, orientation applied), redraw into sRGB, encode with no
 /// properties copied: no EXIF, GPS, TIFF, IPTC, maker data, depth or Live Photo parts.
 enum PhotoPrep {
-    static let maxBytes = 200_000
+    static let maxBytes = 150_000
     static let thumbPixels = 160
     /// A picked source over these is refused before decoding (code review #18).
     static let maxSourceBytes = 30_000_000

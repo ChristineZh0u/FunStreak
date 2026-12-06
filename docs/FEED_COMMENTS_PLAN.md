@@ -87,26 +87,26 @@ End of batch: full unit suite once, then the Feed/Settings/Today UI tests once.
 
 **Read the real numbers once:** CloudKit Console > the container > Usage (and the Quota page). That is the only live source. I cannot open it from here.
 
-**Growth per year without expiry.** One photo is about 200 KB of asset plus about 10 KB of thumbnail in the box = **210 KB** (**CODE**: `PhotoPrep.maxBytes` 200 000). One person with one shared streak who adds a photo **every** day: 365 x 210 KB = **77 MB a year**. Photos are optional, so I also show one photo every third day.
+**Growth per year without expiry.** The photo target is **150 KB** (decided; `PhotoPrep.maxBytes` 150 000, was 200 000; sample shots look fine at 1280 px and 127 to 143 KB). One photo is about 150 KB of asset plus about 10 KB of thumbnail in the box = **160 KB**. One person with one shared streak who adds a photo **every** day: 365 x 160 KB = **58 MB a year**. Photos are optional, so I also show one photo every third day.
 
 | Active users | Stored after 1 year, photo every day | Stored after 1 year, photo every 3rd day |
 |---|---|---|
-| 100 | 7.7 GB | 2.6 GB |
-| 1 000 | 77 GB | 26 GB |
-| 10 000 | 767 GB | 256 GB |
+| 100 | 5.8 GB | 1.9 GB |
+| 1 000 | 58 GB | 19 GB |
+| 10 000 | 584 GB | 195 GB |
 
 **When does the free limit run out?** It depends on one number I could not verify, the per-user growth of asset storage.
 
 | If the free allowance is | Runs out | 
 |---|---|
-| 10 GB, **no** growth per user | about **130 users** after 1 year (photo every day), about 390 users (every 3rd day). It is a user count problem. |
-| 10 GB + 250 MB per active user (the 2015 figure) | **not by user count.** Each user brings 250 MB and uses 77 MB a year, so the allowance runs out after about **3.3 years** at a photo every day (100 users: 4.5 years; 1 000: 3.4; 10 000: 3.3), or about 10 years at a photo every 3rd day. |
-| A person in 3 shared streaks, photo in each, every day | 230 MB a year: gone in about **1.1 years** against 250 MB per user |
+| 10 GB, **no** growth per user | about **170 users** after 1 year (photo every day), about 510 users (every 3rd day). It is a user count problem. |
+| 10 GB + 250 MB per active user (the 2015 figure) | **not by user count.** Each user brings 250 MB and uses 58 MB a year, so the allowance runs out after about **4.3 years** at a photo every day (100 users: 6 years; 1 000: 4.5; 10 000: 4.3), or about 13 years at a photo every 3rd day. |
+| A person in 3 shared streaks, photo in each, every day | 175 MB a year: gone in about **1.4 years** against 250 MB per user |
 
 Two more things push the number down. People who stop using the app stay in storage for good (their records are not deleted), but they stop counting as active after 16 months, so the allowance shrinks while their photos stay. And the limit is for all photo traffic together, not per streak.
 Overage cost: not published. Apple says it can be charged to the developer; I did not find a price and will not guess one.
 
-**Transfer.** Per user per month, one photo a day: upload 6.3 MB; others' thumbnails 8 x 30 x 10 KB = 2.4 MB; full photos on tap (10 percent): 4.8 MB. About 13 MB, under the 50 MB per user of 2015. It does not grow with age: a phone loads only each person's newest 60 days (`photoReadDays`), so old photos cost storage, not transfer.
+**Transfer.** Per user per month, one photo a day: upload 4.8 MB; others' thumbnails 8 x 30 x 10 KB = 2.4 MB; full photos on tap (10 percent): 3.6 MB. About 11 MB, under the 50 MB per user of 2015. It does not grow with age: a phone loads only each person's newest 60 days (`photoReadDays`), so old photos cost storage, not transfer.
 
 **Cheap ways to slow the growth (no schema change).**
 
@@ -116,9 +116,9 @@ Overage cost: not published. Apple says it can be charged to the developer; I di
 | Delete the photo record when its check-in is taken back | **done in this branch** (`removePhoto`, called from `toggleToday` on an undo) |
 | Delete my photos and my likes record at once when the **owner ends the group** (members already do it when they read the end hub) | **done in this branch** (`end()`) |
 | Delete my records when I leave, am removed, or use "Delete all my shared data" | already in the app |
-| Photo target 150 KB instead of 200 KB (change `PhotoPrep.maxBytes`): about 25 percent less | **not done**, a one-line change; say if you want it |
+| Photo target 150 KB instead of 200 KB | **done** (`PhotoPrep.maxBytes`) |
 | Thumbnail 120 px instead of 160 px: about 4 KB less per photo | not done, small gain |
-| A developer purge of photos from people who are gone (deleted the app, never came back) | **cannot be done by age any more**, because photos do not expire. It would need a rule such as "a person's records not touched for 3 years", which is your decision |
+| A developer purge of photos from people who are gone (deleted the app, never came back) | **not now** (decision: no purge rule for now). Later option: a rule such as "a person's records not touched for 3 years" run by hand in CloudKit Console. It cannot use photo age, because photos do not expire |
 | Show a one-time hint "photos are kept until you delete them" and a "Delete my photos in this streak" button | not done; a later screen |
 
 **Who deletes a record that is no longer needed?** Only the person who created it (public database rule). The app does it in these cases: check-in taken back, replaced the same day, leave, removal, group ended, "Delete all my shared data". It cannot happen when the person never opens the app again or deletes the app: those records stay on the server. With the 30-day expiry that was a short tail; without expiry it is permanent. A manual or scripted purge in CloudKit Console is the only fix, and it needs a rule you choose first.
@@ -127,9 +127,8 @@ Overage cost: not published. Apple says it can be charged to the developer; I di
 
 **Production deploy list.** Not changed by any of this. No new field, type or index.
 
-## 6. Decisions for the user
+## 6. Decisions
 
-1. Read CloudKit Console > Usage once and tell me the real free numbers (I cannot open it). They decide how long free storage lasts.
-2. Photo target 150 KB (about 25 percent less storage): yes or no.
-3. A purge rule for photos of people who are gone (by `modifiedAt`, for example 3 years): yes or no. Until then those records stay forever.
+Made: photo target 150 KB (yes). Purge rule for photos of people who are gone: **no for now** (later option above).
+Still open: read CloudKit Console > Usage once and tell me the real free numbers (I cannot open it).
 No Production schema change in anything here.
