@@ -58,7 +58,15 @@ chose to declare them:
 
 `PrivacyInfo.xcprivacy` declares the same (`NSPrivacyCollectedDataTypePhotosorVideos`, not linked, no tracking, App
 Functionality). The privacy policy page must say: photos are optional, seen only by the streak's members, sealed on the
-phone, deleted after 30 days, and a reported photo may be sent to the developer only if the reporter attaches it.
+phone, kept until the person deletes it (takes the check-in back, leaves, the group ends, or "Delete all my shared data"),
+and a reported photo may be sent to the developer only if the reporter attaches it.
+**Update (photos no longer expire):** the App Store Connect answers above do not change: the label has no retention field,
+and the data type, purpose, "not linked" and "no tracking" answers stay the same. What changes is the **policy text**
+and the in-app text: the "deleted after 30 days" wording is gone from the app (photo rules, Add-photo hint, streak detail),
+and the policy page must not say it. State plainly that photos stay until the person deletes them or the group ends, that
+the developer cannot read them, and that people who stop using the app leave their sealed records on the server until the
+developer removes them. The live `privacy-policy.html` has no photo or retention wording at all yet: add it before the
+build with photos is submitted (outside this repo, in `funstreak-store/`).
 Age rating: answer "Yes" to user-generated content when the P9 build is submitted.
 
 The "Hide photos from this person" list (opaque creator IDs) is kept in the person's own iCloud key-value storage so

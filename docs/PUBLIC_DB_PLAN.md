@@ -434,7 +434,7 @@ Reviews: a separate review of this plan before P0; a code review after P3 and af
 
 Scope (user defaults): shared streaks only; optional; at most 1 photo per person per check-in day; camera or library;
 shrunk to about 200 KB; no EXIF or location; sealed with the streak key like every other box; members see it on the
-streak detail and in the check-in row; gone after 30 days. Personal (non-shared) habits get no photos in v1.
+streak detail and in the check-in row; ~~gone after 30 days~~ **kept until deleted (see 14.13)**. Personal (non-shared) habits get no photos in v1.
 
 ### 14.0 v2: review findings and their fixes (`docs/P9_PHOTO_PLAN_REVIEW.md`, all accepted; 14.0 overrides 14.1-14.12)
 
@@ -550,6 +550,24 @@ So a person in 3 photo-heavy streaks stores about 20 MB and moves about 5 MB a d
 allowance (250 MB stored, 50 MB a day). Requests: one extra save per photo and one query per member per sync (the same
 query count as member records today). Guard rails: 1 photo per person per day per streak (the app refuses a second, the
 reader ignores extras), 300 KB hard cap on the sealed asset (readers refuse bigger), 30-day expiry.
+
+### 14.13 Update (December 2026, feed-1.1): photos do not expire
+
+Decision from the user. This **overrides every 30-day statement in section 14** (scope, 14.0 #4 and #7, 14.3, 14.4, 14.6, the
+12th review row). What the code does now (`PublicStreakSync.photoRetention`, one constant; `nil` = forever, the default):
+
+- **No expiry delete.** The writer's phone no longer deletes photo records by age. Readers no longer ignore a photo by age.
+- **Deletes that remain:** same-day replace; **check-in taken back** (new: `removePhoto`); leave; removal; **owner ends the group**
+  (new: the owner's photos and likes record go at once; members already did this when they read the end hub); "Delete all my shared data".
+- **Keys:** a member keeps old generation keys for as long as photos stay, i.e. forever, and the hub's key chain lists every closed
+  generation (each key is about 60 bytes; rotations are rare).
+- **Listing and loading:** a member record lists the newest 400 photo names (`photoListMax`, about 13 months at one a day). A phone loads
+  each person's newest 60 days of photos (`photoReadDays`); older photos stay on the server and are not shown anywhere yet.
+- **Storage:** see `docs/FEED_COMMENTS_PLAN.md` section 5 for the growth per year and when the free limit runs out.
+- **Honest limit, now permanent:** photos of a person who never opens the app again, or who deletes the app, stay on the server. Only a
+  developer purge removes them, and the purge cannot use age any more.
+- **Privacy:** App Store Connect answers unchanged; policy and in-app text changed (`docs/PRIVACY_LABEL.md`).
+- **Production deploy list:** unchanged. No new field, type or index.
 
 ### 14.7 Usage strings (en + zh-Hans)
 
