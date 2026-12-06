@@ -8969,18 +8969,18 @@
         }
       }
     },
-    "Last check %@: %lld found, %lld shown" : {
+    "Last check %@: %@ found, %@ shown" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last check %@: %lld found, %lld shown"
+            "value" : "Last check %@: %@ found, %@ shown"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上次检查 %@:找到 %lld 个,显示 %lld 个"
+            "value" : "上次检查 %@:找到 %@ 个,显示 %@ 个"
           }
         }
       }

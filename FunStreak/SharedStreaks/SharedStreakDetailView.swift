@@ -52,7 +52,9 @@ struct SharedStreakDetailView: View {
     }
 
     private func requestCheckText(_ c: RequestCheck) -> String {
-        var t = tr("Last check \(c.at.formatted(date: .omitted, time: .shortened)): \(c.listed) found, \(c.shown) shown")
+        let time = c.at.formatted(date: .omitted, time: .shortened)
+        let listed = String(c.listed), shown = String(c.shown)
+        var t = tr("Last check \(time): \(listed) found, \(shown) shown")
         if c.skippedUnreadable > 0 { t += tr(", \(c.skippedUnreadable) could not be read") }
         if let e = c.error { t += "\n" + tr("Check failed: ") + e }
         if let p = c.push { t += "\n" + tr("Push is off: ") + p }
