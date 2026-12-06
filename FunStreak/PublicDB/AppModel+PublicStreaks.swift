@@ -46,6 +46,7 @@ extension AppModel {
         }
         do {
             try await withSharingGate { try await ps.requestJoin(p, habit: id) }
+            await queueNotifyPrompt(.joiner)                 // shown when the join sheet has closed
             pendingPublicJoin = nil
             openSharedID = p.streakID
             joinError = nil
@@ -64,7 +65,10 @@ extension AppModel {
     @MainActor
     func publicInviteLink(_ id: UUID) async throws -> JoinLink {
         guard let ps = publicSync else { throw StepFailure(step: .account, error: BackendError.notSignedIn) }
-        if sharedStreak(id)?.pub == nil { try await withSharingGate { try await ps.share(id) } }
+        if sharedStreak(id)?.pub == nil {
+            try await withSharingGate { try await ps.share(id) }
+            await queueNotifyPrompt(.owner)                  // shown when the invite sheet has closed
+        }
         return try ps.link(id)
     }
 

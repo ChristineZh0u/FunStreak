@@ -1,6 +1,7 @@
 import CloudKit
 import SwiftUI
 import UIKit
+import UserNotifications
 
 /// A tapped invitation delivered by iOS (after its own "Join?" prompt). The app accepts it (UNVERIFIED(U13), U26 for a cold launch).
 final class ShareLinkInbox: ObservableObject {
@@ -32,9 +33,19 @@ final class ShareSceneDelegate: NSObject, UIWindowSceneDelegate {
     }
 }
 
-final class AppDelegate: NSObject, UIApplicationDelegate {
+/// A tapped visible push (join request or answer), kept until the app can open the group (a cold-launch tap arrives before the UI exists).
+/// Same idea as `ShareLinkInbox`.
+final class NotifyRouter {
+    static let shared = NotifyRouter()
+    /// The CloudKit subscription ID of the tapped push.
+    var tappedSubscriptionID: String?
+}
+
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        // Set at launch, or a tap that launches the app is lost (docs/NOTIFY_JOIN_PLAN.md 9).
+        UNUserNotificationCenter.current().delegate = self
         // CKSyncEngine hears about other people's changes through silent pushes (UNVERIFIED(U6): M0 steps 9 and 10).
         application.registerForRemoteNotifications()
         return true
@@ -65,14 +76,34 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         #if DEBUG
         SpikeLog.shared.add(.pass, "10b push received", "type \(note?.notificationType.rawValue ?? -1), subscription \(note?.subscriptionID ?? "nil")")
         #endif
-        guard note?.subscriptionID?.hasPrefix("ss-") == true else { completionHandler(.noData); return }
+        let sid = note?.subscriptionID ?? ""
+        guard sid.hasPrefix("ss-") || PushAlert.idPrefixes.contains(where: { sid.hasPrefix($0) }) else { completionHandler(.noData); return }
         NotificationCenter.default.post(name: .publicStreakPush, object: nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { completionHandler(.newData) }   // time for the sync to run
     }
 }
 
+extension AppDelegate {
+    /// The app is open: still show the banner and play the sound (the system hides them by default).
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
+    }
+
+    /// A tap on a join push: remember which subscription it came from; the app opens that group.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        if let sid = CKNotification(fromRemoteNotificationDictionary: response.notification.request.content.userInfo)?.subscriptionID {
+            NotifyRouter.shared.tappedSubscriptionID = sid
+            NotificationCenter.default.post(name: .notifyTapped, object: nil)
+        }
+        completionHandler()
+    }
+}
+
 extension Notification.Name {
     static let publicStreakPush = Notification.Name("fs.publicStreakPush")
+    static let notifyTapped = Notification.Name("fs.notifyTapped")
 }
 
 enum AppBackend {

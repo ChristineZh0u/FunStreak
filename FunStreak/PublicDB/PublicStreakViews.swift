@@ -99,6 +99,10 @@ struct PublicJoinSheet: View {
     @State private var choice: Habit.ID?
     @State private var makeNew = false
     @State private var working = false
+    @State private var name = ""
+
+    /// A valid name is needed before the request goes out (other people see it); asked here only if it is not set yet.
+    private var nameOK: Bool { model.nameReady || NameRule.check(name) != nil }
 
     private var compatible: [Habit] { model.data.habits.filter { SharedStreakPeriods.isCompatible($0, pending.goal) } }
 
@@ -113,6 +117,9 @@ struct PublicJoinSheet: View {
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
                 }
                 .campfireRow()
+                if !model.nameReady {
+                    Section { NameField(name: $name) }.campfireRow()
+                }
                 Section(tr("Count my check-ins from")) {
                     ForEach(compatible) { h in
                         Button { choice = h.id; makeNew = false } label: {
@@ -134,11 +141,12 @@ struct PublicJoinSheet: View {
                 .campfireRow()
                 Section {
                     Button(tr("Ask to join")) {
+                        if !model.nameReady { guard model.setDisplayName(name) else { return } }
                         working = true
                         Task { await model.finishPublicJoin(linking: makeNew ? nil : choice); working = false }
                     }
                     .buttonStyle(.campfirePrimary)
-                    .disabled(working || (!makeNew && choice == nil))
+                    .disabled(working || !nameOK || (!makeNew && choice == nil))
                     .accessibilityIdentifier("public-join")
                 }
                 .listRowBackground(Color.clear)

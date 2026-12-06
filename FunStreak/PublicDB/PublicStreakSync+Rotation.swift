@@ -102,10 +102,11 @@ extension PublicStreakSync {
     /// old link are dropped: those people ask again with the new link.
     func resetInviteLink(_ id: UUID) async throws -> JoinLink {
         guard let s = streak(id), var pub = s.pub, pub.isOwner, pub.joinState == .joined else { throw PublicSyncError.notOwner }
-        let oldTag = pub.joinTag, oldName = pub.inviteRecordName, oldSecret = keys.get(KeyAccount.invite(id))
+        let oldTag = pub.joinTag, oldRequestTag = pub.requestTag, oldName = pub.inviteRecordName, oldSecret = keys.get(KeyAccount.invite(id))
         let kj = InviteSecret.random()
         try keys.set(kj.raw, for: KeyAccount.invite(id))
         pub.joinTag = kj.joinTag
+        pub.requestTag = kj.requestTag
         pub.inviteRecordName = Self.newRecordName()
         pub.requests = []
         pub.inviteEpoch = 0
@@ -119,7 +120,8 @@ extension PublicStreakSync {
         edit(id) { $0.pub = final }
         if let oldName { try? await store.delete(recordName: oldName) }
         try? await store.unsubscribe(tag: oldTag)
-        try? await store.subscribe(tag: kj.joinTag)
+        if let oldRequestTag { try? await store.unsubscribe(tag: oldRequestTag, alert: .joinRequest) }
+        try? await store.subscribe(tag: kj.requestTag, alert: .joinRequest)
         return try link(id)
     }
 }

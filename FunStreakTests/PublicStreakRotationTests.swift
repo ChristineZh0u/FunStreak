@@ -146,6 +146,10 @@ final class PublicStreakRotationTests: XCTestCase {
         let old = JoinLink.parse(try a.sync.link(id).url)!
         let new = try await a.sync.resetInviteLink(id)
         XCTAssertNotEqual(new.secret.joinTag, old.secret.joinTag)
+        XCTAssertEqual(a.streak(id)?.pub?.requestTag, new.secret.requestTag, "requests move to the new link's request tag")
+        let subs = db.alertSubscriptions["_a"] ?? []
+        XCTAssertFalse(subs.contains("joinRequest:\(old.secret.requestTag)"), "the old request alert is gone")
+        XCTAssertTrue(subs.contains("joinRequest:\(new.secret.requestTag)"))
         XCTAssertEqual(try a.sync.link(id), new)
 
         let c = PPhone("C", db: db, clock: clock)

@@ -74,13 +74,13 @@ final class PublicDBCodeReviewTests: XCTestCase {
     // #4: junk under the join tag neither hides a real request nor downloads big boxes; many strangers set the flag.
     func testAJoinTagFloodCannotHideARequest() async throws {
         let (a, _, id, link) = try await group([])
-        db.flood(tag: a.streak(id)!.pub!.joinTag, count: 400, by: "_spammer")
+        db.flood(tag: a.streak(id)!.pub!.requestTag!, count: 400, by: "_spammer")
         let b = PPhone("B", db: db, clock: clock)
         try await b.sync.requestJoin(try await b.sync.openInvite(link), habit: b.habit("Read").id)
         await converge([a], rounds: 1)
         XCTAssertEqual(a.streak(id)?.pub?.requests.map(\.userID), ["_b"], "one spammer is one candidate, not 400")
 
-        for i in 0..<60 { db.flood(tag: a.streak(id)!.pub!.joinTag, count: 1, by: "_s\(i)") }
+        for i in 0..<60 { db.flood(tag: a.streak(id)!.pub!.requestTag!, count: 1, by: "_s\(i)") }
         await converge([a], rounds: 1)
         XCTAssertEqual(a.streak(id)?.pub?.requestsFlooded, true, "the owner is told to reset the link")
         XCTAssertLessThanOrEqual(a.streak(id)?.pub?.requests.count ?? 99, PublicStreakSync.requestCandidates)

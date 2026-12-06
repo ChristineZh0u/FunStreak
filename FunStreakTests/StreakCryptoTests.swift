@@ -58,6 +58,8 @@ final class StreakCryptoTests: XCTestCase {
         XCTAssertNotEqual(g1.tag, g2.tag, "a new generation has a new tag")
         XCTAssertNotEqual(g1.tag, InviteSecret(raw: raw).joinTag, "the join tag is never a streak tag")
         XCTAssertNotEqual(StreakKey.random().tag, StreakKey.random().tag)
+        XCTAssertNotEqual(InviteSecret(raw: raw).requestTag, InviteSecret(raw: raw).joinTag, "requests have their own tag")
+        XCTAssertNotEqual(InviteSecret(raw: raw).requestTag, g1.tag)
     }
 
     func testTheEncryptionKeyIsNotTheRawKey() {

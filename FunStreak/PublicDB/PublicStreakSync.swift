@@ -12,6 +12,7 @@ enum PublicSyncError: Error, Equatable {
     case photoGone          // P9: the photo expired, was deleted, or cannot be opened
     case deleteIncomplete   // some of my records could not be deleted yet; they are retried on each sync
     case alreadyAsked       // a request for this streak is already waiting
+    case nameRequired       // a name (1 to 30 characters) is needed before asking to join or sharing
 }
 
 /// Plan B P3 (docs/PUBLIC_DB_PLAN.md V2): shared streaks over the CloudKit public database.
@@ -32,6 +33,8 @@ final class PublicStreakSync {
     var requestsListedAt: [UUID: Date] = [:]
     /// Feed F1: my milestone facts for one of my habits (set by the app; nil in tests that do not need them).
     var feedMarks: ((UUID) -> FeedMarks?)?
+    /// Has the person chosen a valid name? (Set by the app; always true in tests that do not care.) Asked before sharing or asking to join.
+    var nameReady: () -> Bool = { true }
     /// Feed comments of the other people, per streak and person. In memory only (the file is rewritten on every edit).
     var commentCache: [UUID: [UserID: [String: FeedComment]]] = [:]
     /// The lowest comments record name seen per person (what a report names so the developer can delete it).
@@ -86,6 +89,7 @@ final class PublicStreakSync {
     /// Puts a local shared streak (I made it) on the public DB. Local state changes only after every record is saved.
     func share(_ id: UUID) async throws {
         guard let s = streak(id), s.pub == nil, let me0 = s.members.first(where: { $0.memberID == AppData.meID }) else { return }
+        guard nameReady() else { throw PublicSyncError.nameRequired }
         let me = try await cloudStep(.account) { try await store.currentUser() }
         let ident = StreakIdentity.random(), k = StreakKey.random(generation: 1), kj = InviteSecret.random()
         try keys.set(ident.stored, for: KeyAccount.identity(id))
@@ -96,6 +100,7 @@ final class PublicStreakSync {
         var pub = PublicShare(myUserID: me, ownerUserID: me, ownerSigningKey: ident.signingPublic, joinTag: kj.joinTag,
                               joinState: .joined, roster: [mine], myRecordName: Self.newRecordName(),
                               hubRecordName: Self.newRecordName(), inviteRecordName: Self.newRecordName())
+        pub.requestTag = kj.requestTag
         var shared = s
         shared.creatorUserID = me
         shared.pub = pub
@@ -109,7 +114,7 @@ final class PublicStreakSync {
         }
         try await cloudStep(.publish) { try await publishMine(id) }
         try? await store.subscribe(tag: k.tag)
-        try? await store.subscribe(tag: kj.joinTag)
+        try? await store.subscribe(tag: kj.requestTag, alert: .joinRequest)      // a visible push when someone asks to join
     }
 
     func writeInvite(_ s: SharedStreak, pub: inout PublicShare) async throws {
@@ -206,17 +211,24 @@ final class PublicStreakSync {
             case .declined, .removed, .ended: await cleanUpMine(p.streakID, keepCopy: false)
             }
         }
+        guard nameReady() else { throw PublicSyncError.nameRequired }
         let me = try await cloudStep(.account) { try await store.currentUser() }
         let ident = StreakIdentity.random()
         let joinDay = today
         let request = JoinRequestPayload(streakID: p.streakID.uuidString, name: displayName(), signingKey: ident.signingPublic,
                                          agreementKey: ident.agreementPublic, joinDay: joinDay, timeZoneID: timeZone.identifier)
-        let joinTag = p.link.secret.joinTag
+        let joinTag = p.link.secret.joinTag, requestTag = p.link.secret.requestTag
         let recordName = Self.newRecordName()
-        let sealed = try SealedToKey.seal(try SharedCodec.encodeStrict(request), to: p.ownerAgreementKey, purpose: "join|\(joinTag)|\(recordName)")
-        let env = try SignedEnvelope.sign(sealed: sealed, tag: joinTag, generation: 0, epoch: 0, by: ident)
+        let sealed = try SealedToKey.seal(try SharedCodec.encodeStrict(request), to: p.ownerAgreementKey, purpose: "join|\(requestTag)|\(recordName)")
+        let env = try SignedEnvelope.sign(sealed: sealed, tag: requestTag, generation: 0, epoch: 0, by: ident)
+        // The two answer alerts first, so even a very fast answer reaches this phone (docs/NOTIFY_JOIN_PLAN.md 3.1).
+        let answers = AnswerTags.make(mine: ident.agreement, theirs: p.ownerAgreementKey, request: recordName)
+        if let answers {
+            try? await store.subscribe(tag: answers.yes, alert: .accepted)
+            try? await store.subscribe(tag: answers.no, alert: .declined)
+        }
         try await cloudStep(.publicSave) {
-            try await store.save(recordName: recordName, tag: joinTag,
+            try await store.save(recordName: recordName, tag: requestTag,
                                  box: try SharedCodec.encodeStrict(PublicEnvelope(k: PublicEnvelope.request, body: try env.encoded())))
         }
         // Keys only after the request is saved: a failed save leaves nothing behind.
@@ -229,6 +241,7 @@ final class PublicStreakSync {
                             joinTag: joinTag,
                             joinState: .requested, myRecordName: Self.newRecordName(), requestRecordName: recordName)
         s.pub?.requestedAt = now()
+        s.pub?.answerTags = answers.map { [$0.yes, $0.no] } ?? []
         local.update { d in
             d.sharedStreaks.removeAll { $0.id == p.streakID }            // an old copy from an earlier stay
             d.sharedStreaks.append(s)
@@ -251,7 +264,7 @@ final class PublicStreakSync {
             if let p = SharedStreakPeriods.period(containing: joinDay, goal: s.goal), p.end < today { joinDay = today }
             else if SharedStreakPeriods.period(containing: joinDay, goal: s.goal) == nil, joinDay < today { joinDay = today }
             pub.roster.removeAll { $0.userID == userID && $0.state == .approved }
-            pub.roster.append(PublicMember(userID: userID, name: Limits.clean(r.name, max: 40), signingKey: r.signingKey,
+            pub.roster.append(PublicMember(userID: userID, name: NameRule.display(r.name), signingKey: r.signingKey,
                                            agreementKey: r.agreementKey, state: .approved, joinedAt: now(), joinDay: joinDay,
                                            timeZoneID: TimeZone(identifier: r.timeZoneID) != nil ? r.timeZoneID : "UTC", stint: stint))
             try await cloudStep(.saveHubRecords) { try await writeHub(s, pub: &pub) }
@@ -260,6 +273,7 @@ final class PublicStreakSync {
         }
         pub.requests.removeAll { $0.userID == userID }
         try await cloudStep(.publicSave) { try await writeInvite(s, pub: &pub) }       // carries the wrap (Yes) or the No
+        await writeAnswerSignal(id, pub: &pub, request: r, yes: yes)                        // after the invite: the push is only a signal
         let final = pub
         edit(id) { $0.pub = final }
         try await reconcile(id)
@@ -306,6 +320,8 @@ final class PublicStreakSync {
     private func checkAnswer(_ id: UUID) async throws {
         guard let pub = streak(id)?.pub else { return }
         let ident = try identity(id), kj = try inviteSecret(id)
+        // The answer alerts are re-sent on every check while the request waits (a lost one is retried, "already there" is fine).
+        for (tag, alert) in zip(pub.answerTags, [PushAlert.accepted, .declined]) { try? await store.subscribe(tag: tag, alert: alert) }
         let boxes = try await store.query(tag: kj.joinTag, creator: pub.ownerUserID)
         guard let found = newestSigned(boxes, kind: PublicEnvelope.invite, tag: kj.joinTag, signer: pub.ownerSigningKey, minEpoch: 0) else {
             // The invite is gone (ended, link reset) or not visible yet. A request never waits forever (code review #12):
@@ -313,12 +329,12 @@ final class PublicStreakSync {
             let t = now()
             let since = pub.inviteMissingSince ?? t
             if pub.inviteMissingSince == nil { edit(id) { $0.pub?.inviteMissingSince = t } }
-            if t.timeIntervalSince(since) >= Self.requestNoInvite || t.timeIntervalSince(pub.requestedAt ?? t) >= Self.requestLife { giveUp(id) }
+            if t.timeIntervalSince(since) >= Self.requestNoInvite || t.timeIntervalSince(pub.requestedAt ?? t) >= Self.requestLife { await giveUp(id) }
             else { noteCheck(id, "The owner's invite is not visible yet.", listed: boxes.count) }
             return
         }
         if pub.inviteMissingSince != nil { edit(id) { $0.pub?.inviteMissingSince = nil } }
-        if now().timeIntervalSince(pub.requestedAt ?? now()) >= Self.requestLife { giveUp(id); return }
+        if now().timeIntervalSince(pub.requestedAt ?? now()) >= Self.requestLife { await giveUp(id); return }
         let (env, box) = found
         guard let plain = try? Box.open(env.sealed, key: kj.encKey,
                                         context: BoxContext(tag: kj.joinTag, recordName: box.recordName, kind: PublicEnvelope.invite,
@@ -330,6 +346,7 @@ final class PublicStreakSync {
         let me = Self.keyID(ident.signingPublic)
         if p.declined.contains(me) {
             if let r = pub.requestRecordName { try? await store.delete(recordName: r) }    // a dead record: mine to delete
+            await dropAnswerSubscriptions(id)
             edit(id) { $0.pub?.joinState = .declined; $0.pub?.requestRecordName = nil }
             return
         }
@@ -341,14 +358,46 @@ final class PublicStreakSync {
         }
         try keys.set(k.raw, for: KeyAccount.streakKey(id, generation: k.generation))
         if let r = pub.requestRecordName { try? await store.delete(recordName: r) }
+        await dropAnswerSubscriptions(id)
         edit(id) { $0.pub?.joinState = .joined; $0.pub?.generation = k.generation; $0.pub?.requestRecordName = nil }
         try? await store.subscribe(tag: k.tag)
     }
 
+    /// Joiner: stop listening for the answer (it came, or the request ended).
+    func dropAnswerSubscriptions(_ id: UUID) async {
+        guard let tags = streak(id)?.pub?.answerTags, !tags.isEmpty else { return }
+        for (tag, alert) in zip(tags, [PushAlert.accepted, .declined]) { try? await store.unsubscribe(tag: tag, alert: alert) }
+        // The tags stay (a tap on the push is matched to this streak by them); unsubscribing again later is harmless.
+    }
+
+    /// Owner: after the invite carries the answer, one tiny record under the answer tag only this joiner can compute.
+    /// It is only a signal for the alert (the joiner reads the real answer from the invite), so nothing is sealed in it.
+    /// A failed save is not an error: the joiner still finds the answer by polling.
+    func writeAnswerSignal(_ id: UUID, pub: inout PublicShare, request r: PublicJoinRequest, yes: Bool) async {
+        guard let ident = try? identity(id),
+              let tags = AnswerTags.make(mine: ident.agreement, theirs: r.agreementKey, request: r.recordName) else { return }
+        let tag = yes ? tags.yes : tags.no
+        let name = AnswerTags.recordName(tag)
+        guard let box = try? SharedCodec.encodeStrict(PublicEnvelope(k: PublicEnvelope.answer, body: Data())),
+              (try? await store.save(recordName: name, tag: tag, box: box)) != nil else { return }
+        pub.answerRecords.removeAll { $0 == name }
+        pub.answerRecords.append(name)
+        if pub.answerRecords.count > Self.maxAnswerRecords { pub.answerRecords.removeFirst(pub.answerRecords.count - Self.maxAnswerRecords) }
+    }
+
+    /// Everything that listens for join requests or answers (silent, request alert, answer alerts) goes.
+    func dropJoinSubscriptions(_ pub: PublicShare) async {
+        try? await store.unsubscribe(tag: pub.joinTag)
+        if let t = pub.requestTag { try? await store.unsubscribe(tag: t, alert: .joinRequest) }
+        for (tag, alert) in zip(pub.answerTags, [PushAlert.accepted, .declined]) { try? await store.unsubscribe(tag: tag, alert: alert) }
+    }
+
+    static let maxAnswerRecords = 50
     static let requestNoInvite: TimeInterval = 7 * 86_400
     static let requestLife: TimeInterval = 30 * 86_400
 
-    private func giveUp(_ id: UUID) {
+    private func giveUp(_ id: UUID) async {
+        await dropAnswerSubscriptions(id)
         if let r = streak(id)?.pub?.requestRecordName { queueDeletes([r]) }
         edit(id) { $0.pub?.joinState = .declined; $0.pub?.requestRecordName = nil }
     }
@@ -413,7 +462,7 @@ final class PublicStreakSync {
               let hub = openHub(found, key: k, id: id) else { return }
         if let invite = pub.inviteRecordName { queueDeletes([invite]) }
         if let hubName = pub.hubRecordName { queueDeletes([hubName]) }
-        try? await store.unsubscribe(tag: pub.joinTag)
+        await dropJoinSubscriptions(pub)
         edit(id) { st in
             st.pub?.ownerUserID = next.userID
             st.pub?.ownerSigningKey = next.signingKey
@@ -477,12 +526,17 @@ final class PublicStreakSync {
         // The push subscription is re-sent every check ("already there" is fine): one lost at share time (for example before
         // the Production schema existed) was never retried, and nothing said so.
         var pushError: String? = nil
-        do { try await store.subscribe(tag: pub.joinTag) } catch { pushError = "\(error)" }
+        let reqTag = pub.requestTag ?? (try? inviteSecret(id))?.requestTag
+        if let reqTag {
+            if pub.requestTag == nil { edit(id) { $0.pub?.requestTag = reqTag } }
+            do { try await store.subscribe(tag: reqTag, alert: .joinRequest) } catch { pushError = "\(error)" }
+        }
         defer { if let pushError { edit(id) { $0.pub?.requestCheck?.push = pushError } } }
         let ident = try identity(id)
         // Names only first (a flood of big junk records costs little), then at most `requestCandidates` boxes by name,
         // the newest per person, never people already in (code review #4).
-        let listing = try await store.names(tag: pub.joinTag, maxPages: Self.requestPages)
+        guard let reqTag else { return }
+        let listing = try await store.names(tag: reqTag, maxPages: Self.requestPages)
         let inside = Set(pub.roster.filter { $0.state == .approved }.map(\.userID))
         var newest: [UserID: PublicBox] = [:]
         for b in listing where b.creator != pub.myUserID && !inside.contains(b.creator) {
@@ -497,15 +551,15 @@ final class PublicStreakSync {
         var unreadable = 0, other = 0
         for b in boxes where b.creator != pub.myUserID && b.box.count <= Self.maxRequestBox {
             guard let outer: PublicEnvelope = SharedCodec.decode(b.box), outer.k == PublicEnvelope.request,
-                  let env = try? SignedEnvelope.decode(outer.body), env.isValid(tag: pub.joinTag, expectedSigner: env.signer),
-                  let plain = try? SealedToKey.open(env.sealed, with: ident.agreement, purpose: "join|\(pub.joinTag)|\(b.recordName)"),
+                  let env = try? SignedEnvelope.decode(outer.body), env.isValid(tag: reqTag, expectedSigner: env.signer),
+                  let plain = try? SealedToKey.open(env.sealed, with: ident.agreement, purpose: "join|\(reqTag)|\(b.recordName)"),
                   let r: JoinRequestPayload = SharedCodec.decode(plain), r.streakID == id.uuidString,
                   r.signingKey == env.signer, r.agreementKey.count == 32 else { unreadable += 1; continue }
             if pub.declined.contains(r.signingKey) { other += 1; continue }
             if pub.roster.contains(where: { $0.signingKey == r.signingKey }) { other += 1; continue }        // already answered Yes
             guard Limits.plausibleDay(r.joinDay, joinDay: streak(id)?.createdDay ?? today, today: today) else { unreadable += 1; continue }
             if let old = byUser[b.creator], old.1 >= b.modifiedAt { continue }
-            byUser[b.creator] = (PublicJoinRequest(userID: b.creator, name: Limits.clean(r.name, max: 40), signingKey: r.signingKey,
+            byUser[b.creator] = (PublicJoinRequest(userID: b.creator, name: NameRule.display(r.name), signingKey: r.signingKey,
                                                    agreementKey: r.agreementKey, joinDay: r.joinDay, timeZoneID: r.timeZoneID,
                                                    recordName: b.recordName, askedAt: b.modifiedAt,
                                                    wasRemoved: removed.contains(b.creator) ? true : nil), b.modifiedAt)

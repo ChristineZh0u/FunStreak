@@ -98,6 +98,11 @@ struct PublicShare: Codable, Hashable {
     var reactRecordName: String? = nil
     var reactGen: Int? = nil
     var reactPending = false
+    /// Join notifications (docs/NOTIFY_JOIN_PLAN.md): owner: the tag join requests are saved under (kept, because a link reset
+    /// changes it and the keys may be gone at clean-up) and the names of the answer records I wrote; joiner: my two answer tags.
+    var requestTag: String? = nil
+    var answerRecords: [String] = []
+    var answerTags: [String] = []
     /// Feed comments: my comments (the source of truth on this phone), my comments record, its generation, unsent changes.
     var myComments: [String: FeedComment] = [:]
     var commentRecordName: String? = nil
@@ -125,7 +130,8 @@ struct PublicShare: Codable, Hashable {
              requests, declined, myRecordName, hubRecordName, inviteRecordName, requestRecordName, publishedDigest,
              hubNames, hubClosedAt, nextHubName, generationMovedAt, myPhotos, leftAt, endedAt,
              hubMissingSince, replacedCheckedAt, requestsFlooded, requestedAt, inviteMissingSince, requestCheck,
-             myLikes, reactRecordName, reactGen, reactPending, myComments, commentRecordName, commentGen, commentPending
+             myLikes, reactRecordName, reactGen, reactPending, myComments, commentRecordName, commentGen, commentPending,
+             requestTag, answerRecords, answerTags
     }
 
     /// Fields added after the first public-DB build are optional in the file, so an older copy still loads.
@@ -169,6 +175,9 @@ struct PublicShare: Codable, Hashable {
         commentRecordName = try? c.decodeIfPresent(String.self, forKey: .commentRecordName)
         commentGen = try? c.decodeIfPresent(Int.self, forKey: .commentGen)
         commentPending = (try? c.decodeIfPresent(Bool.self, forKey: .commentPending)) ?? false
+        requestTag = try? c.decodeIfPresent(String.self, forKey: .requestTag)
+        answerRecords = (try? c.decodeIfPresent([String].self, forKey: .answerRecords)) ?? []
+        answerTags = (try? c.decodeIfPresent([String].self, forKey: .answerTags)) ?? []
     }
 }
 
@@ -207,7 +216,7 @@ struct PublicEnvelope: Codable, Equatable {
     var k: String
     var body: Data
 
-    static let invite = "invite", request = "join", hub = "hub", member = "member", react = "react", comment = "cmt"
+    static let invite = "invite", request = "join", hub = "hub", member = "member", react = "react", comment = "cmt", answer = "ans"
 }
 
 struct InvitePayload: Codable, Equatable {

@@ -27,7 +27,8 @@ struct SettingsView: View {
 
                 if model.cloudEnabled {
                     Section {
-                        TextField(model.displayName, text: $displayName).foregroundStyle(Theme.text)
+                        TextField(tr("Your name"), text: $displayName).foregroundStyle(Theme.text)
+                            .onChange(of: displayName) { _, new in if new.count > NameRule.maxLength { displayName = String(new.prefix(NameRule.maxLength)) } }
                     } header: {
                         Text(tr("Your name in groups")).foregroundStyle(Theme.textSecondary)
                     } footer: {

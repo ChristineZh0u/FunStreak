@@ -43,6 +43,24 @@ struct InviteSecret: Equatable {
 
     var encKey: SymmetricKey { StreakKDF.derive(raw, info: "fs-join-enc-v2") }
     var joinTag: String { StreakKDF.tag(raw, info: "fs-join-tag-v2") }
+    /// Join requests live under their own tag, so an alert on it never fires for the owner's own invite record
+    /// (docs/NOTIFY_JOIN_PLAN.md 2.1).
+    var requestTag: String { StreakKDF.tag(raw, info: "fs-req-tag-v1") }
+}
+
+/// The per-request answer tags (docs/NOTIFY_JOIN_PLAN.md 3.1). Made from a secret only the owner and that one joiner can
+/// compute (key agreement between the owner's key and the request's key), so nobody else can fire an alert at them.
+enum AnswerTags {
+    static func make(mine: Curve25519.KeyAgreement.PrivateKey, theirs: Data, request: String) -> (yes: String, no: String)? {
+        guard let pub = try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: theirs),
+              let secret = try? mine.sharedSecretFromKeyAgreement(with: pub) else { return nil }
+        let raw = secret.withUnsafeBytes { Data($0) }
+        guard raw.contains(where: { $0 != 0 }) else { return nil }          // a low-order key gives an all-zero secret
+        return (StreakKDF.tag(raw, info: "fs-ans-yes-v1|\(request)"), StreakKDF.tag(raw, info: "fs-ans-no-v1|\(request)"))
+    }
+
+    /// The record name of the answer, the same for both sides and for a repeated answer.
+    static func recordName(_ tag: String) -> String { "a-" + String(tag.prefix(40)) }
 }
 
 enum StreakKDF {

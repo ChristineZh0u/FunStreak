@@ -29,11 +29,32 @@ extension AppModel {
         !(UserDefaults.standard.string(forKey: "displayName")?.trimmingCharacters(in: .whitespaces) ?? "").isEmpty
     }
 
+    /// Is the saved name good enough to show to other people? (NameRule: 1 to 30 characters, not "Me".)
+    var nameReady: Bool { NameRule.check(UserDefaults.standard.string(forKey: "displayName") ?? "") != nil }
+
+    /// What goes out to other people: the saved name if it passes, else the last good name that was sent, else "Someone".
+    /// Never "Me" (docs/NOTIFY_JOIN_PLAN.md 4). Sending paths that can ask (share, join) are blocked by `nameReady` first.
+    var sendName: String {
+        let d = UserDefaults.standard
+        if let ok = NameRule.check(d.string(forKey: "displayName") ?? "") { d.set(ok, forKey: "lastSentName"); return ok }
+        return d.string(forKey: "lastSentName") ?? tr("Someone")
+    }
+
+    /// Saves a typed name when it passes. False (and nothing saved) when it does not.
+    @discardableResult
+    func setDisplayName(_ raw: String) -> Bool {
+        guard let ok = NameRule.check(raw) else { return false }
+        UserDefaults.standard.set(ok, forKey: "displayName")
+        objectWillChange.send()
+        return true
+    }
+
     func startSharing() {
         if let publicStore {
             publicSync = PublicStreakSync(store: publicStore, local: self, keys: keyStore, now: { [weak self] in self?.currentTime ?? Date() },
-                                          timeZone: Calendar.current.timeZone, displayName: { [weak self] in self?.displayName ?? "Friend" })
+                                          timeZone: Calendar.current.timeZone, displayName: { [weak self] in self?.sendName ?? "Someone" })
             publicSync?.feedMarks = { [weak self] habit in self?.feedMarks(habit: habit) }
+            publicSync?.nameReady = { [weak self] in self?.nameReady ?? false }
             // Only with the real public store (never in tests or -noCloud runs).
             if publicStore is CloudKitPublicStore { startHiddenPhotosSync(HiddenPhotosSync(store: NSUbiquitousKeyValueStore.default)) }
         }
@@ -147,6 +168,7 @@ extension AppModel {
         case PublicSyncError.notMember: return tr("Only people in this shared streak can add a photo.")
         case PublicSyncError.photoGone: return tr("The photo could not be opened. It may have been removed.")
         case PublicSyncError.deleteIncomplete: return tr("Some shared data could not be deleted yet. It is tried again when you are online.")
+        case PublicSyncError.nameRequired: return tr("Type a name first. Other people see it.")
         case PublicSyncError.alreadyAsked: return tr("You already asked to join this shared streak. Wait for the owner's answer.")
         case SharingError.groupFull: return tr("A group can have up to 20 people.")
         case SharingError.notOwner: return tr("Only the group owner can invite people.")

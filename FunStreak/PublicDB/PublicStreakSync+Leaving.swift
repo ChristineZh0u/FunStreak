@@ -78,12 +78,12 @@ extension PublicStreakSync {
         // is retried on each sync until it worked. Deleting by name needs no key.
         let hubs = pub.isOwner || pub.joinState == .leaving ? [pub.hubRecordName] + pub.hubNames.values.map { $0 } : []
         let names = Array(Set(([pub.myRecordName, pub.requestRecordName, pub.inviteRecordName, pub.reactRecordName, pub.commentRecordName] + hubs).compactMap({ $0 })))
-            + pub.myPhotos.map(\.name)
+            + pub.myPhotos.map(\.name) + pub.answerRecords
         queueDeletes(names)
         await flushDeletes()
         let left = Set(local.snapshot.recordDeletes).intersection(names)
         if let k = try? streakKey(id, generation: pub.generation) { try? await store.unsubscribe(tag: k.tag) }
-        try? await store.unsubscribe(tag: pub.joinTag)
+        await dropJoinSubscriptions(pub)
         // Keys go only once every record delete worked; otherwise flushDeletes removes them later (code review #7).
         if left.isEmpty { deleteKeys(id) } else { local.update { $0.keyCleanups[id.uuidString] = Array(left) } }
         if keepCopy { return }
@@ -103,7 +103,9 @@ extension PublicStreakSync {
         s.endedDay = today
         try await cloudStep(.saveHubRecords) { try await writeHub(s, pub: &pub) }
         if let invite = pub.inviteRecordName { try? await store.delete(recordName: invite) }
-        try? await store.unsubscribe(tag: pub.joinTag)          // my member record stays with the hub for the late phones
+        await dropJoinSubscriptions(pub)                        // my member record stays with the hub for the late phones
+        queueDeletes(pub.answerRecords)
+        pub.answerRecords = []
         // The group is over: my photos and my likes record go now. Every member does the same when they read the end hub.
         queueDeletes(pub.myPhotos.map(\.name) + [pub.reactRecordName, pub.commentRecordName].compactMap { $0 })
         for p in pub.myPhotos { photos.uncache(p.name) }
@@ -254,7 +256,7 @@ extension PublicStreakSync {
         guard local.snapshot.recordDeletes.isEmpty else { throw PublicSyncError.deleteIncomplete }
         for s in local.snapshot.sharedStreaks where s.pub != nil {
             if let k = try? streakKey(s.id, generation: s.pub!.generation) { try? await store.unsubscribe(tag: k.tag) }
-            try? await store.unsubscribe(tag: s.pub!.joinTag)
+            await dropJoinSubscriptions(s.pub!)
         }
         for account in keys.accounts(prefix: "") { keys.delete(account) }
         local.update { d in

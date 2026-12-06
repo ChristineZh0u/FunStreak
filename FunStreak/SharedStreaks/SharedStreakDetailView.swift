@@ -26,6 +26,7 @@ struct SharedStreakDetailView: View {
     @State private var inviting = false
     @State private var inviteProblem: AppModel.InviteProblem?
     @State private var inviteLink: InviteLinkItem?
+    @State private var askName = false
     @State private var answering: PublicJoinRequest?
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 44
 
@@ -43,6 +44,7 @@ struct SharedStreakDetailView: View {
         .refreshable { await model.checkForRequests() }
         // Push can be slow or lost (TestFlight): while this screen is open the owner looks again every 30 s.
         .task {
+            await model.refreshNotifyStatus()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 if Task.isCancelled { break }
@@ -80,6 +82,7 @@ struct SharedStreakDetailView: View {
                     if let note = model.publicStateNote(s) {
                         Text(verbatim: note).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     }
+                    if s.pub?.isOwner == true || s.pub?.joinState == .requested { NotifyOffLine() }
                     if s.legacyFresh == true {
                         Text(SharingTexts.legacyFresh).font(.subheadline).foregroundStyle(Theme.textSecondary)
                     }
@@ -243,7 +246,8 @@ struct SharedStreakDetailView: View {
         // Room below the last button, so it scrolls fully clear of the floating tab bar.
         .contentMargins(.bottom, 72, for: .scrollContent)
         .navigationTitle(s.goal.name)
-        .sheet(item: $inviteLink) { item in InviteLinkSheet(name: s.goal.name, link: item.link, streakID: s.pub?.isOwner == true ? s.id : nil).environmentObject(model) }
+        .sheet(isPresented: $askName) { NameSheet { invite() }.environmentObject(model) }
+        .sheet(item: $inviteLink, onDismiss: { model.presentPendingNotifyPrompt() }) { item in InviteLinkSheet(name: s.goal.name, link: item.link, streakID: s.pub?.isOwner == true ? s.id : nil).environmentObject(model) }
         .alert(answering.map { SharingTexts.joinQuestion($0.name.isEmpty ? tr("Friend") : $0.name, s.goal.name) } ?? "",
                isPresented: Binding(get: { answering != nil }, set: { if !$0 { answering = nil } })) {
             Button(SharingTexts.yes) {
@@ -296,6 +300,8 @@ struct SharedStreakDetailView: View {
 
     /// The invite link sheet, or an alert saying why it cannot open (no iCloud, or the share failed).
     private func invite() {
+        // Other people see my name, so a valid one comes first (docs/NOTIFY_JOIN_PLAN.md 4).
+        guard model.nameReady else { askName = true; return }
         inviting = true
         Task {
             defer { inviting = false }

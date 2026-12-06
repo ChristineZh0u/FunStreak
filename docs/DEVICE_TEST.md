@@ -59,3 +59,26 @@ Install an old build first (before M5b), make a group with the other phone, then
 
 The table with ticks, any failed step with its time, and screenshots of anything odd.
 Then mark the U-items above as checked in UNVERIFIED.md.
+
+## Version 0.1 additions (two real phones; the simulator gets no CloudKit pushes)
+
+Needs two Apple IDs (A = owner, B = joiner), a TestFlight build of 0.1 on both, notifications allowed. Reinstall or redo requests: requests made by older builds are not seen.
+
+| # | Do | Expect |
+|---|---|---|
+| N1 | A: new shared streak, tap Invite | If A has no name yet, a name sheet asks first and Continue stays off until 1 to 30 characters ("Me" is refused). Then the invite sheet opens, then a plain question "Get a notification when someone asks to join?" |
+| N2 | B: open the link, no name set | The join sheet shows a name field; Ask to join stays off until a valid name is typed |
+| N3 | B: Ask to join, then allow notifications | After the sheet closes, "Get a notification when the owner answers?" appears once |
+| N4 | A (app closed or in the background) | A visible notification: "Someone wants to join your shared streak. Open Fun Streak to answer." Tap opens that group. The request row shows B's name (never "Me") |
+| N5 | A: Yes | B (app closed) gets "Your request to join was accepted." Tap opens the group, B is in. Only one notification |
+| N6 | Repeat with a third person (or B again after a reset), A taps No | "Your request to join was declined." and the group says so. No "accepted" alert |
+| N7 | A: turn notifications off in Settings, ask again | The group screen shows "Notifications are off..." with Open Settings |
+| N8 | B joins on the same day A started | B's streak counts from the join day; Together does not count earlier days |
+| N9 | Both: "Check for requests" (owner) and "Check answer" (joiner) buttons, pull to refresh | Each says what it found or why not |
+| F1 | Check in with a photo on both phones | Feed shows both; photos blurred until tapped; heart, comment button and count work; a like shows on the other phone after refresh |
+| F2 | Write a comment on B, read it on A, delete it on B | Appears, then disappears. A first comment shows the group rules once |
+| F3 | Report a comment / Hide a person | Mail (or share sheet) opens with no key in the text; hidden person's likes, comments and photos disappear; Unhide in Settings brings them back |
+| F4 | Open a photo: Save to Photos | Permission (add only) asked once, then "Saved"; the photo is in Photos. If denied: plain message with Open Settings |
+| F5 | Take a check-in back that had a photo | The photo disappears for the other phone |
+| F6 | Settings > Send debug report | Shows the text first (no names, keys or IDs); sends only when you tap Send |
+| F7 | Today, Feed, Settings titles | Same spot and size on all three; dark mode and the largest text size look right |

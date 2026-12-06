@@ -33,6 +33,10 @@ final class AppModel: ObservableObject, LocalStore {
     @Published var sharingError: String?
     /// A shared streak the Today screen should open (set after a join, also on a cold launch).
     @Published var openSharedID: UUID?
+    /// Join notifications: the question to show now, the one waiting for a sheet to close, and whether the system has them off.
+    @Published var notifyPrompt: NotifyMoment?
+    @Published var pendingNotify: NotifyMoment?
+    @Published var notificationsOff = false
     var syncTask: Task<Void, Never>?
     var updatesTask: Task<Void, Never>?
     var lastSyncAt: Date?

@@ -64,7 +64,7 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await model.onBecameActive(); showMissedIfAny() } } }
         .task { await model.onBecameActive(); showMissedIfAny() }
         .onAppear { if ![0, 1, 2].contains(tab) { tab = 0 } }   // an old Groups / History tab choice
-        .sheet(item: $model.pendingPublicJoin) { p in PublicJoinSheet(pending: p).environmentObject(model) }
+        .sheet(item: $model.pendingPublicJoin, onDismiss: { model.presentPendingNotifyPrompt() }) { p in PublicJoinSheet(pending: p).environmentObject(model) }
         .alert(tr("Could not join"), isPresented: Binding(get: { model.joinError != nil }, set: { if !$0 { model.joinError = nil } })) {
             Button(tr("OK"), role: .cancel) { model.joinError = nil }
         } message: { Text(verbatim: model.joinError ?? "") }
@@ -88,6 +88,9 @@ struct RootView: View {
         }
         .environment(\.locale, (AppLanguage(rawValue: languageRaw) ?? .system).locale)
         .onReceive(NotificationCenter.default.publisher(for: .publicStreakPush)) { _ in Task { await model.syncGroups(force: true) } }
+        .onReceive(NotificationCenter.default.publisher(for: .notifyTapped)) { _ in model.openFromNotification() }
+        .onAppear { model.openFromNotification() }                  // a tap that launched the app
+        .sheet(item: $model.notifyPrompt) { NotifyPromptSheet(moment: $0).environmentObject(model) }
     }
 
     /// Shows the "did you forget?" sheet once per open, when some habit missed yesterday. Skips while one is open.

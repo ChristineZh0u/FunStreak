@@ -38,15 +38,43 @@ protocol PublicStore: AnyObject {
     func delete(recordName: String) async throws
     /// Every record I created, all tags (for "Delete all my shared data", App Store 5.1.1(v)).
     func queryMine() async throws -> [PublicBox]
-    /// A silent push when a record with this tag changes. Saving twice is fine.
-    func subscribe(tag: String) async throws
-    func unsubscribe(tag: String) async throws
+    /// A push when a record with this tag changes. Without `alert` it is silent (any change; the app syncs). With `alert` it is
+    /// visible, fires on record creation only and carries a fixed text. Saving twice is fine.
+    func subscribe(tag: String, alert: PushAlert?) async throws
+    func unsubscribe(tag: String, alert: PushAlert?) async throws
+}
+
+extension PublicStore {
+    func subscribe(tag: String) async throws { try await subscribe(tag: tag, alert: nil) }
+    func unsubscribe(tag: String) async throws { try await unsubscribe(tag: tag, alert: nil) }
+}
+
+/// The three visible pushes (docs/NOTIFY_JOIN_PLAN.md). The text is the English sentence, which is also its key in
+/// `Localizable.xcstrings`: the system shows the device language's version. Nothing from the (sealed) record goes in a push.
+enum PushAlert: String, CaseIterable {
+    case joinRequest, accepted, declined
+
+    var key: String {
+        switch self {
+        case .joinRequest: "Someone wants to join your shared streak. Open Fun Streak to answer."
+        case .accepted: "Your request to join was accepted."
+        case .declined: "Your request to join was declined."
+        }
+    }
+    var idPrefix: String {
+        switch self {
+        case .joinRequest: "sj-"
+        case .accepted: "sy-"
+        case .declined: "sn-"
+        }
+    }
+    static let idPrefixes = Set(allCases.map(\.idPrefix))
 }
 
 enum PublicStoreLimits {
     static let pageSize = 100
     static let openPages = 2
-    static func subscriptionID(_ tag: String) -> String { "ss-" + tag }
+    static func subscriptionID(_ tag: String, alert: PushAlert? = nil) -> String { (alert?.idPrefix ?? "ss-") + tag }
 }
 
 // MARK: - In-memory fake
@@ -62,6 +90,8 @@ final class InMemoryPublicDB {
 
     private(set) var records: [String: Stored] = [:]
     private(set) var subscriptions: [UserID: Set<String>] = [:]
+    /// Visible alerts, as "<kind>:<tag>".
+    private(set) var alertSubscriptions: [UserID: Set<String>] = [:]
     var now: () -> Date
     /// A fresh record is missing from this many queries by others (eventual consistency, review finding 6).
     var queryLag = 0
@@ -125,8 +155,13 @@ final class InMemoryPublicDB {
 
     fileprivate func byName(_ names: [String]) -> [PublicBox] { locked { names.compactMap { records[$0]?.box } } }
 
-    fileprivate func setSubscription(_ tag: String, on: Bool, for user: UserID) {
-        locked { if on { subscriptions[user, default: []].insert(tag) } else { subscriptions[user]?.remove(tag) } }
+    fileprivate func setSubscription(_ tag: String, alert: PushAlert?, on: Bool, for user: UserID) {
+        locked {
+            if let alert {
+                let key = "\(alert.rawValue):\(tag)"
+                if on { alertSubscriptions[user, default: []].insert(key) } else { alertSubscriptions[user]?.remove(key) }
+            } else if on { subscriptions[user, default: []].insert(tag) } else { subscriptions[user]?.remove(tag) }
+        }
     }
 
     /// For tests: a stranger floods a tag. The names sort first, so a capped open query sees only junk.
@@ -195,8 +230,8 @@ final class InMemoryPublicStore: PublicStore {
         return db.find(tag: nil, creator: me, reader: me, limit: nil)
     }
 
-    func subscribe(tag: String) async throws { db.setSubscription(tag, on: true, for: try await currentUser()) }
-    func unsubscribe(tag: String) async throws { db.setSubscription(tag, on: false, for: try await currentUser()) }
+    func subscribe(tag: String, alert: PushAlert?) async throws { db.setSubscription(tag, alert: alert, on: true, for: try await currentUser()) }
+    func unsubscribe(tag: String, alert: PushAlert?) async throws { db.setSubscription(tag, alert: alert, on: false, for: try await currentUser()) }
 }
 
 // MARK: - CloudKit
@@ -329,20 +364,27 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
         return try await run(NSPredicate(format: "creatorUserRecordID == %@", ref), maxPages: nil)
     }
 
-    func subscribe(tag: String) async throws {
+    func subscribe(tag: String, alert: PushAlert?) async throws {
         let s = CKQuerySubscription(recordType: Self.recordType, predicate: NSPredicate(format: "tag == %@", tag),
-                                    subscriptionID: PublicStoreLimits.subscriptionID(tag),
-                                    options: [.firesOnRecordCreation, .firesOnRecordUpdate, .firesOnRecordDeletion])
+                                    subscriptionID: PublicStoreLimits.subscriptionID(tag, alert: alert),
+                                    options: alert == nil ? [.firesOnRecordCreation, .firesOnRecordUpdate, .firesOnRecordDeletion]
+                                                          : [.firesOnRecordCreation])
         let info = CKSubscription.NotificationInfo()
         info.shouldSendContentAvailable = true
+        if let alert {
+            // A visible push with a fixed text: no alertBody, no desiredKeys, nothing from the record.
+            info.alertLocalizationKey = alert.key
+            info.soundName = "default"
+            info.collapseIDKey = alert.rawValue         // UNVERIFIED that query subscriptions honour it (flood note in the plan)
+        }
         s.notificationInfo = info
         do { _ = try await db.save(s) }
         catch let e as CKError where e.code == .serverRejectedRequest || e.code == .constraintViolation { return }   // already there
         catch { throw CKErrorMapper.map(error) }
     }
 
-    func unsubscribe(tag: String) async throws {
-        do { _ = try await db.deleteSubscription(withID: PublicStoreLimits.subscriptionID(tag)) }
+    func unsubscribe(tag: String, alert: PushAlert?) async throws {
+        do { _ = try await db.deleteSubscription(withID: PublicStoreLimits.subscriptionID(tag, alert: alert)) }
         catch let e as CKError where e.code == .unknownItem { return }
         catch { throw CKErrorMapper.map(error) }
     }
