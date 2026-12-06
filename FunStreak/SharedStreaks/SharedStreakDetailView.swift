@@ -40,6 +40,25 @@ struct SharedStreakDetailView: View {
         .background(Theme.page.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottom) { SharedCompletionBanner() }
+        .refreshable { await model.checkForRequests() }
+        // Push can be slow or lost (TestFlight): while this screen is open the owner looks again every 30 s.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                if Task.isCancelled { break }
+                if model.sharedStreak(streakID)?.pub != nil { await model.checkForRequests() }
+            }
+        }
+    }
+
+    private func requestCheckText(_ c: RequestCheck) -> String {
+        let time = c.at.formatted(date: .omitted, time: .shortened)
+        let listed = String(c.listed), shown = String(c.shown)
+        var t = tr("Last check \(time): \(listed) found, \(shown) shown")
+        if c.skippedUnreadable > 0 { t += tr(", \(c.skippedUnreadable) could not be read") }
+        if let e = c.error { t += "\n" + tr("Check failed: ") + e }
+        if let p = c.push { t += "\n" + tr("Push is off: ") + p }
+        return t
     }
 
     private func content(_ s: SharedStreak, _ st: SharedStreakStatus) -> some View {
@@ -86,7 +105,7 @@ struct SharedStreakDetailView: View {
                     block(tr("Your progress")) {
                         HStack {
                             if let myRow {
-                                Text(verbatim: myRow.state == .joining ? tr("Joining") : "\(myRow.done)/\(myRow.target)")
+                                Text(verbatim: myRow.state == .joining ? startsText(mine, s.goal) : "\(myRow.done)/\(myRow.target)")
                                     .font(.title3.monospacedDigit().weight(.semibold))
                             }
                             Spacer()
@@ -178,6 +197,21 @@ struct SharedStreakDetailView: View {
                             }
                             .accessibilityIdentifier("join-request")
                         }
+                    }
+                }
+                if let pub = s.pub, pub.isOwner, pub.joinState == .joined {
+                    block(tr("Requests")) {
+                        Button(tr("Check for requests")) { Task { await model.checkForRequests() } }
+                            .buttonStyle(.campfireSecondary)
+                            .accessibilityIdentifier("check-requests")
+                        if let c = pub.requestCheck { Text(verbatim: requestCheckText(c)).font(.caption).foregroundStyle(c.error == nil && c.push == nil ? Theme.textSecondary : Theme.warn) }
+                    }
+                }
+                if let pub = s.pub, !pub.isOwner, pub.joinState == .requested {
+                    block(tr("Your request")) {
+                        Button(tr("Check for an answer")) { Task { await model.checkForRequests() } }
+                            .buttonStyle(.campfireSecondary)
+                        if let c = pub.requestCheck { Text(verbatim: requestCheckText(c)).font(.caption).foregroundStyle(c.error == nil ? Theme.textSecondary : Theme.warn) }
                     }
                 }
                 if let pub = s.pub, pub.isOwner, pub.requestsFlooded {
@@ -287,6 +321,12 @@ struct SharedStreakDetailView: View {
         return "\(p.start.start(in: model.timeZone).formatted(f)) – \(p.end.start(in: model.timeZone).formatted(f))"
     }
 
+    /// "Starts Fri, Dec 4": a joiner counts from the day they join; only a future start day or the next due day waits.
+    private func startsText(_ m: SharedStreakMember, _ goal: SharedStreakGoal) -> String {
+        let startText = DateText.shortDay(SharedStreakPeriods.activeFrom(m, goal: goal))
+        return tr("Starts \(startText)")
+    }
+
     private func stateNote(_ state: SharedStreakState) -> String? {
         switch state {
         case .waiting: tr("Waiting for others to join")
@@ -301,7 +341,7 @@ struct SharedStreakDetailView: View {
     private func lineText(_ k: TodayViewModel.SharedLine.Kind) -> String {
         switch k {
         case .progress(let done, let target): "\(done)/\(target)"
-        case .joining: tr("Joining")
+        case .joining: tr("Starts soon")
         case .excused: tr("Excused")
         case .away: tr("Away")
         }

@@ -245,9 +245,14 @@ final class PublicStreakSync {
             let active = pub.roster.filter { $0.state == .approved }.count
             guard active < Self.inviteCap + 1 else { throw PublicSyncError.full }       // the owner plus 8
             let stint = (pub.roster.filter { $0.userID == userID }.map(\.stint).max() ?? -1) + 1
+            // They count from the day they asked. If the owner answers after that period has ended, from the owner's
+            // today instead, so a finished period is never rewritten. Both phones read this day from the hub.
+            var joinDay = r.joinDay
+            if let p = SharedStreakPeriods.period(containing: joinDay, goal: s.goal), p.end < today { joinDay = today }
+            else if SharedStreakPeriods.period(containing: joinDay, goal: s.goal) == nil, joinDay < today { joinDay = today }
             pub.roster.removeAll { $0.userID == userID && $0.state == .approved }
             pub.roster.append(PublicMember(userID: userID, name: Limits.clean(r.name, max: 40), signingKey: r.signingKey,
-                                           agreementKey: r.agreementKey, state: .approved, joinedAt: now(), joinDay: r.joinDay,
+                                           agreementKey: r.agreementKey, state: .approved, joinedAt: now(), joinDay: joinDay,
                                            timeZoneID: TimeZone(identifier: r.timeZoneID) != nil ? r.timeZoneID : "UTC", stint: stint))
             try await cloudStep(.saveHubRecords) { try await writeHub(s, pub: &pub) }
         } else {
@@ -267,7 +272,7 @@ final class PublicStreakSync {
         await flushDeletes()
         var failures: [UUID: Error] = [:]
         for s in local.snapshot.sharedStreaks where s.pub != nil {
-            do { try await reconcile(s.id) } catch { failures[s.id] = error }
+            do { try await reconcile(s.id) } catch { failures[s.id] = error; DebugErrorLog.record(error); noteRequestCheckFailed(s.id, error) }
         }
         return failures
     }
@@ -309,6 +314,7 @@ final class PublicStreakSync {
             let since = pub.inviteMissingSince ?? t
             if pub.inviteMissingSince == nil { edit(id) { $0.pub?.inviteMissingSince = t } }
             if t.timeIntervalSince(since) >= Self.requestNoInvite || t.timeIntervalSince(pub.requestedAt ?? t) >= Self.requestLife { giveUp(id) }
+            else { noteCheck(id, "The owner's invite is not visible yet.", listed: boxes.count) }
             return
         }
         if pub.inviteMissingSince != nil { edit(id) { $0.pub?.inviteMissingSince = nil } }
@@ -317,14 +323,22 @@ final class PublicStreakSync {
         guard let plain = try? Box.open(env.sealed, key: kj.encKey,
                                         context: BoxContext(tag: kj.joinTag, recordName: box.recordName, kind: PublicEnvelope.invite,
                                                             generation: 0, epoch: env.epoch)),
-              let p: InvitePayload = SharedCodec.decode(plain) else { return }      // not visible yet: try again later
+              let p: InvitePayload = SharedCodec.decode(plain) else {
+            noteCheck(id, "The owner's invite could not be opened (wrong link or version).", listed: boxes.count)
+            return                                                                // try again later
+        }
         let me = Self.keyID(ident.signingPublic)
         if p.declined.contains(me) {
             if let r = pub.requestRecordName { try? await store.delete(recordName: r) }    // a dead record: mine to delete
             edit(id) { $0.pub?.joinState = .declined; $0.pub?.requestRecordName = nil }
             return
         }
-        guard let wrapped = p.wraps[me], let k = try? SealedToKey.unwrap(wrapped, with: ident.agreement, streak: id) else { return }
+        guard let wrapped = p.wraps[me] else {
+            noteCheck(id, "The owner has not answered yet.", listed: boxes.count); return
+        }
+        guard let k = try? SealedToKey.unwrap(wrapped, with: ident.agreement, streak: id) else {
+            noteCheck(id, "The owner's Yes could not be opened (key or version mismatch).", listed: boxes.count); return
+        }
         try keys.set(k.raw, for: KeyAccount.streakKey(id, generation: k.generation))
         if let r = pub.requestRecordName { try? await store.delete(recordName: r) }
         edit(id) { $0.pub?.joinState = .joined; $0.pub?.generation = k.generation; $0.pub?.requestRecordName = nil }
@@ -444,6 +458,13 @@ final class PublicStreakSync {
                 if let c = goal.creatorUserID { st.creatorUserID = c }
             }
             st.ownerLedger = runs
+            // My join day is the one the owner wrote (a late Yes moves it to the owner's day).
+            if let me = st.pub?.myUserID, st.pub?.isOwner == false,
+               let e = roster.last(where: { $0.userID == me && $0.state == .approved }),
+               let i = st.members.lastIndex(where: { $0.memberID == AppData.meID && $0.leftDay == nil }), st.members[i].joinDay != e.joinDay {
+                st.members[i].joinDay = e.joinDay
+                st.members[i].heartbeatDays.insert(e.joinDay)
+            }
         }
     }
 
@@ -453,6 +474,11 @@ final class PublicStreakSync {
         // Rate limit under a flood (code review #4): at most one listing per 10 minutes while the last one hit the cap.
         if pub.requestsFlooded, let last = requestsListedAt[id], now().timeIntervalSince(last) < Self.floodBackoff { return }
         requestsListedAt[id] = now()
+        // The push subscription is re-sent every check ("already there" is fine): one lost at share time (for example before
+        // the Production schema existed) was never retried, and nothing said so.
+        var pushError: String? = nil
+        do { try await store.subscribe(tag: pub.joinTag) } catch { pushError = "\(error)" }
+        defer { if let pushError { edit(id) { $0.pub?.requestCheck?.push = pushError } } }
         let ident = try identity(id)
         // Names only first (a flood of big junk records costs little), then at most `requestCandidates` boxes by name,
         // the newest per person, never people already in (code review #4).
@@ -468,15 +494,16 @@ final class PublicStreakSync {
         let boxes = try await store.fetch(recordNames: candidates.prefix(Self.requestCandidates).map(\.recordName), withPhoto: false)
         let removed = Set(pub.roster.filter { $0.state == .removed }.map(\.userID))
         var byUser: [UserID: (PublicJoinRequest, Date)] = [:]
+        var unreadable = 0, other = 0
         for b in boxes where b.creator != pub.myUserID && b.box.count <= Self.maxRequestBox {
             guard let outer: PublicEnvelope = SharedCodec.decode(b.box), outer.k == PublicEnvelope.request,
                   let env = try? SignedEnvelope.decode(outer.body), env.isValid(tag: pub.joinTag, expectedSigner: env.signer),
                   let plain = try? SealedToKey.open(env.sealed, with: ident.agreement, purpose: "join|\(pub.joinTag)|\(b.recordName)"),
                   let r: JoinRequestPayload = SharedCodec.decode(plain), r.streakID == id.uuidString,
-                  r.signingKey == env.signer, r.agreementKey.count == 32 else { continue }
-            if pub.declined.contains(r.signingKey) { continue }
-            if pub.roster.contains(where: { $0.signingKey == r.signingKey }) { continue }        // already answered Yes
-            guard Limits.plausibleDay(r.joinDay, joinDay: streak(id)?.createdDay ?? today, today: today) else { continue }
+                  r.signingKey == env.signer, r.agreementKey.count == 32 else { unreadable += 1; continue }
+            if pub.declined.contains(r.signingKey) { other += 1; continue }
+            if pub.roster.contains(where: { $0.signingKey == r.signingKey }) { other += 1; continue }        // already answered Yes
+            guard Limits.plausibleDay(r.joinDay, joinDay: streak(id)?.createdDay ?? today, today: today) else { unreadable += 1; continue }
             if let old = byUser[b.creator], old.1 >= b.modifiedAt { continue }
             byUser[b.creator] = (PublicJoinRequest(userID: b.creator, name: Limits.clean(r.name, max: 40), signingKey: r.signingKey,
                                                    agreementKey: r.agreementKey, joinDay: r.joinDay, timeZoneID: r.timeZoneID,
@@ -487,7 +514,26 @@ final class PublicStreakSync {
         let requests = Array(byUser.values.map(\.0)
             .sorted { ($0.wasRemoved == true ? 1 : 0, $0.userID) < ($1.wasRemoved == true ? 1 : 0, $1.userID) }
             .prefix(Self.requestCandidates))
-        edit(id) { $0.pub?.requests = requests; $0.pub?.requestsFlooded = flooded }
+        let check = RequestCheck(at: now(), listed: listing.count, shown: requests.count, skippedUnreadable: unreadable, skippedOther: other)
+        edit(id) { $0.pub?.requests = requests; $0.pub?.requestsFlooded = flooded; $0.pub?.requestCheck = check }
+    }
+
+    /// Joiner: say in plain words what the last look for the owner's answer found.
+    func noteCheck(_ id: UUID, _ text: String, listed: Int) {
+        let at = now()
+        edit(id) { $0.pub?.requestCheck = RequestCheck(at: at, listed: listed, error: text) }
+    }
+
+    /// Owner: say in plain words why the last check failed (it used to vanish: the screens never showed the error).
+    func noteRequestCheckFailed(_ id: UUID, _ error: Error) {
+        guard streak(id)?.pub != nil else { return }
+        let text = (error as? StepFailure).map { "\($0.step): \($0.error)" } ?? "\(error)"
+        let at = now()
+        edit(id) { st in
+            var c = st.pub?.requestCheck ?? RequestCheck(at: at)
+            c.at = at; c.error = text
+            st.pub?.requestCheck = c
+        }
     }
 
     /// My one member record: link, heartbeat, my last 60 days of results and my breaks. Sent only when it changed.

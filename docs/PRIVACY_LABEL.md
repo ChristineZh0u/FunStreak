@@ -71,3 +71,17 @@ Age rating: answer "Yes" to user-generated content when the P9 build is submitte
 
 The "Hide photos from this person" list (opaque creator IDs) is kept in the person's own iCloud key-value storage so
 it follows their Apple ID; we cannot read it. Not collected.
+
+
+## Update (build 92): "Send debug report"
+
+Settings > Send debug report shows the exact text first and sends it only when the person taps Send by email (or copies / shares it).
+Content: app version and build, iOS version, device model, locale and time zone, iCloud status, CloudKit environment, and per shared
+streak a salted short hash, role, state, key version, check results, plus the last 20 scrubbed sync errors. No habit names, notes,
+photos, member names, keys, iCloud IDs or record names. It goes to the developer's own mailbox as customer support, only on request.
+
+Label: Apple counts data sent off the device that we can access. A user-initiated support e-mail with this text is **Diagnostics >
+Other Diagnostic Data**, **not linked to the user**, **not used for tracking**, purpose **App Functionality**. So the label should
+change from "Data Not Collected" to declaring Other Diagnostic Data (App Functionality, not linked). UNVERIFIED: some reviewers treat
+a user-initiated, user-reviewed e-mail as not "collected" (Apple's definition excludes data the person sends on their own request
+that is not stored by the app). The safe choice is to declare it. The user must confirm in App Store Connect.

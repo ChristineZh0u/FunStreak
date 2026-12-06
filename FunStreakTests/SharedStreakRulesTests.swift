@@ -106,15 +106,15 @@ final class SharedStreakRulesTests: XCTestCase {
         let s = streak(.timesPerPeriod(.week, 3), start: d(30, 11), [alex, sam])
         done(alex, d(30, 11), d(1))
         let thisWeek = rules.evaluate(s, period: week(d(30, 11)), results: index, now: at(d(2), 12))
-        XCTAssertEqual(thisWeek.progress.map(\.state), [.active, .joining], "Sam is Joining, not required")
+        XCTAssertEqual(thisWeek.progress.map(\.state), [.active, .active], "Sam counts from the day they join, in this week too")
         XCTAssertEqual(thisWeek.progress.first?.done, 2, "Alex's 2/3 still shows")
-        XCTAssertEqual(thisWeek.outcome, .waiting, "one person cannot build a shared streak")
+        XCTAssertEqual(thisWeek.outcome, .open, "the week is not over")
         // Next week both take part.
         done(alex, d(7), d(9), d(11)); done(sam, d(8), d(10), d(12))
         let next = rules.evaluate(s, period: week(d(7)), results: index, now: at(d(15), 13))
         XCTAssertEqual(next.progress.map(\.state), [.active, .active])
         XCTAssertEqual(next.outcome, .succeeded)
-        XCTAssertEqual(status(s, at(d(15), 13), today: d(15)).current, 1, "the waiting week neither adds nor breaks")
+        XCTAssertEqual(status(s, at(d(15), 13), today: d(15)).current, 1, "week 1 is final (Sam missed it) and breaks; week 2 starts the run")
     }
 
     func testAMemberJoinsAfterCreation() {
@@ -122,9 +122,10 @@ final class SharedStreakRulesTests: XCTestCase {
         let sam = member("Sam", joined: d(3))
         let s = streak(.daily, start: d(1), [alex, sam])
         done(alex, d(1), d(2), d(3), d(4)); done(sam, d(3), d(4))
-        // Days 1-3: only Alex takes part (Sam joins on the 3rd and counts from the 4th): waiting. Day 4: together.
-        XCTAssertEqual(outcome(s, day(d(3)), at(d(6), 0)), .waiting)
-        XCTAssertEqual(status(s, at(d(6), 13), today: d(6)).current, 1)
+        // Days 1-2: only Alex takes part (waiting). Sam joins on the 3rd and counts from that same day: days 3 and 4 are together.
+        XCTAssertEqual(outcome(s, day(d(2)), at(d(6), 0)), .waiting)
+        XCTAssertEqual(outcome(s, day(d(3)), at(d(6), 0)), .succeeded)
+        XCTAssertEqual(status(s, at(d(6), 13), today: d(6)).current, 2)
     }
 
     // MARK: Waiting, excused, paused
@@ -287,13 +288,13 @@ final class SharedStreakRulesTests: XCTestCase {
         XCTAssertEqual(st.current, 2)
     }
 
-    func testARejoinIsANewMembershipFromTheNextPeriod() {
+    func testARejoinIsANewMembershipFromItsJoinDay() {
         let a = member("Alex", joined: d(30, 11), creator: true)
         var first = member("Sam", joined: d(25, 11)); first.leftDay = d(1)
         var again = member("Sam", joined: d(3)); again.userID = first.userID
         let s = streak(.timesPerPeriod(.week, 3), start: d(30, 11), [a, first, again])
         let w1 = rules.evaluate(s, period: week(d(30, 11)), results: index, now: at(d(4), 12))
-        XCTAssertEqual(w1.progress.map(\.state), [.active, .joining], "the old row is gone, the new one is joining")
+        XCTAssertEqual(w1.progress.map(\.state), [.active, .active], "the old row is gone, the new one counts from its join day")
         let w2 = rules.evaluate(s, period: week(d(7)), results: index, now: at(d(8), 12))
         XCTAssertEqual(w2.progress.map(\.state), [.active, .active])
     }

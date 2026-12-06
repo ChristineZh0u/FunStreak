@@ -807,3 +807,9 @@ Behaviour and `TodayViewModel` logic are unchanged; the VM only gained `greeting
 | `habit-read`, `habit-gym`, `habit-sleep`, `habit-water`, `habit-walk` … | 44 × 44 | row emoji (the hook picks them up by habit name) |
 | `family-house` | 44 × 44 | 🏡 on family rows |
 | `laurel-left`, `laurel-right` | 20 × 32 | SF Symbol laurels |
+
+
+## Update (build 92): the join day counts
+
+The older lines saying a new member counts from the first full day after joining are replaced: a member counts from the day they
+join (the period containing it for weekly and monthly goals). See docs/SHARED_STREAKS_PLAN.md, "joiners count from the day they join".

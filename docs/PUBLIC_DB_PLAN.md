@@ -661,3 +661,9 @@ Decision from the user. This **overrides every 30-day statement in section 14** 
 
 Also found while fixing #14: the app never acted on the public-database silent pushes (only the Debug spike logged them).
 `AppDelegate` now turns a push from an `ss-<tag>` subscription into a sync (U-P4 on a device still open).
+
+
+## Update (build 92): join day and debug report
+
+- The hub's `joinDay` for a new member is the day they asked, or the owner's day when the owner answers after that period ended. Members count from that day (period containing it).
+- Settings > "Send debug report": user-initiated e-mail of a scrubbed text (versions, device, iCloud status, per-streak salted short hash, role, state, check results, last 20 scrubbed errors). No names, notes, photos, keys, iCloud IDs or record names. Nothing is sent automatically.

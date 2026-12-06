@@ -254,7 +254,7 @@ active --break/save covers period--> excused           // not required, not fail
 active --3 quiet days (no heartbeat)--> inactive       // not required (D-S6)
 active --leftDay set--> left (from the period containing leftDay on)
 ```
-- `activeFrom(member)`: first period whose `start > joinDay` ("from the next full period"). For the creator it is the
+- `activeFrom(member)` (CHANGED, user decision after build 90): a joiner counts from the SAME day they join, in the period that CONTAINS the join day (weekly/monthly joiners count in the current week/month; a non-due weekday waits for the next due day), never earlier than the creator's first period. If the owner says Yes after that period ended, the join day becomes the owner's day, so a finished period is never rewritten. Old rule, for history: first period whose `start > joinDay` ("from the next full period"). For the creator it is the
   first period with `start >= goal.startDay`. This matches the old rule "a link counts from the first full day after
   linking". (Q2 asks whether a join exactly on a period's first day should count.)
 - Leaving: the leaver is `left` for the period that contains `leftDay` and after. Periods that ended before stay judged
@@ -602,3 +602,11 @@ Q5 no sleep, Q6 cap 8 for new invites, Q7 new membership per #3).
 | M5b | Delete people-group code. | Suite. |
 | M6a-c | Campfire look on Forms screens, Settings, calendar/emoji; screenshot pass. | Existing UI tests, screenshots. |
 | M7 | Device pass (UNVERIFIED). | Manual. |
+
+
+## Update: joiners count from the day they join (user decision, build 92)
+
+Replaces Q2 / §15 #6 "next full period". A joiner is required from the period that contains the join day. The join day is the day
+they asked; if the owner answers after that period ended, it is the owner's day of the answer (written in the signed hub, both
+phones read it). The creator rule is unchanged. "Joining" now only shows when the goal start day or the next due day is still
+ahead, worded "Starts <date>".
