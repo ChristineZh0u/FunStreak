@@ -10,6 +10,8 @@ final class HabitEditorUITests: XCTestCase {
         app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud"]
         dismissSystemAlerts()
         app.launch()
+        // These run on the real on-disk store: a day after earlier runs, "Did you forget to tap in?" can cover Today.
+        if app.buttons["Not now"].waitForExistence(timeout: 2) { app.buttons["Not now"].tap() }
     }
 
     func testEmojiPickerSearchAndPick() throws {
