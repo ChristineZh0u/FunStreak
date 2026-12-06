@@ -41,7 +41,7 @@ struct PhotoProofControls: View {
                 }
             }
             .disabled(working)
-            Text(mine == nil ? tr("Add a photo to show your check-in (optional). Photos are deleted after 30 days.")
+            Text(mine == nil ? tr("Add a photo to show your check-in (optional).")
                              : tr("Photo added. You can change it until the day ends."))
                 .font(.caption).foregroundStyle(Theme.textSecondary)
         }
@@ -148,7 +148,7 @@ struct PhotoViewer: View {
                                 .accessibilityIdentifier("photo-reveal")
                         }
                     } else if failed {
-                        Text(tr("The photo could not be opened. It may have expired.")).foregroundStyle(Theme.textSecondary)
+                        Text(tr("The photo could not be opened. It may have been removed.")).foregroundStyle(Theme.textSecondary)
                     } else {
                         ProgressView()
                     }
@@ -266,7 +266,7 @@ struct PhotoRulesSheet: View {
                         VStack(alignment: .leading, spacing: Theme.Space.s) {
                             Text(tr("• No nudity, violence, hate or bullying.")).foregroundStyle(Theme.text)
                             Text(tr("• Anyone in the streak can report a photo or hide your photos. The owner can remove you.")).foregroundStyle(Theme.text)
-                            Text(tr("• Photos are sealed on your phone and deleted after 30 days.")).foregroundStyle(Theme.text)
+                            Text(tr("• Photos are sealed on your phone. Only the people in this shared streak can open them.")).foregroundStyle(Theme.text)
                         }
                     }
                     Button(tr("I agree")) { onAccept() }.buttonStyle(.campfirePrimary).accessibilityIdentifier("photo-rules-agree")

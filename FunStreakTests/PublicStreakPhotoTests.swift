@@ -184,20 +184,45 @@ final class PublicStreakPhotoTests: XCTestCase {
         catch { XCTAssertEqual(error as? PublicSyncError, .photoGone) }
     }
 
-    func testPhotosExpireAfter30DaysByServerTimeOnEveryPhone() async throws {
+    func testPhotosDoNotExpire() async throws {
+        XCTAssertNil(PublicStreakSync.photoRetention, "product decision: photos are kept")
         let (a, ps, id) = try await group(["B"])
         let b = ps[0]
         try await b.sync.addPhoto(id, image: Self.photo())
         await converge([a, b])
         XCTAssertEqual(a.streak(id)?.photos.count, 1)
-        clock.advance(days: 29)
+        clock.advance(days: 400)
         await converge([a, b])
-        XCTAssertEqual(a.streak(id)?.photos.count, 1, "still there on day 29")
-        clock.advance(days: 2)
+        XCTAssertTrue(db.records.keys.contains { $0.hasPrefix("p-") }, "the record is still on the server after 400 days")
+        XCTAssertEqual(b.streak(id)?.pub?.myPhotos.count, 1, "and still listed by its writer")
+        XCTAssertEqual(a.streak(id)?.photos.count, 0, "a reader loads only the newest days (older ones stay on the server)")
+    }
+
+    func testTakingACheckInBackDeletesItsPhotoRecord() async throws {
+        let (a, ps, id) = try await group(["B"])
+        let b = ps[0]
+        try await b.sync.addPhoto(id, image: Self.photo())
         await converge([a, b])
-        XCTAssertEqual(a.streak(id)?.photos.count, 0, "gone for the reader after 30 x 24 h")
+        let name = try XCTUnwrap(b.streak(id)?.pub?.myPhotos.first?.name)
+        XCTAssertNotNil(db.records[name])
+        await b.sync.removePhoto(id, day: b.today)
+        XCTAssertNil(db.records[name], "deleted on the server")
         XCTAssertTrue(b.streak(id)?.pub?.myPhotos.isEmpty ?? false)
-        XCTAssertFalse(db.records.keys.contains { $0.hasPrefix("p-") }, "the writer deleted its record")
+        await converge([a, b])
+        XCTAssertEqual(a.streak(id)?.photos.count, 0, "gone for the others")
+    }
+
+    func testEndingTheGroupDeletesTheOwnersPhotosAtOnce() async throws {
+        let (a, ps, id) = try await group(["B"])
+        let b = ps[0]
+        try await a.sync.addPhoto(id, image: Self.photo())
+        try await b.sync.addPhoto(id, image: Self.photo())
+        await converge([a, b])
+        XCTAssertEqual(db.records.keys.filter { $0.hasPrefix("p-") }.count, 2)
+        try await a.sync.end(id)
+        XCTAssertEqual(db.records.values.filter { $0.box.creator == "_a" && $0.box.recordName.hasPrefix("p-") }.count, 0, "owner's photo went")
+        await converge([a, b])
+        XCTAssertEqual(db.records.keys.filter { $0.hasPrefix("p-") }.count, 0, "the member's photo went when B read the end hub")
     }
 
     func testAKeyChangeKeepsOldPhotosAndANewPhoneGetsTheOldKeyBack() async throws {

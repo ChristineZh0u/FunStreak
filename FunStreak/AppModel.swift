@@ -380,6 +380,10 @@ final class AppModel: ObservableObject, LocalStore {
             }
         }
         if member == AppData.meID { recomputeEarnedSaves(habit: habit, isUndo: isUndo) }
+        // Taking a check-in back takes its photo back too (the record is deleted, not left on the server).
+        if isUndo, let shared, let ps = publicSync {
+            Task { @MainActor [weak self] in await self?.withSharingGate { await ps.removePhoto(shared.id, day: day) } }
+        }
         settleSharedLedgers()
         if let shared, let sharedBefore, let now = sharedStreak(shared.id) {
             let after = sharedStatus(now)

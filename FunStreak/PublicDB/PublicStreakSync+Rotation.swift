@@ -63,8 +63,8 @@ extension PublicStreakSync {
             pub.hubNames[g] = nil
             pub.hubClosedAt[g] = nil
         }
-        // Old keys are kept 30 days after their generation closed, for photos; then they go.
-        for (g, closed) in pub.hubClosedAt where now().timeIntervalSince(closed) >= Self.photoLife {
+        // Old keys stay as long as photos stay (forever now); with a retention set, they go that long after their generation closed.
+        for (g, closed) in pub.hubClosedAt where !Self.photoAlive(since: closed, now: now()) {
             keys.delete(KeyAccount.streakKey(id, generation: g))
         }
     }

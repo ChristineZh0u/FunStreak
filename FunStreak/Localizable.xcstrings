@@ -1347,18 +1347,18 @@
         }
       }
     },
-    "Add a photo to show your check-in (optional). Photos are deleted after 30 days.": {
+    "Add a photo to show your check-in (optional).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add a photo to show your check-in (optional). Photos are deleted after 30 days."
+            "value": "Add a photo to show your check-in (optional)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可以加一张照片展示你的打卡（可选）。照片会在 30 天后删除。"
+            "value": "可以加一张照片展示你的打卡（可选）。"
           }
         }
       }
@@ -5699,22 +5699,6 @@
         }
       }
     },
-    "Photos are deleted after 30 days.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photos are deleted after 30 days."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "照片会在 30 天后删除。"
-          }
-        }
-      }
-    },
     "Photos are only for the people in this shared streak.": {
       "localizations": {
         "en": {
@@ -7155,18 +7139,18 @@
         }
       }
     },
-    "The photo could not be opened. It may have expired.": {
+    "The photo could not be opened. It may have been removed.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The photo could not be opened. It may have expired."
+            "value": "The photo could not be opened. It may have been removed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法打开这张照片，可能已经过期。"
+            "value": "无法打开这张照片，可能已被删除。"
           }
         }
       }
@@ -9061,18 +9045,18 @@
         }
       }
     },
-    "• Photos are sealed on your phone and deleted after 30 days.": {
+    "• Photos are sealed on your phone. Only the people in this shared streak can open them.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "• Photos are sealed on your phone and deleted after 30 days."
+            "value": "• Photos are sealed on your phone. Only the people in this shared streak can open them."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "• 照片在你的手机上加密，30 天后删除。"
+            "value": "• 照片在你的手机上加密，只有这个共同打卡里的人能打开。"
           }
         }
       }

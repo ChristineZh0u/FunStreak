@@ -139,7 +139,6 @@ struct SharedStreakDetailView: View {
                                 PhotoThumb(streakID: s.id, photo: p, size: 64, blurred: p.userID != s.pub?.myUserID)
                             }
                         }
-                        Text(tr("Photos are deleted after 30 days.")).font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 let runs: [SharedPeriodRun] = s.pub?.joinState == .requested ? [] : Array(model.sharedRules.effectiveLedger(s).suffix(5).reversed())

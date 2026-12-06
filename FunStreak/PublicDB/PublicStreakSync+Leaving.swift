@@ -103,14 +103,22 @@ extension PublicStreakSync {
         try await cloudStep(.saveHubRecords) { try await writeHub(s, pub: &pub) }
         if let invite = pub.inviteRecordName { try? await store.delete(recordName: invite) }
         try? await store.unsubscribe(tag: pub.joinTag)          // my member record stays with the hub for the late phones
+        // The group is over: my photos and my likes record go now. Every member does the same when they read the end hub.
+        queueDeletes(pub.myPhotos.map(\.name) + [pub.reactRecordName].compactMap { $0 })
+        for p in pub.myPhotos { photos.uncache(p.name) }
+        for p in photos.pending(id) { photos.removePending(p.ref.name) }
+        pub.myPhotos = []
+        pub.reactRecordName = nil
         let final = pub
         edit(id) { st in
+            st.photos = []
             st.endedDay = s.endedDay
             st.pub = final
             st.pub?.joinState = .ended
             st.pub?.endedAt = now()
             st.pub?.inviteRecordName = nil
         }
+        await flushDeletes()
     }
 
     /// The owner keeps the ended hub 30 days, then deletes it.

@@ -3,9 +3,18 @@ import Foundation
 
 /// P9: photo proof on check-in (docs/PUBLIC_DB_PLAN.md 14.0). One record per photo, named from the key, user and day,
 /// listed in the writer's member record and fetched BY NAME (no query). Both parts are sealed: `box` holds the day and
-/// a 160 px thumb, `photoData` the photo. Expiry is the server time + 30 x 24 h on every phone.
+/// a 160 px thumb, `photoData` the photo.
 extension PublicStreakSync {
-    static let photoLife: TimeInterval = 30 * 86_400
+    /// How long a photo stays on the server and on phones. nil = forever (product decision: photos do not expire).
+    /// To bring expiry back, set a number of seconds here: writers delete after it, readers ignore after it, old keys go after it.
+    static let photoRetention: TimeInterval? = nil
+    /// Is a photo (or an old key) from `t` still kept?
+    static func photoAlive(since t: Date, now: Date) -> Bool { photoRetention.map { now.timeIntervalSince(t) < $0 } ?? true }
+    /// What a phone loads: each person's newest photos within this many days. Older ones stay on the server.
+    /// shortcut: no way to browse older photos yet; add a Memories screen that fetches by name when wanted.
+    static let photoReadDays = 60, photoReadMax = 62
+    /// How many photo names a member record lists (newest first). About 13 months at one a day.
+    static let photoListMax = 400
     static let photoKind = "photo", photoDataKind = "photoData"
 
     func photoContext(_ k: StreakKey, name: String, full: Bool) -> BoxContext {
@@ -75,17 +84,36 @@ extension PublicStreakSync {
         return try seal(p.streakID, payload: payload, photo: photo, key: k, name: name)
     }
 
-    /// On each sync: send what is still pending, expire my own photos after 30 days, retry queued deletes.
+    /// On each sync: send what is still pending, expire my own photos when a retention is set, retry queued deletes.
     func syncMyPhotos(_ id: UUID) async {
         for p in photos.pending(id) { try? await upload(p) }
-        let cutoff = today.adding(-30)
-        var expired: [String] = []
-        edit(id) { st in
-            expired = st.pub?.myPhotos.filter { $0.day < cutoff }.map(\.name) ?? []
-            st.pub?.myPhotos.removeAll { $0.day < cutoff }
+        if let life = Self.photoRetention {
+            let cutoff = today.adding(-Int(life / 86_400))
+            var expired: [String] = []
+            edit(id) { st in
+                expired = st.pub?.myPhotos.filter { $0.day < cutoff }.map(\.name) ?? []
+                st.pub?.myPhotos.removeAll { $0.day < cutoff }
+            }
+            queueDeletes(expired)
+            for name in expired { photos.uncache(name) }
         }
-        queueDeletes(expired)
-        for name in expired { photos.uncache(name) }
+        await flushDeletes()
+    }
+
+    /// The check-in of `day` was taken back: its photo record goes too (queued, so an offline phone deletes it later),
+    /// then the member record that listed it is sent again.
+    func removePhoto(_ id: UUID, day: LocalDay) async {
+        var names: [String] = []
+        edit(id) { st in
+            names = st.pub?.myPhotos.filter { $0.day == day }.map(\.name) ?? []
+            st.pub?.myPhotos.removeAll { $0.day == day }
+        }
+        for p in photos.pending(id) where p.ref.day == day { photos.removePending(p.ref.name); names.append(p.ref.name) }
+        guard !names.isEmpty else { return }
+        queueDeletes(names)
+        for name in names { photos.uncache(name) }
+        edit(id) { $0.photos.removeAll { names.contains($0.name) } }
+        try? await publishMine(id)
         await flushDeletes()
     }
 
@@ -117,14 +145,14 @@ extension PublicStreakSync {
     func refreshPhotos(_ id: UUID, listed: [UserID: [PhotoRef]]) async {
         guard let s = streak(id), let pub = s.pub else { return }
         let hidden = Set(local.snapshot.hiddenPhotoCreators)
-        let t = now(), from = today.adding(-30), to = today.adding(1)
+        let t = now(), from = today.adding(-Self.photoReadDays), to = today.adding(1)
         var keep: [SharedPhoto] = []
         var want: [String: (UserID, PhotoRef)] = [:]
         for (user, refs) in listed where !hidden.contains(user) {
-            for ref in refs.prefix(31) where ref.day >= from && ref.day <= to
+            for ref in refs.sorted(by: { $0.day > $1.day }).prefix(Self.photoReadMax) where ref.day >= from && ref.day <= to
                 && PhotoLimits.isValidName(ref.name) && (1...pub.generation).contains(ref.gen) {
                 if let known = s.photos.first(where: { $0.name == ref.name && $0.userID == user }) {
-                    if t.timeIntervalSince(known.createdAt) < Self.photoLife { keep.append(known) }
+                    if Self.photoAlive(since: known.createdAt, now: t) { keep.append(known) }
                 } else {
                     want[ref.name] = (user, ref)
                 }
@@ -134,7 +162,7 @@ extension PublicStreakSync {
             for b in boxes {
                 guard let (user, ref) = want[b.recordName], b.creator == user,
                       let member = pub.roster.last(where: { $0.userID == user && $0.state == .approved }),
-                      t.timeIntervalSince(b.modifiedAt) < Self.photoLife,
+                      Self.photoAlive(since: b.modifiedAt, now: t),
                       let payload = openPhotoBox(id, box: b.box, name: b.recordName, gen: ref.gen),
                       payload.signingKey == member.signingKey, payload.day == ref.day,
                       abs(LocalDay(b.modifiedAt, in: TimeZone(identifier: member.timeZoneID) ?? timeZone).days(to: ref.day)) <= 2
@@ -200,11 +228,11 @@ extension PublicStreakSync {
 
     // MARK: Key chain (P6 change for photos, 14.0 #4)
 
-    /// Owner: older keys still needed for photos (closed in the last 30 days), each sealed under the current key.
+    /// Owner: older keys still needed for photos (all of them while photos do not expire), each sealed under the current key.
     func keyChain(_ id: UUID, pub: PublicShare, key k: StreakKey) -> [String: Data]? {
         var chain: [String: Data] = [:]
         for g in stride(from: k.generation - 1, through: 1, by: -1) {
-            guard let closed = pub.hubClosedAt[g], now().timeIntervalSince(closed) < Self.photoLife,
+            guard let closed = pub.hubClosedAt[g], Self.photoAlive(since: closed, now: now()),
                   let old = try? streakKey(id, generation: g),
                   let sealed = try? ChaChaPoly.seal(old.raw, using: k.encKey, authenticating: Self.chainAAD(g, to: k.generation)).combined
             else { continue }

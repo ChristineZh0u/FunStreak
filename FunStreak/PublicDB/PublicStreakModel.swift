@@ -84,7 +84,7 @@ struct PublicShare: Codable, Hashable {
     var reactRecordName: String? = nil
     var reactGen: Int? = nil
     var reactPending = false
-    /// P9: my photo records for this streak (last 30 days), listed in my member record.
+    /// P9: my photo records for this streak (kept until deleted), the newest listed in my member record.
     var myPhotos: [PhotoRef] = []
     /// When I left (for the 30-day clean-up cap) and when the owner ended it (the hub stays 30 more days).
     var leftAt: Date? = nil
@@ -233,7 +233,7 @@ struct MemberPayload: Codable, Equatable {
     var results: [ResultPayload]
     var exceptions: [ExceptionPayload]
     var leftDay: LocalDay? = nil
-    /// P9: my photo records of the last 30 days.
+    /// P9: my newest photo records (at most `photoListMax`).
     var photos: [PhotoRef]? = nil
     /// Feed F1: my milestone facts (optional; older builds ignore it).
     var feed: FeedMarks? = nil
