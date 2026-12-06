@@ -46,7 +46,7 @@ struct SharedStreakDetailView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 if Task.isCancelled { break }
-                if model.sharedStreak(streakID)?.pub?.isOwner == true { await model.checkForRequests() }
+                if model.sharedStreak(streakID)?.pub != nil { await model.checkForRequests() }
             }
         }
     }
@@ -103,7 +103,7 @@ struct SharedStreakDetailView: View {
                     block(tr("Your progress")) {
                         HStack {
                             if let myRow {
-                                Text(verbatim: myRow.state == .joining ? tr("Joining") : "\(myRow.done)/\(myRow.target)")
+                                Text(verbatim: myRow.state == .joining ? tr("Joining: counts from the next period") : "\(myRow.done)/\(myRow.target)")
                                     .font(.title3.monospacedDigit().weight(.semibold))
                             }
                             Spacer()
@@ -204,6 +204,13 @@ struct SharedStreakDetailView: View {
                             .buttonStyle(.campfireSecondary)
                             .accessibilityIdentifier("check-requests")
                         if let c = pub.requestCheck { Text(verbatim: requestCheckText(c)).font(.caption).foregroundStyle(c.error == nil && c.push == nil ? Theme.textSecondary : Theme.warn) }
+                    }
+                }
+                if let pub = s.pub, !pub.isOwner, pub.joinState == .requested {
+                    block(tr("Your request")) {
+                        Button(tr("Check for an answer")) { Task { await model.checkForRequests() } }
+                            .buttonStyle(.campfireSecondary)
+                        if let c = pub.requestCheck { Text(verbatim: requestCheckText(c)).font(.caption).foregroundStyle(c.error == nil ? Theme.textSecondary : Theme.warn) }
                     }
                 }
                 if let pub = s.pub, pub.isOwner, pub.requestsFlooded {

@@ -301,6 +301,7 @@ final class PublicStreakSync {
             let since = pub.inviteMissingSince ?? t
             if pub.inviteMissingSince == nil { edit(id) { $0.pub?.inviteMissingSince = t } }
             if t.timeIntervalSince(since) >= Self.requestNoInvite || t.timeIntervalSince(pub.requestedAt ?? t) >= Self.requestLife { giveUp(id) }
+            else { noteCheck(id, "The owner's invite is not visible yet.", listed: boxes.count) }
             return
         }
         if pub.inviteMissingSince != nil { edit(id) { $0.pub?.inviteMissingSince = nil } }
@@ -309,14 +310,22 @@ final class PublicStreakSync {
         guard let plain = try? Box.open(env.sealed, key: kj.encKey,
                                         context: BoxContext(tag: kj.joinTag, recordName: box.recordName, kind: PublicEnvelope.invite,
                                                             generation: 0, epoch: env.epoch)),
-              let p: InvitePayload = SharedCodec.decode(plain) else { return }      // not visible yet: try again later
+              let p: InvitePayload = SharedCodec.decode(plain) else {
+            noteCheck(id, "The owner's invite could not be opened (wrong link or version).", listed: boxes.count)
+            return                                                                // try again later
+        }
         let me = Self.keyID(ident.signingPublic)
         if p.declined.contains(me) {
             if let r = pub.requestRecordName { try? await store.delete(recordName: r) }    // a dead record: mine to delete
             edit(id) { $0.pub?.joinState = .declined; $0.pub?.requestRecordName = nil }
             return
         }
-        guard let wrapped = p.wraps[me], let k = try? SealedToKey.unwrap(wrapped, with: ident.agreement, streak: id) else { return }
+        guard let wrapped = p.wraps[me] else {
+            noteCheck(id, "The owner has not answered yet.", listed: boxes.count); return
+        }
+        guard let k = try? SealedToKey.unwrap(wrapped, with: ident.agreement, streak: id) else {
+            noteCheck(id, "The owner's Yes could not be opened (key or version mismatch).", listed: boxes.count); return
+        }
         try keys.set(k.raw, for: KeyAccount.streakKey(id, generation: k.generation))
         if let r = pub.requestRecordName { try? await store.delete(recordName: r) }
         edit(id) { $0.pub?.joinState = .joined; $0.pub?.generation = k.generation; $0.pub?.requestRecordName = nil }
@@ -489,9 +498,15 @@ final class PublicStreakSync {
         edit(id) { $0.pub?.requests = requests; $0.pub?.requestsFlooded = flooded; $0.pub?.requestCheck = check }
     }
 
+    /// Joiner: say in plain words what the last look for the owner's answer found.
+    func noteCheck(_ id: UUID, _ text: String, listed: Int) {
+        let at = now()
+        edit(id) { $0.pub?.requestCheck = RequestCheck(at: at, listed: listed, error: text) }
+    }
+
     /// Owner: say in plain words why the last check failed (it used to vanish: the screens never showed the error).
     func noteRequestCheckFailed(_ id: UUID, _ error: Error) {
-        guard streak(id)?.pub?.isOwner == true else { return }
+        guard streak(id)?.pub != nil else { return }
         let text = (error as? StepFailure).map { "\($0.step): \($0.error)" } ?? "\(error)"
         let at = now()
         edit(id) { st in
