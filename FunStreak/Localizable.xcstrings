@@ -2126,6 +2126,22 @@
         }
       }
     },
+    "Can't save to Photos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't save to Photos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法保存到“照片”"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "en": {
@@ -2491,6 +2507,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法重置链接，请重试。"
+          }
+        }
+      }
+    },
+    "Could not save the photo. Try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save the photo. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法保存这张照片，请再试一次。"
           }
         }
       }
@@ -3463,6 +3495,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fun Streak 无法在这台 iPhone 上保存，所以什么都没有改动。请腾出一些空间后再试。"
+          }
+        }
+      }
+    },
+    "Fun Streak is not allowed to add photos. Turn on Add Photos Only for Fun Streak in Settings.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fun Streak is not allowed to add photos. Turn on Add Photos Only for Fun Streak in Settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "趣味打卡没有添加照片的权限。请在“设置”里为趣味打卡打开“仅添加照片”。"
           }
         }
       }
@@ -6344,6 +6392,22 @@
         }
       }
     },
+    "Save to Photos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to Photos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存到“照片”"
+          }
+        }
+      }
+    },
     "Saved": {
       "localizations": {
         "en": {
@@ -6355,7 +6419,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保护"
+            "value": "已保存"
           }
         }
       }

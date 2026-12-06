@@ -1,4 +1,5 @@
 import CryptoKit
+import Photos
 import UIKit
 
 /// P9: the app side of photo proof (docs/PUBLIC_DB_PLAN.md 14.0). Shared streaks only; personal habits get none.
@@ -58,6 +59,28 @@ extension AppModel {
               let cg = SafeImage.decode(data, maxSide: PhotoLimits.maxPhotoPixels, maxArea: PhotoLimits.maxPhotoArea,
                                         displayPixels: 2048) else { return nil }
         return UIImage(cgImage: cg)
+    }
+
+    /// The photo as it was sealed (about 150 KB HEIC or JPEG, metadata already stripped), for Save to Photos.
+    @MainActor
+    func fullPhotoData(_ id: UUID, _ p: SharedPhoto) async -> Data? {
+        guard let ps = publicSync else { return nil }
+        return try? await ps.fullPhoto(id, p)
+    }
+
+    enum SaveToPhotosResult { case saved, denied, failed }
+
+    /// Adds the photo to the Photos library with add-only permission (the app can never read the library).
+    @MainActor
+    func saveToPhotos(_ data: Data) async -> SaveToPhotosResult {
+        let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard status == .authorized || status == .limited else { return .denied }
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
+            }
+            return .saved
+        } catch { return .failed }
     }
 
     /// "Hide photos from this person": by creator ID, in every streak, kept in the data file.

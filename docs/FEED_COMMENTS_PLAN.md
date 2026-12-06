@@ -138,6 +138,19 @@ Overage cost: not published. Apple says it can be charged to the developer; I di
 
 **Production deploy list.** Not changed by any of this. No new field, type or index.
 
+## 5.1 Save to Photos (keep a photo)
+
+- A **Save to Photos** button sits under every photo in the full photo view (mine and other people's; for other people's only after "Tap to view").
+- It saves the photo **as sealed** (about 150 KB HEIC or JPEG, metadata already stripped), with no second compression, using **add-only** permission
+  (`PHPhotoLibrary.requestAuthorization(for: .addOnly)`). The app cannot read the library.
+- `NSPhotoLibraryAddUsageDescription` in English and Chinese (`InfoPlist.xcstrings`): "Save a photo from your shared streak to your Photos."
+- States: "Saved" with a check (and a VoiceOver announcement); denied: a plain message and an **Open Settings** button; any other failure: "Could not save the photo. Try again."
+- **No expiry text.** The request asked for "Photo disappears in N days". Photos no longer expire (decision above), so that text would be false and is not shown.
+  The button is just an extra: the copy lives in the person's own Photos library, outside the app.
+- **Privacy:** the App Privacy label does **not** change (nothing leaves the phone; a photo goes from the app to the person's own library). `PrivacyInfo.xcprivacy` needs no change
+  (the add-only permission is not a collected data type and not a required-reason API). The policy draft already says the photo stays in the person's own library; add one sentence there if you want it explicit.
+- Untested by unit or UI tests: the system permission sheet and the library cannot run in the simulator tests here. Checked by build and the string tests only.
+
 ## 6. Decisions
 
 Made: photo target 150 KB (yes). Purge rule for photos of people who are gone: **no for now** (later option above).

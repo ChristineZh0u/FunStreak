@@ -17,6 +17,8 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save a photo from your shared streak to your Photos.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo to show your check-in to the people in your shared streak.</string>
 	<key>UIBackgroundModes</key>

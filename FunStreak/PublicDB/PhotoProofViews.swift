@@ -128,6 +128,9 @@ struct PhotoViewer: View {
     @State private var revealed = false
     @State private var reporting = false
     @State private var confirmHide = false
+    @State private var saved = false
+    @State private var saveNotice: String?
+    @State private var saveDenied = false
 
     private var isMine: Bool { model.sharedStreak(streakID)?.pub?.myUserID == photo.userID }
     private var who: String {
@@ -155,6 +158,16 @@ struct PhotoViewer: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Text(verbatim: "\(who) · \(DateText.shortDay(photo.day))").font(.footnote).foregroundStyle(Theme.textSecondary)
+                if image != nil && (revealed || isMine) {
+                    Button { Task { await save() } } label: {
+                        Label(saved ? tr("Saved") : tr("Save to Photos"), systemImage: saved ? "checkmark.circle.fill" : "square.and.arrow.down")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.campfireSecondary)
+                    .disabled(saved)
+                    .accessibilityIdentifier("photo-save")
+                    if let saveNotice { Text(verbatim: saveNotice).font(.footnote).foregroundStyle(Theme.warn) }
+                }
                 if !isMine {
                     HStack {
                         Button(tr("Report photo")) { reporting = true }.buttonStyle(.campfireSecondary)
@@ -179,10 +192,32 @@ struct PhotoViewer: View {
                 }
                 .environmentObject(model)
             }
+            .alert(tr("Can't save to Photos"), isPresented: $saveDenied) {
+                Button(tr("Open Settings")) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+                Button(tr("Cancel"), role: .cancel) {}
+            } message: { Text(tr("Fun Streak is not allowed to add photos. Turn on Add Photos Only for Fun Streak in Settings.")) }
             .alert(tr("Hide photos from \(who)?"), isPresented: $confirmHide) {
                 Button(SharingTexts.yes, role: .destructive) { model.hidePhotos(from: photo.userID, name: who); dismiss() }
                 Button(SharingTexts.no, role: .cancel) {}
             } message: { Text(tr("You will not see their photos in any shared streak on this phone.")) }
+        }
+    }
+}
+
+extension PhotoViewer {
+    /// Saves the sealed photo as it is (no new compression). A plain message when it is not allowed or fails.
+    @MainActor
+    fileprivate func save() async {
+        saveNotice = nil
+        guard let data = await model.fullPhotoData(streakID, photo) else { saveNotice = tr("Could not save the photo. Try again."); return }
+        switch await model.saveToPhotos(data) {
+        case .saved:
+            saved = true
+            UIAccessibility.post(notification: .announcement, argument: tr("Saved"))
+        case .denied: saveDenied = true
+        case .failed: saveNotice = tr("Could not save the photo. Try again.")
         }
     }
 }
