@@ -16,24 +16,24 @@ The only new thing is a new tag value (`commentTag`), which is data, not schema.
 | Record | One **comments record** per person per streak. Type `SSBox`. Tag `commentTag`. Envelope kind `cmt`. |
 | Why not inside the likes record | Old phones rewrite their own likes record and delete "extra" records of mine under `reactTag` (**CODE**: `saveReactions` queues every other record of mine under that tag for delete). A comments record under the same tag would be deleted by an old phone. A different tag is never touched by old phones. |
 | Old phones | Never query `commentTag`. They see no comments, and nothing breaks. "Delete all my shared data" finds the record by creator (**CODE**: `queryMine`), so it is still removed. |
-| Crypto | Sealed with the streak key like likes: `Box.seal`, AAD tag, record name, kind, generation. 4 KB bucket. **128 KB** sealed cap, readers refuse more. |
+| Crypto | Sealed with the streak key like likes: `Box.seal`, AAD tag, record name, kind, generation. 4 KB bucket. **128 KB** sealed cap and 160 KB plain cap (own constants `commentMaxSealed`, `commentMaxPlain`; likes keep their 32 KB), readers refuse more. A CloudKit record may hold 1 MB, so the cap fits. |
 | Who writes | Only the creator can write a record. A comment is always its author's own. |
 | Payload | `CommentsPayload { streakID, signingKey, comments: [CommentID: FeedComment] }` |
 | Comment | `FeedComment { item: String, text: String?, at: Date, itemDay: LocalDay, deleted: Bool }`. `CommentID` is a UUID string made by the writer. A comment is never edited. |
 | Merge (two phones, one Apple ID) | Per `CommentID`: a tombstone (`deleted`) wins; otherwise the two copies are equal. So a union with tombstones is conflict free. |
 | Item must exist | A reader shows a comment only on an item it can derive (`FeedBuilder` key). A comment on an unknown item is kept but not shown; the per-person caps below bound it. A member cannot spam a comment on an item that does not exist. |
-| Text | Up to **200 characters** (Swift `Character`), trimmed, no newline, `Limits.clean`. Empty is refused. |
-| Limits (writer and reader) | 5 live comments per person per item. **150 live per person per streak** (at 200 Chinese characters that is about 90 KB sealed, under the 128 KB cap; typical comments are far shorter). 20 sent per person per day. 5 seconds between sends. A send past a limit is refused with "You have reached the comment limit for this streak." Readers keep the newest of an over-limit set. shortcut: one record per person; if anyone reaches 150, split into one record per month. |
+| Text | Up to **200 characters** (Swift `Character`) and **600 UTF-8 bytes**, trimmed, no newline, `Limits.clean`. Empty is refused. |
+| Limits (writer and reader) | 5 live comments per person per item. **Newest 100 live comments per person per streak, by a fixed rule** (item day, then comment ID): every phone applies the same rule to the union of all copies, so the oldest simply fall off and never come back, and nobody gets stuck at a cap. At most 300 entries in all (live + tombstones). Tombstones whose item day is older than 35 days are dropped. 20 sent per day and 5 seconds between sends are **per phone** (two phones double them; readers cannot enforce a daily limit, so they enforce the three caps above). A send past 5 per item is refused. shortcut: one record per person; if 100 is too few, split into one record per month. |
 | Delete my own | Tombstone: `deleted = true`, `text = nil`. Gone for everyone on their next read. |
-| Expiry | **None** (product decision: nothing expires). A comment stays until its author deletes it, the author leaves or is removed, the group ends, or the author uses "Delete all my shared data". Tombstones stay too (about 100 bytes each). The Feed shows items of the last 30 days, so a comment on an older item is stored but not shown. (Likes still drop entries for items older than 30 days, because those items are not shown; that is not user content.) |
+| Expiry | **None by time** (product decision). A comment stays until its author deletes it, leaves or is removed, the group ends, "Delete all my shared data", or it falls off the newest-100 rule. Honest limit: past 100 comments a person's oldest ones fall off. The Feed shows items of the last 30 days, so a comment on an older item is stored but not shown. Likes still drop entries for items older than 30 days (not shown, not content). |
 | Key rotation | Same as likes (**CODE**: `reactGen`): after a rotation each member's phone moves its own comments record to the new tag and the new key (nothing is lost, the writer holds all its own comments), and queues the old one for delete. Readers keep the last decoded copy of someone's comments for 2 days (`reactCacheKeep`) if their new record is not there yet. |
 | Removed or left person | Their comments disappear on every phone at once (not approved in the roster), like their likes (**CODE**: `likers` filters on approved). |
 | Hidden person | `hiddenPhotoCreators` (the single hide switch, synced by iCloud key-value) now hides their comments too. UI name stays "Hidden people". |
-| Owner removes a comment | Optional `HubPayload.hiddenComments: [HiddenComment]?` inside the sealed, signed hub (`HiddenComment { id, author, day }`, at most 100, oldest dropped first). Old phones ignore it. Readers hide it for everyone and show "Hidden by the owner". The owner's other tool stays Remove person. |
+| Owner removes a comment (**later, C5**) | Review cautions: every `writeHub` caller (rotate, take-over, leave, record leavers, end, remove) must carry the field, `PublicShare` must store it, key it by (author, id), clamp dates, never drop old entries silently (drop by item age). **Not in the first build**: the owner's tool is Remove person. Optional `HubPayload.hiddenComments: [HiddenComment]?` inside the sealed, signed hub (`HiddenComment { id, author, day }`, at most 100, oldest dropped first). Old phones ignore it. Readers hide it for everyone and show "Hidden by the owner". The owner's other tool stays Remove person. |
 | Report | Reuses the photo report flow (mail or share sheet). Body has the streak's comment tag, the comments record name, the comment ID, an author hash, the item day, the reason, the app build, and the text only if the reporter leaves the switch on. **Never a key.** |
-| Flood | Per creator query like likes (one query per roster member), max 2 pages; a creator's record is capped at 32 KB. A non-member can never write under a member's creator ID. |
+| Flood and read cost | One query per roster member like likes. A reader opens at most **3 records per creator** (lowest names) and refuses any over the size cap, so a heavy user costs at most about 130 KB per refresh per member. The comment cache of other people lives **in memory only** (not in `AppData`, which is rewritten on every edit); a cold start with no network shows none. shortcut: persist the cache if that matters. A non-member can never write under a member's creator ID. |
 | Filter | A small on-device word list (English, Chinese). A match refuses the send ("This can't be posted") and hides a matching comment behind "Hidden comment. Tap to view" with Report. Honest limit: a word list is weak. Groups are invite only, up to 9 people. |
-| Rules screen | One screen before the first comment (reuse `PhotoRulesSheet` text style): "Be kind. No harmful, hateful or sexual content. You can be reported, hidden or removed." Stored once in `AppData.photoRulesAccepted` (same flag: one acceptance covers photos and comments). |
+| Rules screen | One screen before the first comment or photo (reuse `PhotoRulesSheet`), written as terms the person **agrees to** (App Review 1.2): no objectionable or abusive content, none tolerated; content can be reported, hidden or removed; reports are answered within 24 hours; contact address shown. Stored once in `AppData.photoRulesAccepted`. |
 
 ## 2. Sync cost
 
@@ -45,6 +45,17 @@ The only new thing is a new tag value (`commentTag`), which is data, not schema.
 
 So a refresh of a streak with 8 other members is about 18 small queries (9 likes + 9 comments). Pull to refresh is already limited to one per 20 seconds.
 A query returns the member's own record (one per creator per tag), a few KB. (**shortcut**: no metadata-only query; upgrade if Console shows heavy transfer.)
+
+### 2.1 Code points the review found (all part of C1)
+
+- `PublicShare` new fields `commentRecordName`, `commentGen`, `commentPending`, `myComments`, in `CodingKeys` and the tolerant `init(from:)`.
+- `StreakCrypto`: `commentTag` (info string `fs-cmt-tag-v1|g<gen>`); `PublicEnvelope.comment = "cmt"`.
+- `cleanUpMine` and `end()` build explicit delete lists: add the comment record name to both. `saveComments` moves to the new key like `saveReactions` (rotation trigger on `commentGen`).
+- `readComments` copies the roster filter of `likers`: approved only, not hidden. When a person is removed or hidden their cached comments go.
+- **Ended streaks:** every phone deletes its own comments record when it reads the end hub (like likes and photos), so comments disappear about 2 days after the end. Read-only copies show no comments. This is stated, not hidden.
+- An old build that leaves a streak never deletes the comment record (it does not know it). Only "Delete all my shared data" and the new build do. Honest limit; the record is one small sealed box.
+- Subscriptions: likes have none on `reactTag`, so comments need none.
+- Comment items use `FeedBuilder` keys. Check-in keys do not depend on `FeedMarks`; milestone keys do, so a comment on a milestone item may not show on a phone whose author is on an older build. Acceptable.
 
 ## 3. UI
 
