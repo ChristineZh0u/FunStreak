@@ -34,6 +34,8 @@ final class PublicStreakSync {
     var feedMarks: ((UUID) -> FeedMarks?)?
     /// Feed comments of the other people, per streak and person. In memory only (the file is rewritten on every edit).
     var commentCache: [UUID: [UserID: [String: FeedComment]]] = [:]
+    /// The lowest comments record name seen per person (what a report names so the developer can delete it).
+    var commentRecordNames: [UUID: [UserID: String]] = [:]
     static let floodBackoff: TimeInterval = 600
 
     static let inviteCap = SharedStreakSharing.inviteCap

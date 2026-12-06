@@ -263,6 +263,22 @@
         }
       }
     },
+    "%lld comments": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld comments"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条评论"
+          }
+        }
+      }
+    },
     "%lld day family streak": {
       "extractionState": "stale",
       "localizations": {
@@ -665,6 +681,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld characters": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld characters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld 个字"
           }
         }
       }
@@ -1107,6 +1139,22 @@
         }
       }
     },
+    "1 comment": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 comment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 条评论"
+          }
+        }
+      }
+    },
     "1 day left, so your break can be at most 1 day": {
       "localizations": {
         "en": {
@@ -1343,6 +1391,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "添加习惯"
+          }
+        }
+      }
+    },
+    "Add a comment": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a comment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写评论"
           }
         }
       }
@@ -2270,6 +2334,22 @@
         }
       }
     },
+    "Comments": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comments"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评论"
+          }
+        }
+      }
+    },
     "Complete": {
       "localizations": {
         "en": {
@@ -2590,6 +2670,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除我所有的共享数据"
+          }
+        }
+      }
+    },
+    "Delete comment": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete comment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除评论"
           }
         }
       }
@@ -3680,6 +3776,22 @@
         }
       }
     },
+    "Group rules": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group rules"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享打卡规则"
+          }
+        }
+      }
+    },
     "Groups": {
       "extractionState": "stale",
       "localizations": {
@@ -3778,6 +3890,22 @@
         }
       }
     },
+    "Hidden comment": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hidden comment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已隐藏的评论"
+          }
+        }
+      }
+    },
     "Hidden people": {
       "localizations": {
         "en": {
@@ -3790,6 +3918,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "已隐藏的人"
+          }
+        }
+      }
+    },
+    "Hide %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏 %@"
+          }
+        }
+      }
+    },
+    "Hide %@?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide %@?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏 %@？"
           }
         }
       }
@@ -3919,6 +4079,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "不活跃"
+          }
+        }
+      }
+    },
+    "Include the comment so the developer can check": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include the comment so the developer can check"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附上评论，方便开发者核查"
           }
         }
       }
@@ -4850,6 +5026,22 @@
         }
       }
     },
+    "No comments yet. Say something kind.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No comments yet. Say something kind."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有评论。说句友好的话吧。"
+          }
+        }
+      }
+    },
     "No emoji found": {
       "localizations": {
         "en": {
@@ -5667,22 +5859,6 @@
         }
       }
     },
-    "Photo rules": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photo rules"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "照片规则"
-          }
-        }
-      }
-    },
     "Photos": {
       "localizations": {
         "en": {
@@ -5699,18 +5875,18 @@
         }
       }
     },
-    "Photos are only for the people in this shared streak.": {
+    "Photos and comments are only for the people in this shared streak.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photos are only for the people in this shared streak."
+            "value": "Photos and comments are only for the people in this shared streak."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "照片只给这个共同打卡里的人看。"
+            "value": "照片和评论只给这个共享打卡里的人看。"
           }
         }
       }
@@ -5970,6 +6146,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "重复"
+          }
+        }
+      }
+    },
+    "Report comment": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report comment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报评论"
           }
         }
       }
@@ -6297,6 +6489,22 @@
         }
       }
     },
+    "Send": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送"
+          }
+        }
+      }
+    },
     "Send report": {
       "localizations": {
         "en": {
@@ -6442,6 +6650,22 @@
         }
       }
     },
+    "Show": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示"
+          }
+        }
+      }
+    },
     "Show my bedtime": {
       "extractionState": "stale",
       "localizations": {
@@ -6504,6 +6728,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "生病"
+          }
+        }
+      }
+    },
+    "Sign in to iCloud in Settings to comment.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to iCloud in Settings to comment."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在“设置”中登录 iCloud 后再评论。"
           }
         }
       }
@@ -7203,6 +7443,22 @@
         }
       }
     },
+    "This can't be posted.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This can't be posted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这条内容不能发布。"
+          }
+        }
+      }
+    },
     "This day is already locked in the group.": {
       "localizations": {
         "en": {
@@ -7391,6 +7647,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "这张照片无法使用，请换一张。"
+          }
+        }
+      }
+    },
+    "This sends this one comment to the developer. Without it, the report still asks for it to be removed. Reports are answered within 24 hours.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This sends this one comment to the developer. Without it, the report still asks for it to be removed. Reports are answered within 24 hours."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这会把这一条评论发给开发者。不附上的话，举报仍会请求删除它。举报会在 24 小时内回复。"
           }
         }
       }
@@ -7877,6 +8149,22 @@
         }
       }
     },
+    "Wait a few seconds before the next comment.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait a few seconds before the next comment."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请等几秒再发下一条评论。"
+          }
+        }
+      }
+    },
     "Waiting": {
       "localizations": {
         "en": {
@@ -8263,6 +8551,38 @@
         }
       }
     },
+    "You have reached the limit of 5 comments on this item.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have reached the limit of 5 comments on this item."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在这条动态下最多只能发 5 条评论。"
+          }
+        }
+      }
+    },
+    "You have sent many comments today. Try again tomorrow.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have sent many comments today. Try again tomorrow."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你今天发的评论太多了，明天再试。"
+          }
+        }
+      }
+    },
     "You liked it": {
       "localizations": {
         "en": {
@@ -8559,6 +8879,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "在这台手机上，你将不会在任何共同打卡里看到对方的照片。"
+          }
+        }
+      }
+    },
+    "You will not see their photos or comments in any shared streak on this phone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You will not see their photos or comments in any shared streak on this phone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这部手机上，你不会在任何共享打卡里看到他们的照片或评论。"
           }
         }
       }
@@ -9013,50 +9349,66 @@
         }
       }
     },
-    "• Anyone in the streak can report a photo or hide your photos. The owner can remove you.": {
+    "• Anyone in the streak can report a photo or comment, or hide a person. The owner can remove people. Reports are answered within 24 hours.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "• Anyone in the streak can report a photo or hide your photos. The owner can remove you."
+            "value": "• Anyone in the streak can report a photo or comment, or hide a person. The owner can remove people. Reports are answered within 24 hours."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "• 共同打卡里的任何人都可以举报照片或隐藏你的照片。创建者可以把你移出。"
+            "value": "• 共享打卡里的任何人都可以举报照片或评论，或隐藏某人。创建者可以移除成员。举报会在 24 小时内回复。"
           }
         }
       }
     },
-    "• No nudity, violence, hate or bullying.": {
+    "• By tapping I agree you accept these rules. Questions: %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "• No nudity, violence, hate or bullying."
+            "value": "• By tapping I agree you accept these rules. Questions: %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "• 不发裸露、暴力、仇恨或霸凌内容。"
+            "value": "• 点“我同意”即表示你接受这些规则。有问题请联系：%@"
           }
         }
       }
     },
-    "• Photos are sealed on your phone. Only the people in this shared streak can open them.": {
+    "• No nudity, violence, hate, bullying or other objectionable content. None of it is tolerated.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "• Photos are sealed on your phone. Only the people in this shared streak can open them."
+            "value": "• No nudity, violence, hate, bullying or other objectionable content. None of it is tolerated."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "• 照片在你的手机上加密，只有这个共同打卡里的人能打开。"
+            "value": "• 不得发布裸露、暴力、仇恨、欺凌或其他不当内容，一律不容忍。"
+          }
+        }
+      }
+    },
+    "• Photos and comments are sealed on your phone. Only the people in this shared streak can open them.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• Photos and comments are sealed on your phone. Only the people in this shared streak can open them."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• 照片和评论在你的手机上加密，只有这个共享打卡里的人能打开。"
           }
         }
       }

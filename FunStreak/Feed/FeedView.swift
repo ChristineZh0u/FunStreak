@@ -117,6 +117,7 @@ struct FeedCard: View {
     @EnvironmentObject private var model: AppModel
     let item: FeedItem
     @State private var showLikes = false
+    @State private var showComments = false
 
     private var streak: SharedStreak? { model.sharedStreak(item.streakID) }
     private var highlight: Bool { item.kind != .checkin && item.kind != .joined }
@@ -151,7 +152,8 @@ struct FeedCard: View {
             // One element with the full sentence, and the heart as its own button (finding 19).
             .accessibilityElement(children: .combine)
             .accessibilityLabel(Text(verbatim: FeedText.sentence(item, streak: streak?.goal.name, likes: model.likers(item).count,
-                                                                 mine: model.iLike(item), pending: model.likePending(item))))
+                                                                 mine: model.iLike(item), pending: model.likePending(item),
+                                                                 comments: model.commentCount(item))))
             .accessibilityAction(named: Text(model.iLike(item) ? tr("Unlike") : tr("Like"))) { if model.canLike(item) { model.toggleLike(item) } }
             .accessibilityAction(named: Text(tr("Who liked it"))) { showLikes = true }
             .accessibilityIdentifier("feed-item")
@@ -159,6 +161,25 @@ struct FeedCard: View {
             }
         }
         .sheet(isPresented: $showLikes) { FeedLikesSheet(item: item).environmentObject(model) }
+        .sheet(isPresented: $showComments) { FeedCommentsSheet(item: item).environmentObject(model) }
+    }
+
+    /// The comment button (44 pt) with its count; opens the item sheet.
+    private var commentButton: some View {
+        let n = model.commentCount(item)
+        return Button { showComments = true } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "bubble.left").font(.title3)
+                if n > 0 { Text(verbatim: "\(n)").font(.subheadline.monospacedDigit()) }
+            }
+            .foregroundStyle(Theme.textSecondary)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(tr("Comments")))
+        .accessibilityValue(Text(verbatim: FeedText.comments(n)))
+        .accessibilityIdentifier("feed-comment-button")
     }
 
     /// The heart (44 pt), the count (opens who liked it) and "Not sent yet" while a like waits to go out.
@@ -188,6 +209,7 @@ struct FeedCard: View {
                 Label(tr("Not sent yet"), systemImage: "clock").font(.caption).foregroundStyle(Theme.textSecondary)
             }
             Spacer()
+            commentButton
         }
     }
 }
@@ -236,9 +258,17 @@ enum FeedText {
     }
 
     static func likes(_ n: Int) -> String { n == 1 ? tr("1 like") : tr("\(n) likes") }
+    /// "5 min. ago" in the app language.
+    static func ago(_ date: Date) -> String {
+        let f = RelativeDateTimeFormatter()
+        f.locale = L10n.current.locale
+        f.unitsStyle = .abbreviated
+        return f.localizedString(for: min(date, Date()), relativeTo: Date())
+    }
+    static func comments(_ n: Int) -> String { n == 1 ? tr("1 comment") : tr("\(n) comments") }
 
-    static func sentence(_ i: FeedItem, streak: String?, likes n: Int = 0, mine: Bool = false, pending: Bool = false) -> String {
-        [title(i), detail(i), streak, i.photo != nil ? tr("Photo") : nil, n > 0 ? likes(n) : nil, mine ? tr("You liked it") : nil,
+    static func sentence(_ i: FeedItem, streak: String?, likes n: Int = 0, mine: Bool = false, pending: Bool = false, comments: Int = 0) -> String {
+        [title(i), detail(i), streak, i.photo != nil ? tr("Photo") : nil, n > 0 ? likes(n) : nil, mine ? tr("You liked it") : nil, comments > 0 ? Self.comments(comments) : nil,
          pending ? tr("Not sent yet") : nil].compactMap { $0 }.joined(separator: ", ")
     }
 }

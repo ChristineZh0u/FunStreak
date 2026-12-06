@@ -133,6 +133,7 @@ extension PublicStreakSync {
               let k = try? streakKey(id, generation: pub.generation) else { return }
         let members = pub.roster.filter { $0.state == .approved && $0.userID != pub.myUserID }
         var read: [UserID: [String: FeedComment]] = [:]
+        var names: [UserID: String] = [:]
         for m in members {
             guard let boxes = try? await store.query(tag: k.commentTag, creator: m.userID) else { continue }
             var all: [String: FeedComment] = [:]
@@ -142,13 +143,19 @@ extension PublicStreakSync {
                 all = FeedComment.merge(all, p.comments)
                 found = true
             }
-            if found { read[m.userID] = Self.pruneComments(all, today: today) }
+            if found {
+                read[m.userID] = Self.pruneComments(all, today: today)
+                names[m.userID] = boxes.filter { $0.creator == m.userID }.map(\.recordName).min()
+            }
         }
         let approved = Set(members.map(\.userID))
         var cache = commentCache[id] ?? [:]
         for (u, c) in read { cache[u] = c }
         for u in Array(cache.keys) where !approved.contains(u) { cache[u] = nil }     // removed, left or never approved
         commentCache[id] = cache
+        var known = commentRecordNames[id] ?? [:]
+        for (u, n) in names { known[u] = n }
+        commentRecordNames[id] = known.filter { approved.contains($0.key) }
         // My other phone's comments: merged in unless I have unsent changes.
         if let mine = try? await store.query(tag: k.commentTag, creator: pub.myUserID), streak(id)?.pub?.commentPending == false,
            let ident = try? identity(id) {

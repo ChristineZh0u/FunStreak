@@ -261,12 +261,13 @@ struct PhotoRulesSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    SheetHeader(title: tr("Photo rules"), subtitle: tr("Photos are only for the people in this shared streak."))
+                    SheetHeader(title: tr("Group rules"), subtitle: tr("Photos and comments are only for the people in this shared streak."))
                     CampfireCard {
                         VStack(alignment: .leading, spacing: Theme.Space.s) {
-                            Text(tr("• No nudity, violence, hate or bullying.")).foregroundStyle(Theme.text)
-                            Text(tr("• Anyone in the streak can report a photo or hide your photos. The owner can remove you.")).foregroundStyle(Theme.text)
-                            Text(tr("• Photos are sealed on your phone. Only the people in this shared streak can open them.")).foregroundStyle(Theme.text)
+                            Text(tr("• No nudity, violence, hate, bullying or other objectionable content. None of it is tolerated.")).foregroundStyle(Theme.text)
+                            Text(tr("• Anyone in the streak can report a photo or comment, or hide a person. The owner can remove people. Reports are answered within 24 hours.")).foregroundStyle(Theme.text)
+                            Text(tr("• Photos and comments are sealed on your phone. Only the people in this shared streak can open them.")).foregroundStyle(Theme.text)
+                            Text(tr("• By tapping I agree you accept these rules. Questions: \(AppModel.supportEmail)")).foregroundStyle(Theme.text)
                         }
                     }
                     Button(tr("I agree")) { onAccept() }.buttonStyle(.campfirePrimary).accessibilityIdentifier("photo-rules-agree")

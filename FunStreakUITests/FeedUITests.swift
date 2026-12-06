@@ -48,3 +48,27 @@ extension FeedUITests {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'feed-like' AND label == 'Like'")).firstMatch.waitForExistence(timeout: 3))
     }
 }
+
+extension FeedUITests {
+    /// Comments: open the sheet from a card, accept the rules once, send, see it, take it back.
+    func testACommentCanBeWrittenAndDeleted() {
+        let app = launch("feed")
+        let open = app.buttons.matching(identifier: "feed-comment-button").firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 8))
+        open.tap()
+        let field = app.descendants(matching: .any)["feed-comment-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["comment-empty"].exists, "empty state")
+        field.tap()
+        field.typeText("Nice one")
+        app.buttons["feed-send"].tap()
+        let agree = app.buttons["photo-rules-agree"]
+        XCTAssertTrue(agree.waitForExistence(timeout: 5), "the rules come before the first comment")
+        agree.tap()
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Nice one'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "my comment shows at once")
+        row.swipeLeft()
+        app.buttons["Delete comment"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["comment-empty"].waitForExistence(timeout: 5), "taken back")
+    }
+}

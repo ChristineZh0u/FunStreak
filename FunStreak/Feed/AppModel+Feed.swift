@@ -49,7 +49,10 @@ extension AppModel {
         await syncGroups(force: true)
         guard let ps = publicSync else { return }
         await withSharingGate {
-            for s in data.sharedStreaks where s.pub != nil { await ps.readReactions(s.id) }
+            for s in data.sharedStreaks where s.pub != nil {
+                await ps.readReactions(s.id)
+                await ps.readComments(s.id)
+            }
         }
         feedRefreshedAt = currentTime
     }
