@@ -35,6 +35,8 @@ final class AppModel: ObservableObject, LocalStore {
     /// Which holder owns the sharing gate; a waiter that gave up after the timeout takes it over.
     var sharingGateTicket = 0
     @Published var sharingError: String?
+    /// The scrubbed technical cause of `sharingError` (CloudKit code and step), shown as a small "Details" line.
+    @Published var sharingDetail: String?
     /// A shared streak the Today screen should open (set after a join, also on a cold launch).
     @Published var openSharedID: UUID?
     /// Join notifications: the question to show now, the one waiting for a sheet to close, and whether the system has them off.
@@ -51,6 +53,10 @@ final class AppModel: ObservableObject, LocalStore {
     /// Settings: "Ask for a photo after check-in" (on by default).
     var askForPhoto: Bool { UserDefaults.standard.object(forKey: "askForPhoto") as? Bool ?? true }
     var syncTask: Task<Void, Never>?
+    /// The sync that is running now (owned by the model, not by a screen) and whether another was asked for meanwhile.
+    var syncRun: Task<Void, Never>?
+    var syncAgain = false
+    var feedRun: Task<Void, Never>?
     var updatesTask: Task<Void, Never>?
     var lastSyncAt: Date?
 

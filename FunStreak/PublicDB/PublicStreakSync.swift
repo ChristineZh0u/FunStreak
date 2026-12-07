@@ -115,8 +115,8 @@ final class PublicStreakSync {
             if let i = st.members.firstIndex(where: { $0.memberID == AppData.meID }) { st.members[i].userID = me }
         }
         try await cloudStep(.publish) { try await publishMine(id) }
-        try? await store.subscribe(tag: k.tag)
-        try? await store.subscribe(tag: kj.requestTag, alert: .joinRequest)      // a visible push when someone asks to join
+        await subscribeLogged(tag: k.tag)
+        await subscribeLogged(tag: kj.requestTag, alert: .joinRequest)      // a visible push when someone asks to join
     }
 
     func writeInvite(_ s: SharedStreak, pub: inout PublicShare) async throws {
@@ -226,8 +226,8 @@ final class PublicStreakSync {
         // The two answer alerts first, so even a very fast answer reaches this phone (docs/NOTIFY_JOIN_PLAN.md 3.1).
         let answers = AnswerTags.make(mine: ident.agreement, theirs: p.ownerAgreementKey, request: recordName)
         if let answers {
-            try? await store.subscribe(tag: answers.yes, alert: .accepted)
-            try? await store.subscribe(tag: answers.no, alert: .declined)
+            await subscribeLogged(tag: answers.yes, alert: .accepted)
+            await subscribeLogged(tag: answers.no, alert: .declined)
         }
         let box = try SharedCodec.encodeStrict(PublicEnvelope(k: PublicEnvelope.request, body: try env.encoded()))
         // Keys and the waiting state are written BEFORE the request goes out (review 1.12): if the app is killed in between,
@@ -260,7 +260,7 @@ final class PublicStreakSync {
             throw error
         }
         edit(p.streakID) { $0.pub?.pendingRequest = nil }
-        try? await store.subscribe(tag: joinTag)
+        await subscribeLogged(tag: joinTag)
     }
 
     /// A request saved locally but never sent (the app was killed or the phone was offline at that moment): send it now.
@@ -320,6 +320,12 @@ final class PublicStreakSync {
         return failures
     }
 
+    /// One subscription on its own: a failure is written to the debug report (which one, what the server said) and never
+    /// stops the others or the sync.
+    func subscribeLogged(tag: String, alert: PushAlert? = nil) async {
+        do { try await store.subscribe(tag: tag, alert: alert) } catch { DebugErrorLog.record(error) }
+    }
+
     /// Streaks whose iCloud account is not the one signed in now. They stay on this phone and do not sync.
     var otherAccountStreaks: Set<UUID> = []
 
@@ -358,7 +364,7 @@ final class PublicStreakSync {
         let ident = try identity(id), kj = try inviteSecret(id)
         await resumeRequest(id)
         // The answer alerts are re-sent on every check while the request waits (a lost one is retried, "already there" is fine).
-        for (tag, alert) in zip(pub.answerTags, [PushAlert.accepted, .declined]) { try? await store.subscribe(tag: tag, alert: alert) }
+        for (tag, alert) in zip(pub.answerTags, [PushAlert.accepted, .declined]) { await subscribeLogged(tag: tag, alert: alert) }
         let boxes = try await store.query(tag: kj.joinTag, creator: pub.ownerUserID)
         guard let found = newestSigned(boxes, kind: PublicEnvelope.invite, tag: kj.joinTag, signer: pub.ownerSigningKey, minEpoch: 0) else {
             // The invite is gone (ended, link reset) or not visible yet. A request never waits forever (code review #12):
@@ -397,7 +403,7 @@ final class PublicStreakSync {
         if let r = pub.requestRecordName { try? await store.delete(recordName: r) }
         await dropAnswerSubscriptions(id)
         edit(id) { $0.pub?.joinState = .joined; $0.pub?.generation = k.generation; $0.pub?.requestRecordName = nil }
-        try? await store.subscribe(tag: k.tag)
+        await subscribeLogged(tag: k.tag)
     }
 
     /// Joiner: stop listening for the answer (it came, or the request ended).
@@ -566,7 +572,7 @@ final class PublicStreakSync {
         let reqTag = pub.requestTag ?? (try? inviteSecret(id))?.requestTag
         if let reqTag {
             if pub.requestTag == nil { edit(id) { $0.pub?.requestTag = reqTag } }
-            do { try await store.subscribe(tag: reqTag, alert: .joinRequest) } catch { pushError = "\(error)" }
+            do { try await store.subscribe(tag: reqTag, alert: .joinRequest) } catch { pushError = "\(error)"; DebugErrorLog.record(error) }
         }
         defer { if let pushError { edit(id) { $0.pub?.requestCheck?.push = pushError } } }
         let ident = try identity(id)

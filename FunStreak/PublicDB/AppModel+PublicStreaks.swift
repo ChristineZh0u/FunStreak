@@ -95,11 +95,20 @@ extension AppModel {
         guard let ps = publicSync, hasPublicStreaks else { return }
         let failures = await withSharingGate { await ps.reconcileAll() }
         let real = failures.values.first { e in
+            if Self.isCancellation(e) { return false }              // our own cancel is never a banner
             if let b = e as? BackendError { return !b.isTransient && b != .notSignedIn }
             if let s = e as? StepFailure, let b = s.error as? BackendError { return !b.isTransient && b != .notSignedIn }
             return true
         }
-        if let real { sharingError = Self.message(for: real) } else { sharingError = nil }      // a good refresh clears a stale error
+        if let real { sharingError = Self.message(for: real); sharingDetail = DebugReport.describe(real) } else { sharingError = nil; sharingDetail = nil }      // a good refresh clears a stale error
+    }
+
+    /// A cancelled call (a Swift cancel, or CloudKit's code 20) is not a failure the person should see.
+    static func isCancellation(_ e: Error) -> Bool {
+        if e is CancellationError { return true }
+        if let s = e as? StepFailure { return isCancellation(s.error) }
+        if let b = e as? BackendError, case .other(let text) = b { return text == "CKError 20" }
+        return (e as NSError).domain == "CKErrorDomain" && (e as NSError).code == 20
     }
 
     /// "Check for requests" and pull-to-refresh on the group screen: sync now, even when the last sync was seconds ago.

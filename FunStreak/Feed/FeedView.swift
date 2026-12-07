@@ -20,6 +20,11 @@ struct FeedView: View {
                     if let error = model.sharingError {
                         Text(tr("Could not refresh. Pull to try again.")).font(.footnote.weight(.semibold)).foregroundStyle(Theme.warn)
                             .accessibilityHint(Text(verbatim: error))
+                        Text(verbatim: error).font(.caption).foregroundStyle(Theme.textSecondary)
+                        if let detail = model.sharingDetail {
+                            Text(verbatim: "\(tr("Details")): \(detail)").font(.caption2).foregroundStyle(Theme.textSecondary)
+                                .textSelection(.enabled).accessibilityIdentifier("feed-error-details")
+                        }
                     }
                     if streaks.isEmpty && items.isEmpty {
                         empty(tr("No shared streaks yet"), tr("Your shared streaks' activity shows up here, and so do your own photos and notes (only you see those). Make a shared streak on Today with +."))

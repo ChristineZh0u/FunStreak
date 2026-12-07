@@ -121,7 +121,7 @@ extension PublicStreakSync {
         if let oldName { try? await store.delete(recordName: oldName) }
         try? await store.unsubscribe(tag: oldTag)
         if let oldRequestTag { try? await store.unsubscribe(tag: oldRequestTag, alert: .joinRequest) }
-        try? await store.subscribe(tag: kj.requestTag, alert: .joinRequest)
+        await subscribeLogged(tag: kj.requestTag, alert: .joinRequest)
         return try link(id)
     }
 }

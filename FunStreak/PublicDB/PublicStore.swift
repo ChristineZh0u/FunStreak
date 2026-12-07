@@ -97,6 +97,10 @@ final class InMemoryPublicDB {
     var queryLag = 0
     /// The next call fails once with this error (rate limit, network).
     var failNext: BackendError?
+    /// Every query takes this long and, like CloudKit, stops with an error when its task is cancelled.
+    var queryDelay: Duration?
+    /// Saving a subscription fails with this (Production answered CKError 12 for the join-request one).
+    var failSubscribe: BackendError?
     /// `failNext` waits until this many calls have passed (to fail a step in the middle of a sequence).
     var failAfterCalls = 0
     private let lock = NSRecursiveLock()
@@ -201,6 +205,7 @@ final class InMemoryPublicStore: PublicStore {
     }
 
     func query(tag: String, creator: UserID?) async throws -> [PublicBox] {
+        if let d = db.queryDelay { try await Task.sleep(for: d) }
         try db.takeFailure()
         return db.find(tag: tag, creator: creator, reader: user,
                        limit: creator == nil ? PublicStoreLimits.pageSize * PublicStoreLimits.openPages : nil)
@@ -230,7 +235,10 @@ final class InMemoryPublicStore: PublicStore {
         return db.find(tag: nil, creator: me, reader: me, limit: nil)
     }
 
-    func subscribe(tag: String, alert: PushAlert?) async throws { db.setSubscription(tag, alert: alert, on: true, for: try await currentUser()) }
+    func subscribe(tag: String, alert: PushAlert?) async throws {
+        if let e = db.failSubscribe, alert != nil { throw e }
+        db.setSubscription(tag, alert: alert, on: true, for: try await currentUser())
+    }
     func unsubscribe(tag: String, alert: PushAlert?) async throws { db.setSubscription(tag, alert: alert, on: false, for: try await currentUser()) }
 }
 
@@ -255,6 +263,23 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
             self?.lock.withLock { self?.me = nil }
         }
     }
+
+    /// Runs a CloudKit call in its own unstructured task. A screen that goes away, a pull-to-refresh that is restarted or a
+    /// debounce that is cancelled must not cancel a call on the wire: that came back as "CKError 20, Operation Cancelled"
+    /// on every refresh (build 121, from the person's debug report).
+    /// A busy or rate-limited server is asked again up to twice, after the time it names (at most 10 s), else 2 s then 4 s.
+    static func shielded<T>(_ body: @escaping () async throws -> T) async throws -> T {
+        try await Task {
+            var attempt = 0
+            while true {
+                do { return try await body() } catch let e as CKError where attempt < 2 && retryable(e.code) {
+                    attempt += 1
+                    try await Task.sleep(for: .seconds(min(10, e.retryAfterSeconds ?? Double(2 * attempt))))
+                }
+            }
+        }.value
+    }
+    static func retryable(_ code: CKError.Code) -> Bool { [.requestRateLimited, .serviceUnavailable, .zoneBusy].contains(code) }
 
     func currentUser() async throws -> UserID {
         if let known = lock.withLock({ me }) { return known }
@@ -288,7 +313,8 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
         r["box"] = box as NSData
         do {
             // `.allKeys` replaces my existing record without fetching its change tag first (UNVERIFIED U-P8).
-            let (saved, _) = try await db.modifyRecords(saving: [r], deleting: [], savePolicy: .allKeys)
+            let db = self.db
+            let (saved, _) = try await Self.shielded { try await db.modifyRecords(saving: [r], deleting: [], savePolicy: .allKeys) }
             guard let result = saved[r.recordID] else { throw BackendError.other("no save result") }
             let rec = try result.get()
             return self.box(rec) ?? PublicBox(recordName: recordName, tag: tag, box: box, creator: me, modifiedAt: Date())
@@ -303,7 +329,8 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
         r["box"] = box as NSData
         r[Self.photoField] = photoData as NSData
         do {
-            let (saved, _) = try await db.modifyRecords(saving: [r], deleting: [], savePolicy: .allKeys)
+            let db = self.db
+            let (saved, _) = try await Self.shielded { try await db.modifyRecords(saving: [r], deleting: [], savePolicy: .allKeys) }
             guard let result = saved[r.recordID] else { throw BackendError.other("no save result") }
             let rec = try result.get()
             return self.box(rec) ?? PublicBox(recordName: recordName, tag: tag, box: box, creator: me, modifiedAt: Date())
@@ -313,12 +340,20 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
     func fetch(recordNames: [String], withPhoto: Bool) async throws -> [PublicBox] {
         guard !recordNames.isEmpty else { return [] }
         do {
-            let results = try await db.records(for: recordNames.map { CKRecord.ID(recordName: $0) },
-                                               desiredKeys: withPhoto ? nil : Self.smallKeys)
-            // A missing name is normal (deleted, expired); any other per-record error fails the call.
-            return try results.values.compactMap { r -> CKRecord? in
-                do { return try r.get() } catch let e as CKError where e.code == .unknownItem { return nil }
-            }.compactMap(box)
+            let db = self.db
+            let ids = recordNames.map { CKRecord.ID(recordName: $0) }
+            let keys = withPhoto ? nil : Self.smallKeys
+            let results = try await Self.shielded { try await db.records(for: ids, desiredKeys: keys) }
+            // A missing name is normal (deleted, expired). A record that cannot be read right now is skipped, not fatal:
+            // one bad item must not fail the whole refresh. Only when every item failed does the call throw.
+            var firstError: Error?
+            let records = results.values.compactMap { r -> CKRecord? in
+                do { return try r.get() }
+                catch let e as CKError where e.code == .unknownItem { return nil }
+                catch { firstError = firstError ?? error; return nil }
+            }
+            if records.isEmpty, let firstError { throw firstError }
+            return records.compactMap(box)
         } catch { throw CKErrorMapper.map(error) }
     }
 
@@ -329,13 +364,14 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
         var out: [PublicBox] = []
         var pages = 0
         do {
-            var (results, cursor) = try await db.records(matching: q, desiredKeys: keys, resultsLimit: PublicStoreLimits.pageSize)
+            let db = self.db
+            var (results, cursor) = try await Self.shielded { try await db.records(matching: q, desiredKeys: keys, resultsLimit: PublicStoreLimits.pageSize) }
             while true {
                 out += try results.map { try $0.1.get() }.compactMap(box)
                 pages += 1
                 guard let next = cursor, maxPages.map({ pages < $0 }) ?? true else { break }
-                (results, cursor) = try await db.records(continuingMatchFrom: next, desiredKeys: keys,
-                                                         resultsLimit: PublicStoreLimits.pageSize)
+                (results, cursor) = try await Self.shielded { try await db.records(continuingMatchFrom: next, desiredKeys: keys,
+                                                                                     resultsLimit: PublicStoreLimits.pageSize) }
             }
         } catch { throw CKErrorMapper.map(error) }
         return out
@@ -359,7 +395,8 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
 
     func delete(recordName: String) async throws {
         _ = try await currentUser()
-        do { _ = try await db.deleteRecord(withID: CKRecord.ID(recordName: recordName)) }
+        let db = self.db
+        do { _ = try await Self.shielded { try await db.deleteRecord(withID: CKRecord.ID(recordName: recordName)) } }
         catch let e as CKError where e.code == .unknownItem { return }
         catch { throw CKErrorMapper.map(error) }
     }
@@ -381,16 +418,25 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
             // A visible push with a fixed text: no alertBody, no desiredKeys, nothing from the record.
             info.alertLocalizationKey = alert.key
             info.soundName = "default"
-            info.collapseIDKey = alert.rawValue         // UNVERIFIED that query subscriptions honour it (flood note in the plan)
+            // No `collapseIDKey`: it names a FIELD of the record, and "joinRequest" is not one. Production answered the whole
+            // subscription with CKError 12 (invalidArguments), so no join push ever arrived (build 121 debug report).
         }
         s.notificationInfo = info
-        do { _ = try await db.save(s) }
+        let db = self.db
+        do { _ = try await Self.shielded { try await db.save(s) } }
         catch let e as CKError where e.code == .serverRejectedRequest || e.code == .constraintViolation { return }   // already there
+        catch let e as CKError {
+            // Say which subscription and what the server said (no tag, no record data): the code alone was not enough.
+            let server = (e.userInfo["ServerErrorDescription"] as? String) ?? e.localizedDescription
+            let kind = alert?.rawValue ?? "tag"
+            throw BackendError.other("CKError \(e.code.rawValue) subscribe(\(kind)): \(String(server.replacingOccurrences(of: tag, with: "<tag>").prefix(160)))")
+        }
         catch { throw CKErrorMapper.map(error) }
     }
 
     func unsubscribe(tag: String, alert: PushAlert?) async throws {
-        do { _ = try await db.deleteSubscription(withID: PublicStoreLimits.subscriptionID(tag, alert: alert)) }
+        let db = self.db
+        do { _ = try await Self.shielded { try await db.deleteSubscription(withID: PublicStoreLimits.subscriptionID(tag, alert: alert)) } }
         catch let e as CKError where e.code == .unknownItem { return }
         catch { throw CKErrorMapper.map(error) }
     }

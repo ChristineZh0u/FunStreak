@@ -47,15 +47,24 @@ extension AppModel {
     /// Pull to refresh, first open, back after 60 s: the normal sync, then everyone's likes (1 + N queries per streak).
     @MainActor
     func refreshFeed() async {
-        await syncGroups(force: true)
-        guard let ps = publicSync else { return }
-        await withSharingGate {
-            for s in data.sharedStreaks where s.pub != nil {
-                await ps.readReactions(s.id)
-                await ps.readComments(s.id)
+        // Owned by the model and shared: a second pull joins the first instead of cancelling it.
+        if let run = feedRun { await run.value; return }
+        let run = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await syncGroups(force: true)
+            if let ps = publicSync {
+                await withSharingGate {
+                    for s in data.sharedStreaks where s.pub != nil {
+                        await ps.readReactions(s.id)
+                        await ps.readComments(s.id)
+                    }
+                }
             }
+            feedRefreshedAt = currentTime
+            feedRun = nil
         }
-        feedRefreshedAt = currentTime
+        feedRun = run
+        await run.value
     }
 
     /// My heart on an item: shown at once, sent 2 s later (taps in between are one save).

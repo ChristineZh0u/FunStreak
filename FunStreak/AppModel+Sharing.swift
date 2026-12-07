@@ -113,13 +113,30 @@ extension AppModel {
     }
 
     /// Fetches, acts on what others wrote, publishes mine. Skips quickly if it just ran, so our own writes do not loop.
+    /// The work runs in a task the MODEL owns: a screen that goes away or a refresh that is restarted cannot cancel it (that
+    /// showed as "Operation Cancelled" on every refresh). A call while one is running joins it; a forced call asks for one more
+    /// round so a change made meanwhile is still sent.
     @MainActor
     func syncGroups(force: Bool = false) async {
         if !force, let last = lastSyncAt, currentTime.timeIntervalSince(last) < 2 { return }
-        if !sharingBusy { await syncPublicStreaks() }
-        lastSyncAt = currentTime
-        if hasPublicStreaks { noteFeedItems() }
-        refresh()    // finished shared periods are written to the ledger
+        if let run = syncRun {
+            if force { syncAgain = true }
+            await run.value
+            return
+        }
+        let run = Task { @MainActor [weak self] in
+            guard let self else { return }
+            repeat {
+                syncAgain = false
+                if !sharingBusy { await syncPublicStreaks() }
+                lastSyncAt = currentTime
+                if hasPublicStreaks { noteFeedItems() }
+                refresh()    // finished shared periods are written to the ledger
+            } while syncAgain
+            syncRun = nil
+        }
+        syncRun = run
+        await run.value
     }
 
     /// After a local change, send it soon (not on every tap).

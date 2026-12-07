@@ -54,6 +54,35 @@ final class PublicStreakAppTests: XCTestCase {
         XCTAssertEqual(a.sharedActions(a.sharedStreak(s.id)!), [.leave, .end], "owner with others: Leave and End")
     }
 
+    func testOnlyTheOwnerRenamesAndMembersGetTheNewName() async throws {
+        UserDefaults.standard.set("Sam", forKey: "displayName")
+        let readA = Habit(name: "Read", emoji: "📖"), readB = Habit(name: "Read", emoji: "📖")
+        let a = model("_a", habits: [readA]), b = model("_b", habits: [readB])
+        let s = try XCTUnwrap(a.createSharedStreak(habit: readA.id, startDay: a.todayKey))
+        guard case .link(let link) = await a.startInvite(sharedStreak: s.id) else { return XCTFail() }
+        await b.openJoinLink(link)
+        await b.finishPublicJoin(linking: readB.id)
+        await a.syncGroups(force: true)
+        await a.answerJoinRequest(s.id, user: "_b", yes: true)
+        await b.syncGroups(force: true)
+        XCTAssertEqual(b.sharedStreak(s.id)?.pub?.joinState, .joined)
+
+        XCTAssertEqual(b.renameSharedStreak(s.id, to: "Hijack"), .notOwner, "a member cannot rename")
+        XCTAssertFalse(b.canRenameSharedStreak(b.sharedStreak(s.id)!))
+        XCTAssertEqual(a.renameSharedStreak(s.id, to: "   "), .empty)
+        XCTAssertEqual(a.renameSharedStreak(s.id, to: "操你妈"), .filtered, "the word filter applies")
+        XCTAssertEqual(a.sharedStreak(s.id)?.goal.name, "Read", "refused names change nothing")
+
+        XCTAssertEqual(a.renameSharedStreak(s.id, to: String(repeating: "x", count: 60)), .ok)
+        XCTAssertEqual(a.sharedStreak(s.id)?.goal.name.count, 40, "at most 40 characters")
+        XCTAssertEqual(a.renameSharedStreak(s.id, to: "Evening Reading"), .ok)
+        XCTAssertEqual(a.habit(readA.id)?.name, "Read", "the owner's own habit keeps its name")
+        await a.syncGroups(force: true)                              // the owner's hub is written with the new name
+        await b.syncGroups(force: true)                              // the member reads it
+        XCTAssertEqual(b.sharedStreak(s.id)?.goal.name, "Evening Reading")
+        XCTAssertEqual(b.habit(readB.id)?.name, "Read", "a member's habit is untouched")
+    }
+
     func testPastingTextWithoutALinkSaysSo() async {
         let b = model("_b")
         let opened = await b.openPastedInvite("hello there")

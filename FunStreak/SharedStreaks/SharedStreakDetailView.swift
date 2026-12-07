@@ -23,6 +23,9 @@ struct SharedStreakDetailView: View {
     @State private var confirmEnd = false
     @State private var confirmForget = false
     @State private var pollReset = 0
+    @State private var renaming = false
+    @State private var renameDraft = ""
+    @State private var renameNotice: String?
     static let pollDelays: [Double] = [30, 120, 300]
     @State private var removing: SharedStreakMember?
     @State private var inviting = false
@@ -299,6 +302,54 @@ struct SharedStreakDetailView: View {
         // Room below the last button, so it scrolls fully clear of the floating tab bar.
         .contentMargins(.bottom, 72, for: .scrollContent)
         .navigationTitle(s.goal.name)
+        .toolbar {
+            if model.canRenameSharedStreak(s) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { renameDraft = s.goal.name; renameNotice = nil; renaming = true } label: { Image(systemName: "pencil") }
+                        .frame(width: 44, height: 44)
+                        .accessibilityLabel(Text(tr("Edit name")))
+                        .accessibilityIdentifier("rename-shared")
+                }
+            }
+        }
+        .sheet(isPresented: $renaming) {
+            NavigationStack {
+                Form {
+                    Section {
+                        TextField(tr("Shared streak name"), text: $renameDraft)
+                            .onChange(of: renameDraft) { _, new in
+                                if new.count > AppModel.sharedNameMax { renameDraft = String(new.prefix(AppModel.sharedNameMax)) }
+                                renameNotice = nil
+                            }
+                            .accessibilityIdentifier("rename-field")
+                    } footer: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let renameNotice { Text(verbatim: renameNotice).foregroundStyle(Theme.warn) }
+                            Text(tr("Everyone in this shared streak sees the new name. Your own habit keeps its name."))
+                        }
+                    }
+                    .campfireRow()
+                }
+                .campfireScreen()
+                .navigationTitle(tr("Edit name"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { renaming = false } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(tr("Save")) {
+                            switch model.renameSharedStreak(streakID, to: renameDraft) {
+                            case .ok: renaming = false
+                            case .empty: renameNotice = tr("Type a name.")
+                            case .filtered: renameNotice = tr("This name can't be used.")
+                            case .notOwner: renameNotice = tr("Only the owner can do this.")
+                            }
+                        }
+                        .accessibilityIdentifier("rename-save")
+                    }
+                }
+            }
+            .presentationDetents([.medium])
+        }
         .alert(tr("Take back this check-in?"), isPresented: $confirmUndo) {
             Button(tr("Take back"), role: .destructive) {
                 if let h = undoHabit { model.toggleToday(habit: h) }
