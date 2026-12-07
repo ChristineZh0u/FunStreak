@@ -387,9 +387,16 @@ final class AppModel: ObservableObject, LocalStore {
         }
         if member == AppData.meID { recomputeEarnedSaves(habit: habit, isUndo: isUndo) }
         // A check-in on a habit in a shared streak offers a photo or a few words (never blocks the check-in; Skip changes nothing).
-        if !isUndo, let shared, shared.pub?.joinState == .joined, publicSync != nil,
-           todayPost(shared, user: shared.pub?.myUserID) == nil {
-            postPrompt = PostPrompt(id: shared.id)
+        if !isUndo, let shared {
+            if let block = postBlock(shared) {
+                // Never silent when photos and notes cannot be used: say why, once a day per streak (the streak screen always shows it).
+                if block != .notShared, UserDefaults.standard.string(forKey: "postBlockShown.\(shared.id)") != "\(todayKey)" {
+                    UserDefaults.standard.set("\(todayKey)", forKey: "postBlockShown.\(shared.id)")
+                    postPrompt = PostPrompt(id: shared.id, block: block)
+                }
+            } else if shared.pub?.joinState == .joined, publicSync != nil, todayPost(shared, user: shared.pub?.myUserID) == nil {
+                postPrompt = PostPrompt(id: shared.id)
+            }
         }
         // Taking a check-in back takes its photo back too (the record is deleted, not left on the server).
         if isUndo, let shared, let ps = publicSync {

@@ -120,9 +120,9 @@ struct SharedStreakDetailView: View {
                                 .accessibilityIdentifier("shared-checkin")
                         }
                         // P9: an optional photo for today's check-in (shared streaks on the public DB only).
-                        if s.pub?.joinState == .joined, model.photosEnabled,
-                           model.isCheckedInToday(habit: mine.habitID, member: AppData.meID) {
-                            PhotoProofControls(streak: s)
+                        if model.isCheckedInToday(habit: mine.habitID, member: AppData.meID) {
+                            if let block = model.postBlock(s) { PostBlockLine(block: block) }
+                            else if s.pub?.joinState == .joined, model.photosEnabled { PhotoProofControls(streak: s) }
                         }
                     }
                 }
@@ -130,7 +130,7 @@ struct SharedStreakDetailView: View {
                     ForEach(card.lines) { line in
                         HStack {
                         HStack {
-                            Text(verbatim: line.isMe ? tr("Me") : line.name).foregroundStyle(Theme.text)
+                            Text(verbatim: line.isMe ? model.selfLabel : line.name).foregroundStyle(Theme.text)
                             Spacer()
                             Text(verbatim: lineText(line.kind)).monospacedDigit()
                                 .foregroundStyle(line.met ? Theme.good : Theme.textSecondary)

@@ -4,7 +4,44 @@ import SwiftUI
 import UIKit
 
 /// The streak a check-in was just made in: opens the optional "photo or a few words" sheet.
-struct PostPrompt: Identifiable, Equatable { let id: UUID }
+struct PostPrompt: Identifiable, Equatable {
+    let id: UUID
+    /// Set when photos and notes cannot be used here: the sheet then says why instead of staying silent.
+    var block: AppModel.PostBlock? = nil
+}
+
+/// One plain line (and Open Settings for iCloud) where a photo or note would be offered.
+struct PostBlockLine: View {
+    let block: AppModel.PostBlock
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text(verbatim: AppModel.postBlockText(block)).font(.footnote).foregroundStyle(Theme.textSecondary)
+                .accessibilityIdentifier("post-block")
+            if block == .noICloud {
+                Button(tr("Open Settings")) { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+                    .font(.footnote.weight(.semibold)).frame(minHeight: 44)
+            }
+        }
+    }
+}
+
+/// After a check-in where photos and notes are not available: the reason, once a day per streak.
+struct PostBlockSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let block: AppModel.PostBlock
+
+    var body: some View {
+        VStack(spacing: Theme.Space.l) {
+            Text(tr("Add a photo or a few words?")).font(.title3.bold()).foregroundStyle(Theme.text).multilineTextAlignment(.center)
+            PostBlockLine(block: block)
+            Button(tr("OK")) { dismiss() }.buttonStyle(.campfirePrimary)
+        }
+        .padding(Theme.Space.xl)
+        .background(Theme.page.ignoresSafeArea())
+        .presentationDetents([.medium])
+    }
+}
 
 /// After a check-in on a habit in a shared streak: "Add a photo or a few words?" Optional and never in the way: Skip changes nothing.
 /// One post per day per streak (a photo, a note of at most 140 characters, or both), sealed like every other record.

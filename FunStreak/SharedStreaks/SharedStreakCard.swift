@@ -42,7 +42,7 @@ struct SharedStreakCardView: View {
             }
             ForEach(card.lines) { line in
                 HStack {
-                    Text(verbatim: line.isMe ? tr("Me") : line.name).font(.subheadline).foregroundStyle(Theme.text)
+                    Text(verbatim: line.isMe ? model.selfLabel : line.name).font(.subheadline).foregroundStyle(Theme.text)
                     Spacer()
                     Text(verbatim: lineText(line.kind)).font(.subheadline.monospacedDigit())
                         .foregroundStyle(line.met ? Theme.good : Theme.textSecondary)
@@ -78,7 +78,7 @@ struct SharedStreakCardView: View {
     }
 
     private var a11y: String {
-        let people = card.lines.map { "\($0.isMe ? tr("Me") : $0.name) \(lineText($0.kind))" }.joined(separator: ", ")
+        let people = card.lines.map { "\($0.isMe ? model.selfLabel : $0.name) \(lineText($0.kind))" }.joined(separator: ", ")
         return "\(card.name), \(togetherPhrase(card.current, card.unit)). \(stateNote.map { $0 + ". " } ?? "")\(people)"
     }
 }

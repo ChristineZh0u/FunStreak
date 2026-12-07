@@ -10152,6 +10152,70 @@
           }
         }
       }
+    },
+    "Photos and notes need iCloud. Sign in to iCloud in Settings." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos and notes need iCloud. Sign in to iCloud in Settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片和留言需要 iCloud。请在“设置”里登录 iCloud。"
+          }
+        }
+      }
+    },
+    "This streak was made with an older version. Make a new shared streak to use photos and notes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This streak was made with an older version. Make a new shared streak to use photos and notes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个打卡是用旧版本创建的。请新建一个共享打卡，才能使用照片和留言。"
+          }
+        }
+      }
+    },
+    "Photos and notes work once you invite someone to this streak." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos and notes work once you invite someone to this streak."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请别人加入这个共享打卡后，才能使用照片和留言。"
+          }
+        }
+      }
+    },
+    "%@ (you)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (you)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（你）"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

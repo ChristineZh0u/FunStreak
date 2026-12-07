@@ -33,6 +33,24 @@ extension AppModel {
         return false
     }
 
+    /// Why photos and notes cannot be used on a streak right now (shown as a plain line, never silence).
+    enum PostBlock: Equatable { case noICloud, oldStreak, notShared }
+
+    func postBlock(_ s: SharedStreak) -> PostBlock? {
+        if s.pub == nil { return (s.cloud != nil || s.legacyFresh == true) ? .oldStreak : .notShared }
+        guard s.pub?.joinState == .joined else { return nil }
+        if publicSync == nil || [.noAccount, .restricted, .unavailable].contains(cloudStatus) { return .noICloud }
+        return nil
+    }
+
+    static func postBlockText(_ b: PostBlock) -> String {
+        switch b {
+        case .noICloud: tr("Photos and notes need iCloud. Sign in to iCloud in Settings.")
+        case .oldStreak: tr("This streak was made with an older version. Make a new shared streak to use photos and notes.")
+        case .notShared: tr("Photos and notes work once you invite someone to this streak.")
+        }
+    }
+
     enum PostResult: Equatable { case posted, filtered, notAnImage, notSentYet, notMember }
 
     /// Today's post for a shared streak: a photo, a short note (at most 140 characters) or both. `image` nil keeps today's photo;

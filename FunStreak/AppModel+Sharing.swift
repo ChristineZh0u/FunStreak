@@ -29,6 +29,9 @@ extension AppModel {
         !(UserDefaults.standard.string(forKey: "displayName")?.trimmingCharacters(in: .whitespaces) ?? "").isEmpty
     }
 
+    /// My own row: my real name with "(you)" once a name is set, else "Me".
+    var selfLabel: String { nameReady ? tr("\(displayName) (you)") : tr("Me") }
+
     /// Is the saved name good enough to show to other people? (NameRule: 1 to 30 characters, not "Me".)
     var nameReady: Bool { NameRule.check(UserDefaults.standard.string(forKey: "displayName") ?? "") != nil }
 
