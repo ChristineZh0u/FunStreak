@@ -153,12 +153,13 @@ struct SharedStreakDetailView: View {
                         }
                     }
                 } else if let mine {
-                    block(tr("Your own streak")) {
+                    // One block, one streak with two numbers: mine and the one we have together.
+                    block(tr("Your streak")) {
                         Text(verbatim: streakPhrase(model.current(habit: mine.habitID), card.unit)).font(.headline)
+                        Text(verbatim: tr("Together: \(togetherDuration(st.current, card.unit))")).font(.subheadline)
+                            .foregroundStyle(Theme.text)
                         Text(verbatim: bestPhrase(model.best(habit: mine.habitID), card.unit)).font(.subheadline)
                             .foregroundStyle(Theme.textSecondary)
-                    }
-                    block(tr("Your progress")) {
                         HStack {
                             if let myRow {
                                 Text(verbatim: myRow.state == .joining ? startsText(mine, s.goal) : "\(myRow.done)/\(myRow.target)")

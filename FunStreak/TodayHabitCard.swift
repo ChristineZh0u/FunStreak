@@ -41,12 +41,13 @@ struct TodayHabitCard: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            NavigationLink(value: card.id) {
+            rowLink {
                 HStack(spacing: 12) {
                     HabitTile(emoji: card.emoji, name: card.name)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: card.name).font(.headline).foregroundStyle(.primary)
                         streakLine
+                        if let shared = card.shared { sharedLine(shared) }
                         if card.streak > 0 || card.best > 0 {
                             Text(verbatim: bestPhrase(card.best, card.unit)).font(.subheadline).foregroundStyle(Color("WarmSecondary"))
                         }
@@ -72,6 +73,29 @@ struct TodayHabitCard: View {
             Button(tr("Take back"), role: .destructive) { toggle() }
             Button(tr("Cancel"), role: .cancel) {}
         } message: { Text(tr("This also deletes today's photo and note.")) }
+    }
+
+    /// The row opens the habit, or the shared streak when this card speaks for one.
+    @ViewBuilder private func rowLink<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        if let s = card.shared { NavigationLink(value: TodayRoute.shared(s.streakID)) { content() } }
+        else { NavigationLink(value: card.id) { content() } }
+    }
+
+    /// "Together: 12 days · 2 of 3 done today", with a small people badge. Part of this card, not a second card.
+    @ViewBuilder private func sharedLine(_ s: TodayViewModel.SharedBadge) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Image(systemName: "person.2.fill").font(.caption).foregroundStyle(Color("WarmSecondary")).accessibilityHidden(true)
+                Text(verbatim: "\(s.people)").font(.caption.weight(.semibold)).foregroundStyle(Color("WarmBrown"))
+                    .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(Color("WarmBrown").opacity(0.12)))
+                    .accessibilityHidden(true)
+                Text(verbatim: tr("Together: \(togetherDuration(s.together, s.unit))")).font(.subheadline).foregroundStyle(Color("WarmSecondary"))
+            }
+            if s.counted > 0 {
+                Text(verbatim: tr("\(s.met) of \(s.counted) done today")).font(.subheadline).foregroundStyle(Color("WarmSecondary"))
+            }
+        }
+        .accessibilityIdentifier("shared-badge")
     }
 
     @ViewBuilder private var streakLine: some View {
@@ -180,6 +204,10 @@ struct TodayHabitCard: View {
         let state = done ? tr("completed today") : tr("not completed today")
         let streak = card.streak > 0 ? "\(streakPhrase(card.streak, card.unit)), " : ""
         let risk = card.atRisk ? ", \(tr("⚠️ Streak at risk"))" : ""
-        return "\(card.name), \(streak)\(state)\(risk)"
+        var shared = ""
+        if let s = card.shared {
+            shared = sharedWithPhrase(s.people - 1) + ", " + tr("together \(togetherDuration(s.together, s.unit))") + ", "
+        }
+        return "\(card.name), \(streak)\(shared)\(state)\(risk)"
     }
 }

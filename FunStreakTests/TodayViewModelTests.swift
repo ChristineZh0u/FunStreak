@@ -286,5 +286,61 @@ extension TodayViewModelTests {
         f.shared = [streak(.daily), ended]
         XCTAssertEqual(vm.sharedCards.count, 1)
     }
-}
 
+    // MARK: One card per habit
+
+    private func linked(_ habit: Habit, others: [String] = ["Sam", "Kai"], pub: PublicShare? = nil) -> SharedStreak {
+        let day = LocalDay(year: 2026, month: 12, day: 1)
+        var s = SharedStreak(id: UUID(), goal: SharedStreakGoal(name: "Read", emoji: "📖", schedule: .daily, startDay: day, firstWeekday: 2),
+                             members: [SharedStreakMember(memberID: AppData.meID, userID: nil, name: "Me", habitID: habit.id, joinDay: day,
+                                                          isCreator: true, timeZoneID: "America/Los_Angeles")] +
+                                      others.map { SharedStreakMember(memberID: UUID(), userID: nil, name: $0, habitID: UUID(), joinDay: day,
+                                                                      timeZoneID: "America/Los_Angeles") },
+                             createdDay: day)
+        s.pub = pub
+        return s
+    }
+
+    private func status(_ s: SharedStreak, met: [Bool], together: Int) -> SharedStreakStatus {
+        let period = SharedStreakPeriod(start: LocalDay(year: 2026, month: 12, day: 6), end: LocalDay(year: 2026, month: 12, day: 6))
+        let rows = zip(s.members, met).map { m, ok in
+            row(m.memberID, m.name, .active, done: ok ? 1 : 0, target: 1)
+        }
+        return SharedStreakStatus(state: .active, current: together, best: together,
+                                  currentPeriod: PeriodEvaluation(period: period, outcome: .open, isFinal: false, allMet: !met.contains(false), progress: rows),
+                                  waitingOn: [])
+    }
+
+    func testAHabitInARunningSharedStreakHasOneCardWithABadgeAndNoSectionCard() {
+        let h = makeHabit("Read"); f.habits = [h]; f.due = [h.id]; f.currents = [h.id: 24]
+        let s = linked(h)
+        f.shared = [s]
+        f.statuses[s.id] = status(s, met: [true, true, false], together: 12)
+        let badge = vm.dueCards.first?.shared
+        XCTAssertEqual(badge?.streakID, s.id)
+        XCTAssertEqual(badge?.people, 3)
+        XCTAssertEqual(badge?.together, 12)
+        XCTAssertEqual(badge?.met, 2)
+        XCTAssertEqual(badge?.counted, 3)
+        XCTAssertTrue(vm.sharedCards.isEmpty, "the same streak is not shown a second time")
+        XCTAssertTrue(vm.hasMoreShared, "See all still lists it")
+    }
+
+    func testAStreakThatNeedsSomethingKeepsItsSectionCardAndHasNoBadge() {
+        let h = makeHabit("Read"); f.habits = [h]; f.due = [h.id]
+        // Owner alone: waiting for others.
+        let alone = linked(h, others: [])
+        f.shared = [alone]
+        f.statuses[alone.id] = SharedStreakStatus(state: .waiting(needed: 1), current: 0, best: 0, currentPeriod: nil, waitingOn: [])
+        XCTAssertNil(vm.dueCards.first?.shared)
+        XCTAssertEqual(vm.sharedCards.map(\.id), [alone.id])
+    }
+
+    func testADeletedHabitLeavesTheStreakInTheSection() {
+        let gone = makeHabit("Read")
+        let s = linked(gone)
+        f.habits = []                       // the habit is no longer on Today
+        f.shared = [s]
+        XCTAssertEqual(vm.sharedCards.map(\.id), [s.id])
+    }
+}

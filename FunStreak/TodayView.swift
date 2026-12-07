@@ -209,7 +209,11 @@ struct TodayView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(tr("New shared streak"))
             }
-            if cards.isEmpty {
+            if cards.isEmpty && vm.hasMoreShared {
+                // Everything shared is already on a habit card: only the + and "See all" stay.
+                Button(tr("See all shared streaks")) { path.append(TodayRoute.allShared) }
+                    .font(.callout.weight(.semibold)).tint(Theme.accent)
+            } else if cards.isEmpty {
                 Button { path.append(TodayRoute.newShared) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(tr("Do it together")).font(.headline).foregroundStyle(Theme.text)
@@ -229,7 +233,7 @@ struct TodayView: View {
                     }
                         .buttonStyle(.plain)
                 }
-                if cards.count > 3 || vm.hasEndedShared {
+                if cards.count > 3 || vm.hasEndedShared || vm.hasMoreShared {
                     Button(tr("See all shared streaks")) { path.append(TodayRoute.allShared) }
                         .font(.callout.weight(.semibold)).tint(Theme.accent)
                 }

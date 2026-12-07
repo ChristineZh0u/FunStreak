@@ -52,6 +52,16 @@ struct TodayViewModel {
         }
     }
 
+    /// The shared streak on a habit card: who is in, the group number and how many met this period.
+    struct SharedBadge: Equatable {
+        var streakID: UUID
+        var people: Int
+        var together: Int
+        var unit: Unit
+        var met: Int
+        var counted: Int
+    }
+
     /// Today's state of one habit card.
     enum Completion: Equatable {
         case incomplete          // due, not done
@@ -76,6 +86,8 @@ struct TodayViewModel {
         var periodProgress: (done: Int, target: Int)?
         /// Checked in today (for a period habit this is today's tick, not the period target).
         var doneToday: Bool = false
+        /// Set when this habit is in a shared streak that this card speaks for (one card per habit, no second card below).
+        var shared: SharedBadge? = nil
 
         /// The flame look for this card's small icon.
         var flame: FlameState {
@@ -90,6 +102,7 @@ struct TodayViewModel {
             && a.completion == b.completion && a.dueToday == b.dueToday && a.atRisk == b.atRisk && a.isSleep == b.isSleep
             && a.exceptionTag == b.exceptionTag && a.periodProgress?.done == b.periodProgress?.done
             && a.periodProgress?.target == b.periodProgress?.target && a.best == b.best && a.doneToday == b.doneToday
+            && a.shared == b.shared
         }
     }
 
@@ -146,7 +159,34 @@ struct TodayViewModel {
                          dueToday: due, atRisk: atRisk, isSleep: isSleep,
                          exceptionTag: model.exceptionTag(habit: habit.id),
                          periodProgress: progress.map { ($0.done, $0.target) },
-                         doneToday: model.isCompletedToday(habit: habit.id))
+                         doneToday: model.isCompletedToday(habit: habit.id),
+                         shared: sharedBadge(for: habit.id))
+    }
+
+    /// The shared streak (still running, I am in, nothing waiting on me) that this habit's card speaks for.
+    private func sharedBadge(for habit: Habit.ID) -> SharedBadge? {
+        guard let s = model.todaySharedStreaks.first(where: { s in
+            s.endedDay == nil && s.members.contains { $0.memberID == model.myMemberID() && $0.habitID == habit && $0.leftDay == nil }
+        }) else { return nil }
+        let card = Self.sharedCard(s, model.sharedStatus(s))
+        guard !needsSection(s, card) else { return nil }
+        let active = card.lines.filter { if case .progress = $0.kind { true } else { false } }
+        return SharedBadge(streakID: s.id, people: card.lines.count, together: card.current, unit: card.unit,
+                           met: active.filter(\.met).count, counted: active.count)
+    }
+
+    /// A shared streak keeps its own card on Today only when it needs something no habit card can show: an answer is
+    /// waiting (mine, or from the owner), nobody has joined yet, or my habit for it is gone.
+    func needsSection(_ s: SharedStreak, _ card: SharedCard) -> Bool {
+        if s.endedDay != nil { return false }
+        let me = s.members.last { $0.memberID == model.myMemberID() && $0.leftDay == nil }
+        if me == nil || !model.todayHabits.contains(where: { $0.id == me?.habitID }) { return true }   // habit deleted or unlinked
+        if let pub = s.pub {
+            if pub.joinState != .joined { return true }                                              // asked, declined, removed, leaving
+            if pub.isOwner && !pub.requests.isEmpty { return true }                                  // someone is waiting for my Yes
+        }
+        if case .waiting = card.state { return true }                                                // invited, nobody in yet
+        return false
     }
 
     private func completion(_ habit: Habit, due: Bool, isSleep: Bool,
@@ -293,7 +333,14 @@ struct TodayViewModel {
 
     var hasEndedShared: Bool { model.todaySharedStreaks.contains { $0.endedDay != nil } }
 
+    /// The shared streaks that keep a card of their own on Today (see `needsSection`).
     var sharedCards: [SharedCard] {
-        model.todaySharedStreaks.filter { $0.endedDay == nil }.map { Self.sharedCard($0, model.sharedStatus($0)) }
+        model.todaySharedStreaks.filter { $0.endedDay == nil }.compactMap { s in
+            let card = Self.sharedCard(s, model.sharedStatus(s))
+            return needsSection(s, card) ? card : nil
+        }
     }
+
+    /// More shared streaks than the ones on Today (merged into habit cards, or ended): "See all" has them.
+    var hasMoreShared: Bool { model.todaySharedStreaks.count > sharedCards.count }
 }

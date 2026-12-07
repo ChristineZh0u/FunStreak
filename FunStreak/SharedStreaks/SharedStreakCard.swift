@@ -10,6 +10,21 @@ func togetherPhrase(_ value: Int, _ unit: TodayViewModel.Unit) -> String {
     }
 }
 
+/// "12 days" / "3 weeks": the length of a shared streak without a noun after it.
+func togetherDuration(_ value: Int, _ unit: TodayViewModel.Unit) -> String {
+    switch unit {
+    case .day: return tr("\(value) days")
+    case .week: return tr("\(value) weeks")
+    case .month: return tr("\(value) months")
+    case .year: return tr("\(value) years")
+    }
+}
+
+/// "shared with 1 person" / "shared with 2 people" (the others, not counting me).
+func sharedWithPhrase(_ others: Int) -> String {
+    others == 1 ? tr("shared with 1 person") : tr("shared with \(max(0, others)) people")
+}
+
 /// One shared streak on Today: something we are building together. No ranking, no medals.
 struct SharedStreakCardView: View {
     @EnvironmentObject private var model: AppModel
