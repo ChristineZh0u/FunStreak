@@ -57,6 +57,8 @@ struct FeedView: View {
                 lastPull = Date()
                 await model.refreshFeed()
             }
+            .onAppear { model.watchStart() }
+            .onDisappear { model.watchStop() }
             .task {
                 // First open per launch, or back after 60 s: everyone's likes too (plan 3.2).
                 if model.feedRefreshedAt.map({ Date().timeIntervalSince($0) >= 60 }) ?? true { await model.refreshFeed() }

@@ -267,14 +267,25 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
     /// Runs a CloudKit call in its own unstructured task. A screen that goes away, a pull-to-refresh that is restarted or a
     /// debounce that is cancelled must not cancel a call on the wire: that came back as "CKError 20, Operation Cancelled"
     /// on every refresh (build 121, from the person's debug report).
-    /// A busy or rate-limited server is asked again up to twice, after the time it names (at most 10 s), else 2 s then 4 s.
-    static func shielded<T>(_ body: @escaping () async throws -> T) async throws -> T {
+    /// One call, in its own task. A busy or rate-limited server is asked again up to twice, after the time it names (at most
+    /// 10 s, else 2 s then 4 s, +-30% jitter). The pause is shared: while one call waits out a rate limit, every other call
+    /// waits too. A call that CloudKit itself cancels (code 20) is logged with its context and tried once more.
+    static func shielded<T>(_ what: String = "call", _ body: @escaping () async throws -> T) async throws -> T {
         try await Task {
-            var attempt = 0
+            var attempt = 0, cancelledOnce = false
             while true {
-                do { return try await body() } catch let e as CKError where attempt < 2 && retryable(e.code) {
+                await RateLimitPause.wait()
+                let started = Date()
+                do { return try await body() }
+                catch let e as CKError where e.code == .operationCancelled && !cancelledOnce {
+                    cancelledOnce = true
+                    DebugErrorLog.record(BackendError.other("CKError 20 in \(what) after \(Int(Date().timeIntervalSince(started) * 1000)) ms, retrying once"))
+                }
+                catch let e as CKError where attempt < 2 && retryable(e.code) {
                     attempt += 1
-                    try await Task.sleep(for: .seconds(min(10, e.retryAfterSeconds ?? Double(2 * attempt))))
+                    let delay = min(10, e.retryAfterSeconds ?? Double(2 * attempt)) * Double.random(in: 0.7...1.3)
+                    if e.code == .requestRateLimited { RateLimitPause.set(for: delay) }
+                    try await Task.sleep(for: .seconds(delay))
                 }
             }
         }.value
@@ -314,7 +325,7 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
         do {
             // `.allKeys` replaces my existing record without fetching its change tag first (UNVERIFIED U-P8).
             let db = self.db
-            let (saved, _) = try await Self.shielded { try await db.modifyRecords(saving: [r], deleting: [], savePolicy: .allKeys) }
+            let (saved, _) = try await Self.shielded("save") { try await db.modifyRecords(saving: [r], deleting: [], savePolicy: .allKeys) }
             guard let result = saved[r.recordID] else { throw BackendError.other("no save result") }
             let rec = try result.get()
             return self.box(rec) ?? PublicBox(recordName: recordName, tag: tag, box: box, creator: me, modifiedAt: Date())
@@ -330,7 +341,7 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
         r[Self.photoField] = photoData as NSData
         do {
             let db = self.db
-            let (saved, _) = try await Self.shielded { try await db.modifyRecords(saving: [r], deleting: [], savePolicy: .allKeys) }
+            let (saved, _) = try await Self.shielded("save") { try await db.modifyRecords(saving: [r], deleting: [], savePolicy: .allKeys) }
             guard let result = saved[r.recordID] else { throw BackendError.other("no save result") }
             let rec = try result.get()
             return self.box(rec) ?? PublicBox(recordName: recordName, tag: tag, box: box, creator: me, modifiedAt: Date())
@@ -343,7 +354,7 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
             let db = self.db
             let ids = recordNames.map { CKRecord.ID(recordName: $0) }
             let keys = withPhoto ? nil : Self.smallKeys
-            let results = try await Self.shielded { try await db.records(for: ids, desiredKeys: keys) }
+            let results = try await Self.shielded("fetch") { try await db.records(for: ids, desiredKeys: keys) }
             // A missing name is normal (deleted, expired). A record that cannot be read right now is skipped, not fatal:
             // one bad item must not fail the whole refresh. Only when every item failed does the call throw.
             var firstError: Error?
@@ -365,12 +376,12 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
         var pages = 0
         do {
             let db = self.db
-            var (results, cursor) = try await Self.shielded { try await db.records(matching: q, desiredKeys: keys, resultsLimit: PublicStoreLimits.pageSize) }
+            var (results, cursor) = try await Self.shielded("query") { try await db.records(matching: q, desiredKeys: keys, resultsLimit: PublicStoreLimits.pageSize) }
             while true {
                 out += try results.map { try $0.1.get() }.compactMap(box)
                 pages += 1
                 guard let next = cursor, maxPages.map({ pages < $0 }) ?? true else { break }
-                (results, cursor) = try await Self.shielded { try await db.records(continuingMatchFrom: next, desiredKeys: keys,
+                (results, cursor) = try await Self.shielded("query page") { try await db.records(continuingMatchFrom: next, desiredKeys: keys,
                                                                                      resultsLimit: PublicStoreLimits.pageSize) }
             }
         } catch { throw CKErrorMapper.map(error) }
@@ -396,7 +407,7 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
     func delete(recordName: String) async throws {
         _ = try await currentUser()
         let db = self.db
-        do { _ = try await Self.shielded { try await db.deleteRecord(withID: CKRecord.ID(recordName: recordName)) } }
+        do { _ = try await Self.shielded("delete") { try await db.deleteRecord(withID: CKRecord.ID(recordName: recordName)) } }
         catch let e as CKError where e.code == .unknownItem { return }
         catch { throw CKErrorMapper.map(error) }
     }
@@ -423,7 +434,7 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
         }
         s.notificationInfo = info
         let db = self.db
-        do { _ = try await Self.shielded { try await db.save(s) } }
+        do { _ = try await Self.shielded("subscribe") { try await db.save(s) } }
         catch let e as CKError where e.code == .serverRejectedRequest || e.code == .constraintViolation { return }   // already there
         catch let e as CKError {
             // Say which subscription and what the server said (no tag, no record data): the code alone was not enough.
@@ -436,8 +447,22 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
 
     func unsubscribe(tag: String, alert: PushAlert?) async throws {
         let db = self.db
-        do { _ = try await Self.shielded { try await db.deleteSubscription(withID: PublicStoreLimits.subscriptionID(tag, alert: alert)) } }
+        do { _ = try await Self.shielded("unsubscribe") { try await db.deleteSubscription(withID: PublicStoreLimits.subscriptionID(tag, alert: alert)) } }
         catch let e as CKError where e.code == .unknownItem { return }
         catch { throw CKErrorMapper.map(error) }
     }
+}
+
+/// One pause for every CloudKit call: after a rate limit nothing is sent until the time the server named has passed.
+enum RateLimitPause {
+    private static let lock = NSLock()
+    private static var until = Date.distantPast
+    static func set(for seconds: TimeInterval) {
+        lock.lock(); until = max(until, Date().addingTimeInterval(seconds)); lock.unlock()
+    }
+    static func wait() async {
+        lock.lock(); let left = until.timeIntervalSinceNow; lock.unlock()
+        if left > 0 { try? await Task.sleep(for: .seconds(min(left, 12))) }
+    }
+    static func reset() { lock.lock(); until = .distantPast; lock.unlock() }
 }

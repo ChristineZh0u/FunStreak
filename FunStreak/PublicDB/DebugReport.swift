@@ -5,6 +5,18 @@ import MessageUI
 import UIKit
 
 /// The last sync errors, kept in memory only (gone when the app quits). Text is scrubbed when it is written.
+/// The newest result of each kind of push subscription save (member, react, comment, photo, join alerts): which one works,
+/// and what the server said when one fails. Part of the debug report.
+enum PushLog {
+    private static let lock = NSLock()
+    private static var results: [String: String] = [:]
+    static func note(_ kind: String, ok: Bool, message: String = "") {
+        lock.lock(); results[kind] = ok ? "ok" : "FAILED \(message)"; lock.unlock()
+    }
+    static var lines: [String] { lock.lock(); defer { lock.unlock() }; return results.keys.sorted().map { "- \($0): \(results[$0] ?? "")" } }
+    static func reset() { lock.lock(); results = [:]; lock.unlock() }
+}
+
 enum DebugErrorLog {
     private static let lock = NSLock()
     private static var items: [String] = []       // guarded by `lock`
@@ -99,6 +111,9 @@ enum DebugReport {
                 out.append("  no check yet")
             }
         }
+        out.append("")
+        out.append("Push subscriptions:")
+        out += PushLog.lines.isEmpty ? ["- none saved yet"] : PushLog.lines.map { scrub($0) }
         out.append("")
         out.append("Last sync errors (\(errors.count)):")
         out += errors.isEmpty ? ["- none"] : errors.map { "- " + scrub($0) }

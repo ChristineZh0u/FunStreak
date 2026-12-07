@@ -92,7 +92,7 @@ extension AppModel {
     /// Reconcile every public-DB streak (called from `syncGroups`).
     @MainActor
     func syncPublicStreaks() async {
-        guard let ps = publicSync, hasPublicStreaks else { return }
+        guard let ps = publicSync, hasPublicStreaks, remoteConfig?.syncEnabled != false else { return }
         let failures = await withSharingGate { await ps.reconcileAll() }
         let real = failures.values.first { e in
             if Self.isCancellation(e) { return false }              // our own cancel is never a banner

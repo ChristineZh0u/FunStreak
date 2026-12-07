@@ -6,7 +6,8 @@ enum SharedStreakSharing {
     /// The habit ID of a person who has not published a link yet (they count as not taking part).
     static let noHabit = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
     /// Cap for NEW joins only; people already in stay (§15 #22, Q6).
-    static let inviteCap = 8
+    /// 20 people in all (the owner plus 19). Bigger streaks cost more than linearly: every change makes everyone sync.
+    static let inviteCap = 19
     /// How long a leaver, an ended hub or a quiet owner is waited for.
     static let abandonAfter: TimeInterval = 30 * 86_400
     static let resultsPerMember = 400

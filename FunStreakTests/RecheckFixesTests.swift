@@ -91,7 +91,7 @@ final class SavedPostTests: XCTestCase {
     }
 
     func testThePollingBacksOff() {
-        XCTAssertEqual(SharedStreakDetailView.pollDelays, [30, 120, 300])
+        XCTAssertEqual(AppModel.pollDelays, [30, 120, 300])
     }
 }
 

@@ -1476,22 +1476,6 @@
         }
       }
     },
-    "A shared streak can have up to 9 people." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A shared streak can have up to 9 people."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一个共享打卡最多 9 人。"
-          }
-        }
-      }
-    },
     "A week where you hit the target keeps your streak." : {
       "localizations" : {
         "en" : {
@@ -10737,6 +10721,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不能使用这个名称。"
+          }
+        }
+      }
+    },
+    "Sharing is paused for now. Your own habits keep working." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharing is paused for now. Your own habits keep working."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享暂时停用。你自己的习惯照常可用。"
+          }
+        }
+      }
+    },
+    "Please update Fun Streak to keep sharing." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please update Fun Streak to keep sharing."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请更新趣味打卡以继续使用共享。"
+          }
+        }
+      }
+    },
+    "A shared streak can have up to 20 people." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A shared streak can have up to 20 people."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一个共享打卡最多 20 人。"
           }
         }
       }

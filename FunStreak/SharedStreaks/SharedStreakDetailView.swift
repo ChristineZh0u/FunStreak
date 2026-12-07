@@ -48,7 +48,7 @@ struct SharedStreakDetailView: View {
         .background(Theme.page.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottom) { SharedCompletionBanner() }
-        .refreshable { pollReset += 1; await model.checkForRequests() }
+        .refreshable { model.pollRestart(); await model.checkForRequests() }
         // Errors from Yes/No, Leave, End, Remove and refresh show here, not only on the Feed (review 1.2).
         .safeAreaInset(edge: .top) {
             if let error = model.sharingError {
@@ -64,18 +64,10 @@ struct SharedStreakDetailView: View {
             }
         }
         .onDisappear { model.sharingError = nil }
-        // Push can be slow or lost (TestFlight): while this screen is open the owner looks again every 30 s.
-        // It backs off while nothing happens (30 s, 2 min, then 5 min) and starts again at 30 s after the person acts.
-        .task(id: pollReset) {
-            await model.refreshNotifyStatus()
-            var step = 0
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(Self.pollDelays[min(step, Self.pollDelays.count - 1)]))
-                if Task.isCancelled { break }
-                step += 1
-                if model.sharedStreak(streakID)?.pub != nil { await model.checkForRequests() }
-            }
-        }
+        // Push can be slow or lost: while this screen is open the model looks again (30 s, then 2 min, then 5 min).
+        .task { await model.refreshNotifyStatus() }
+        .onAppear { model.watchStart() }
+        .onDisappear { model.watchStop() }
     }
 
     /// One plain line for the last check: when it ran, or that it failed. The details (counts, raw errors) are in the debug report.
@@ -94,7 +86,7 @@ struct SharedStreakDetailView: View {
                         .accessibilityIdentifier("waiting-card")
                     Text(tr("You will get a notification when they answer.")).font(.subheadline).foregroundStyle(Theme.textSecondary)
                     NotifyOffLine()
-                    Button(tr("Check for an answer")) { pollReset += 1; Task { await model.checkForRequests() } }
+                    Button(tr("Check for an answer")) { model.pollRestart(); Task { await model.checkForRequests() } }
                         .buttonStyle(.campfirePrimary)
                         .accessibilityIdentifier("check-answer")
                     if let c = pub.requestCheck {

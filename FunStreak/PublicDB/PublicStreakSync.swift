@@ -115,7 +115,7 @@ final class PublicStreakSync {
             if let i = st.members.firstIndex(where: { $0.memberID == AppData.meID }) { st.members[i].userID = me }
         }
         try await cloudStep(.publish) { try await publishMine(id) }
-        await subscribeLogged(tag: k.tag)
+        await subscribeData(k)
         await subscribeLogged(tag: kj.requestTag, alert: .joinRequest)      // a visible push when someone asks to join
     }
 
@@ -277,7 +277,7 @@ final class PublicStreakSync {
         guard let r = pub.requests.first(where: { $0.userID == userID }) else { return }
         if yes {
             let active = pub.roster.filter { $0.state == .approved }.count
-            guard active < Self.inviteCap + 1 else { throw PublicSyncError.full }       // the owner plus 8
+            guard active < Self.inviteCap + 1 else { throw PublicSyncError.full }       // the owner plus 19
             let stint = (pub.roster.filter { $0.userID == userID }.map(\.stint).max() ?? -1) + 1
             // They count from the day they asked. If the owner answers after that period has ended, from the owner's
             // today instead, so a finished period is never rewritten. Both phones read this day from the hub.
@@ -315,15 +315,42 @@ final class PublicStreakSync {
                 continue
             }
             otherAccountStreaks.remove(s.id)
-            do { try await reconcile(s.id) } catch { failures[s.id] = error; DebugErrorLog.record(error); noteRequestCheckFailed(s.id, error) }
+            do { try await reconcile(s.id) } catch {
+                failures[s.id] = error; DebugErrorLog.record(error); noteRequestCheckFailed(s.id, error)
+                if Self.isRateLimit(error) { break }                // the server said slow down: no more streaks this round
+            }
         }
         return failures
     }
 
     /// One subscription on its own: a failure is written to the debug report (which one, what the server said) and never
     /// stops the others or the sync.
-    func subscribeLogged(tag: String, alert: PushAlert? = nil) async {
-        do { try await store.subscribe(tag: tag, alert: alert) } catch { DebugErrorLog.record(error) }
+    func subscribeLogged(tag: String, alert: PushAlert? = nil, kind: String? = nil) async {
+        let name = kind ?? alert?.rawValue ?? "member"
+        do { try await store.subscribe(tag: tag, alert: alert); PushLog.note(name, ok: true) }
+        catch { PushLog.note(name, ok: false, message: DebugReport.describe(error)); DebugErrorLog.record(error) }
+    }
+
+    /// Silent pushes for everything that changes in one streak: members (check-ins), likes, comments and photos/notes, so a
+    /// heart arrives in seconds too. Each is saved on its own and logged. With many streaks only the member tag is kept
+    /// (CloudKit's per-user subscription limit is not published; shortcut: raise it when Apple publishes the number).
+    static let dataSubscriptionStreaks = 8
+    func subscribeData(_ k: StreakKey) async {
+        await subscribeLogged(tag: k.tag, kind: "member")
+        guard local.snapshot.sharedStreaks.filter({ $0.pub != nil }).count <= Self.dataSubscriptionStreaks else { return }
+        await subscribeLogged(tag: k.reactTag, kind: "react")
+        await subscribeLogged(tag: k.commentTag, kind: "comment")
+        await subscribeLogged(tag: k.photoTag, kind: "photo")
+    }
+    func unsubscribeData(_ k: StreakKey) async {
+        for tag in [k.tag, k.reactTag, k.commentTag, k.photoTag] { try? await store.unsubscribe(tag: tag) }
+    }
+    /// Streaks whose data subscriptions were (re)sent in this run: older streaks get the new ones on their next sync.
+    var dataSubscribed: Set<UUID> = []
+
+    static func isRateLimit(_ e: Error) -> Bool {
+        if let s = e as? StepFailure { return isRateLimit(s.error) }
+        return (e as? BackendError) == .rateLimited
     }
 
     /// Streaks whose iCloud account is not the one signed in now. They stay on this phone and do not sync.
@@ -343,6 +370,7 @@ final class PublicStreakSync {
         case .joined: break
         }
         guard streak(id)?.pub?.joinState == .joined else { return }
+        if dataSubscribed.insert(id).inserted, let pub = streak(id)?.pub, let k = try? streakKey(id, generation: pub.generation) { await subscribeData(k) }
         try await readHub(id)
         guard let now = streak(id)?.pub, now.joinState == .joined else { return }   // removed, ended or handed over while reading
         if now.isOwner { try await readRequests(id) }
@@ -403,7 +431,7 @@ final class PublicStreakSync {
         if let r = pub.requestRecordName { try? await store.delete(recordName: r) }
         await dropAnswerSubscriptions(id)
         edit(id) { $0.pub?.joinState = .joined; $0.pub?.generation = k.generation; $0.pub?.requestRecordName = nil }
-        await subscribeLogged(tag: k.tag)
+        await subscribeData(k)
     }
 
     /// Joiner: stop listening for the answer (it came, or the request ended).

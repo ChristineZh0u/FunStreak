@@ -51,8 +51,8 @@ extension PublicStreakSync {
         try await cloudStep(.publicSave) { try await writeInvite(s, pub: &pub) }
         pub.nextHubName = nil
         await pruneHubs(&pub, id: s.id)
-        try? await store.subscribe(tag: next.tag)
-        try? await store.unsubscribe(tag: old.tag)
+        await subscribeData(next)
+        await unsubscribeData(old)
     }
 
     /// Owner: deletes closed hubs past the last 3 generations that were closed 30+ days ago.
@@ -90,8 +90,8 @@ extension PublicStreakSync {
         let old = try streakKey(id, generation: pub.generation)
         try keys.set(k.raw, for: KeyAccount.streakKey(id, generation: n))
         edit(id) { $0.pub?.generation = n; $0.pub?.publishedDigest = nil; $0.pub?.generationMovedAt = self.now() }
-        try? await store.subscribe(tag: k.tag)
-        try? await store.unsubscribe(tag: old.tag)
+        await subscribeData(k)
+        await unsubscribeData(old)
         try? await publishMine(id)                       // saves my record under the new tag (same name)
         // The old key stays for photos until the hub's key chain stops listing it (absorbKeyChain).
         return true

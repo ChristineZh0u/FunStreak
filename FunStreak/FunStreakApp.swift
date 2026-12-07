@@ -89,7 +89,7 @@ struct RootView: View {
         .environment(\.locale, (AppLanguage(rawValue: languageRaw) ?? .system).locale)
         .onReceive(NotificationCenter.default.publisher(for: .publicStreakPush)) { note in
             Task {
-                await model.syncGroups(force: true)
+                await model.refreshFeed()                    // the sync, then likes and comments
                 (note.object as? OnceCompletion)?.finish(.newData)
             }
         }
@@ -99,7 +99,13 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .notifyTapped)) { _ in model.openFromNotification() }
         .onAppear { model.openFromNotification() }                  // a tap that launched the app
         .overlay(alignment: .top) {
-            if model.saveFailed {
+            if let notice = model.serviceNotice {
+                Text(verbatim: notice)
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
+                    .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(.thinMaterial)).padding(.top, 54)
+                    .accessibilityIdentifier("service-notice")
+            } else if model.saveFailed {
+
                 Text(tr("Could not save on this iPhone. Free up space; it tries again with your next change."))
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
                     .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(.thinMaterial)).padding(.top, 54)

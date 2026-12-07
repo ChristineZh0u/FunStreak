@@ -222,19 +222,19 @@ final class PublicStreakSyncTests: XCTestCase {
         do { _ = try await b.sync.openInvite(JoinLink.parse(try a.sync.link(id).url)!); XCTFail() } catch PublicSyncError.alreadyMember {}
     }
 
-    func testTheOwnerHasEightPlacesForOthers() async throws {
+    func testTheOwnerHasNineteenPlacesForOthers() async throws {
         let (a, id, _) = try await owner()
         let link = JoinLink.parse(try a.sync.link(id).url)!
         var phones: [PPhone] = []
-        for n in 1...9 {
+        for n in 1...20 {
             let p = PPhone("P\(n)", db: db, clock: clock)
             try await p.sync.requestJoin(try await p.sync.openInvite(link), habit: p.habit("Read").id)
             phones.append(p)
         }
         await converge([a], rounds: 1)
-        XCTAssertEqual(a.streak(id)?.pub?.requests.count, 9)
-        for n in 1...8 { try await a.sync.answer(id, request: "_p\(n)", yes: true) }
-        do { try await a.sync.answer(id, request: "_p9", yes: true); XCTFail("ninth") } catch PublicSyncError.full {}
+        XCTAssertEqual(a.streak(id)?.pub?.requests.count, 20)
+        for n in 1...19 { try await a.sync.answer(id, request: "_p\(n)", yes: true) }
+        do { try await a.sync.answer(id, request: "_p20", yes: true); XCTFail("twenty-first") } catch PublicSyncError.full {}
     }
 
     func testAJunkFloodUnderTheStreakTagDoesNotChangeAnything() async throws {

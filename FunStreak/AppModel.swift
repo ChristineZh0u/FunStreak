@@ -57,6 +57,13 @@ final class AppModel: ObservableObject, LocalStore {
     var syncRun: Task<Void, Never>?
     var syncAgain = false
     var feedRun: Task<Void, Never>?
+    /// Light polling while a sharing screen is open (watchers), with backoff; and the remote switch (see RemoteConfig).
+    var pollTask: Task<Void, Never>?
+    var watchers = 0
+    var pollStep = 0
+    var remoteConfig: RemoteConfig?
+    var configCheckedAt: Date?
+    @Published var serviceNotice: String?
     var updatesTask: Task<Void, Never>?
     var lastSyncAt: Date?
 

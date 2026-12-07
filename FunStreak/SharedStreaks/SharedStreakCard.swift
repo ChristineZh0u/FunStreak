@@ -99,5 +99,7 @@ struct SharedStreaksListView: View {
         }
         .background(Theme.page.ignoresSafeArea())
         .navigationTitle(tr("Shared Streaks"))
+        .onAppear { model.watchStart() }
+        .onDisappear { model.watchStop() }
     }
 }

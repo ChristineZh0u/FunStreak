@@ -78,7 +78,9 @@ extension AppModel {
         settleExpiredExceptions()
         await refreshCloudStatus()
         await cleanUpLegacySharing()
-        await syncGroups(force: true)
+        await refreshRemoteConfig()
+        // A full sync on every open is too many requests: once a minute at most (a push or a change syncs anyway).
+        if lastSyncAt.map({ currentTime.timeIntervalSince($0) >= Self.foregroundSyncEvery }) ?? true { await syncGroups(force: true) }
     }
 
     @MainActor
@@ -139,9 +141,74 @@ extension AppModel {
         await run.value
     }
 
+    // MARK: Light polling while a sharing screen is open
+
+    static let pollDelays: [Double] = [30, 120, 300]
+    static let foregroundSyncEvery: TimeInterval = 60
+
+    /// The Feed, the shared streak list and the streak screen call this when they show. One poller for all of them; it backs off
+    /// while nothing happens (30 s, 2 min, 5 min) and starts again at 30 s after the person acts.
+    @MainActor
+    func watchStart() {
+        watchers += 1
+        if pollTask == nil { startPoll() }
+    }
+
+    @MainActor
+    func watchStop() {
+        watchers = max(0, watchers - 1)
+        if watchers == 0 { pollTask?.cancel(); pollTask = nil; pollStep = 0 }
+    }
+
+    @MainActor
+    func pollRestart() {
+        pollStep = 0
+        guard watchers > 0 else { return }
+        pollTask?.cancel()
+        startPoll()
+    }
+
+    @MainActor
+    private func startPoll() {
+        pollTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                var delays = Self.pollDelays
+                if let poll = remoteConfig?.pollSeconds, poll >= 10 { delays[0] = Double(poll) }
+                try? await Task.sleep(for: .seconds(delays[min(pollStep, delays.count - 1)]))
+                if Task.isCancelled { return }
+                pollStep += 1
+                if hasPublicStreaks { await refreshFeed() }
+            }
+        }
+    }
+
+    // MARK: Remote switch (optional)
+
+    /// Reads the public record "config-v1" at most once an hour. No record, or one that is not from the trusted creator: nothing
+    /// changes. Never created by the app.
+    @MainActor
+    func refreshRemoteConfig(trusted: String = RemoteConfig.trustedCreator, force: Bool = false) async {
+        if !force, let at = configCheckedAt, currentTime.timeIntervalSince(at) < 3600 { return }
+        guard let ps = publicSync else { return }
+        configCheckedAt = currentTime
+        guard let found = try? await ps.fetchConfig(trusted: trusted) else { return }     // a failed read keeps what we had
+        remoteConfig = found.value
+        serviceNotice = found.value.flatMap { Self.serviceNotice(for: $0, build: Self.buildNumber) }
+    }
+
+    static var buildNumber: Int { Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0 }
+
+    static func serviceNotice(for c: RemoteConfig, build: Int) -> String? {
+        if !c.syncEnabled { return tr("Sharing is paused for now. Your own habits keep working.") }
+        if let min = c.minBuild, build < min { return tr("Please update Fun Streak to keep sharing.") }
+        return nil
+    }
+
     /// After a local change, send it soon (not on every tap).
     func scheduleSharingSync() {
         guard publicSync != nil && hasPublicStreaks else { return }
+        Task { @MainActor [weak self] in self?.pollRestart() }          // the person acted: polling starts again at 30 s
         syncTask?.cancel()
         syncTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(1.5))
@@ -183,7 +250,7 @@ extension AppModel {
             return tr("This person isn't using iCloud with that email or phone. Try another one.")
         case PublicSyncError.inviteNotFound: return SharingTexts.inviteLinkGone
         case PublicSyncError.alreadyMember: return tr("You are already in this shared streak.")
-        case PublicSyncError.full: return tr("A shared streak can have up to 9 people.")
+        case PublicSyncError.full: return tr("A shared streak can have up to 20 people.")
         case PublicSyncError.declined: return tr("The owner did not let you in.")
         case PublicSyncError.noKeys: return SharingTexts.lostKey
         case PublicSyncError.notOwner: return tr("Only the owner can do this.")
@@ -193,7 +260,7 @@ extension AppModel {
         case PublicSyncError.otherAccount: return SharingTexts.otherAccount
         case PublicSyncError.nameRequired: return tr("Type a name first. Other people see it.")
         case PublicSyncError.alreadyAsked: return tr("You already asked to join this shared streak. Wait for the owner's answer.")
-        case SharingError.groupFull: return tr("A shared streak can have up to 9 people.")
+        case SharingError.groupFull: return tr("A shared streak can have up to 20 people.")
         case SharingError.notOwner: return tr("Only the owner can do this.")
         case SharingError.alreadyInGroup: return tr("You are already in this shared streak.")
         case BackendError.notSignedIn: return tr("Sign in to iCloud in Settings to use shared streaks. Your own habits still work.")
