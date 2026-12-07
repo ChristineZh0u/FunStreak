@@ -109,6 +109,7 @@ extension AppModel {
     /// What the detail screen says about my place in a public-DB streak, or nil when I am simply in.
     func publicStateNote(_ s: SharedStreak) -> String? {
         guard let pub = s.pub else { return nil }
+        if publicSync?.otherAccountStreaks.contains(s.id) == true { return SharingTexts.otherAccount }
         let owner = s.members.first { $0.userID == pub.ownerUserID }?.name ?? pub.ownerName ?? tr("the owner")
         switch pub.joinState {
         case .requested: return tr("Waiting for \(owner) to let you in.")

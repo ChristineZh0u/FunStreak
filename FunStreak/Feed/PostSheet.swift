@@ -66,6 +66,7 @@ struct PostSheet: View {
     @State private var working = false
     @State private var notice: String?
     @State private var failed = false
+    @State private var savedLocal = false
     @State private var name = ""
 
     /// A streak that was never invited to goes public with its first post, which needs a name other people can see.
@@ -118,20 +119,24 @@ struct PostSheet: View {
                             }
                             .accessibilityIdentifier("post-caption")
                         HStack {
-                            if let notice { Text(verbatim: notice).font(.footnote.weight(.semibold)).foregroundStyle(Theme.warn) }
+                            if let notice { Text(verbatim: notice).font(.footnote.weight(.semibold)).foregroundStyle(savedLocal ? Theme.text : Theme.warn) }
                             Spacer()
                             Text(verbatim: "\(caption.count)/\(PublicStreakSync.captionMaxChars)").font(.caption.monospacedDigit())
                                 .foregroundStyle(Theme.textSecondary)
                                 .accessibilityLabel(Text(tr("\(caption.count) of \(PublicStreakSync.captionMaxChars) characters")))
                         }
                     }
-                    Button(failed ? tr("Retry") : tr("Post")) { attemptPost() }
-                        .buttonStyle(.campfirePrimary)
-                        .disabled(empty || working)
-                        .accessibilityIdentifier("post-send")
-                    Button(tr("Skip")) { dismiss() }
-                        .buttonStyle(.campfireSecondary)
-                        .accessibilityIdentifier("post-skip")
+                    if savedLocal {
+                        Button(tr("OK")) { dismiss() }.buttonStyle(.campfirePrimary).accessibilityIdentifier("post-ok")
+                    } else {
+                        Button(failed ? tr("Retry") : tr("Post")) { attemptPost() }
+                            .buttonStyle(.campfirePrimary)
+                            .disabled(empty || working)
+                            .accessibilityIdentifier("post-send")
+                        Button(tr("Skip")) { dismiss() }
+                            .buttonStyle(.campfireSecondary)
+                            .accessibilityIdentifier("post-skip")
+                    }
                 }
                 .padding(Theme.Space.xl)
             }
@@ -187,6 +192,8 @@ struct PostSheet: View {
             working = false
             switch r {
             case .posted: dismiss()
+            case .savedOnPhone: savedLocal = true; notice = tr("Saved on this iPhone only.")
+            case .saveFailed: failed = true; notice = tr("Could not save. Tap Retry.")
             case .notSentYet:                                              // stays open: plain error and Retry (it also retries by itself)
                 failed = true
                 notice = tr("Could not send. It is saved and sends by itself when you are online, or tap Retry.")

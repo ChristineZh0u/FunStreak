@@ -102,10 +102,10 @@ struct CampfireHeader<Trailing: View>: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: title).font(.title.bold())
                     .foregroundStyle(onScene ? Color.white : Theme.text)
-                    .lineLimit(2).minimumScaleFactor(0.7)
+                    .lineLimit(1).minimumScaleFactor(0.55).truncationMode(.tail)      // one line: shrink, then cut (a 30-character name)
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle {
-                    Text(verbatim: subtitle).font(.subheadline.weight(.medium))
+                    Text(verbatim: subtitle).font(.subheadline.weight(.semibold))
                         .foregroundStyle(onScene ? Color.white.opacity(0.92) : Theme.textSecondary)
                 }
             }

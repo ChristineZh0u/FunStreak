@@ -8,7 +8,9 @@ import UIKit
 extension AppModel {
     // MARK: LocalStore (the sharing code reads and writes the data through these)
 
-    var snapshot: AppData { Thread.isMainThread ? data : DispatchQueue.main.sync { data } }
+    /// Read from the locked mirror, so a background sync never waits on the main thread to read.
+    /// shortcut: `update` still hops to the main thread (it must not race the UI's own writes); make the store async when that shows in a trace.
+    var snapshot: AppData { Thread.isMainThread ? data : dataMirror.get() }
 
     func update(_ change: (inout AppData) -> Void) {
         if Thread.isMainThread { commit(change) } else { DispatchQueue.main.sync { commit(change) } }
@@ -157,7 +159,7 @@ extension AppModel {
         case BackendError.quota: return SharingTexts.iCloudFull
         case BackendError.schemaNotReady: return SharingTexts.schemaNotReady
         case BackendError.notInvited:
-            return tr("This invitation is for someone else. Ask the group owner to invite you.")
+            return tr("This invitation is for someone else. Ask the owner of the shared streak to invite you.")
         case BackendError.invalidShareURL, SharingError.noGroupInfo, SharingError.notAGroupInvite:
             return tr("This link does not work any more. Ask for a new one.")
         case BackendError.lookupFailed:
@@ -171,12 +173,13 @@ extension AppModel {
         case PublicSyncError.notMember: return tr("Only people in this shared streak can add a photo.")
         case PublicSyncError.photoGone: return tr("The photo could not be opened. It may have been removed.")
         case PublicSyncError.deleteIncomplete: return tr("Some shared data could not be deleted yet. It is tried again when you are online.")
+        case PublicSyncError.otherAccount: return SharingTexts.otherAccount
         case PublicSyncError.nameRequired: return tr("Type a name first. Other people see it.")
         case PublicSyncError.alreadyAsked: return tr("You already asked to join this shared streak. Wait for the owner's answer.")
-        case SharingError.groupFull: return tr("A group can have up to 20 people.")
-        case SharingError.notOwner: return tr("Only the group owner can invite people.")
-        case SharingError.alreadyInGroup: return tr("You are already in this group.")
-        case BackendError.notSignedIn: return tr("Sign in to iCloud in Settings to use groups. Your own habits still work.")
+        case SharingError.groupFull: return tr("A shared streak can have up to 9 people.")
+        case SharingError.notOwner: return tr("Only the owner can do this.")
+        case SharingError.alreadyInGroup: return tr("You are already in this shared streak.")
+        case BackendError.notSignedIn: return tr("Sign in to iCloud in Settings to use shared streaks. Your own habits still work.")
         default: return tr("Something went wrong with iCloud. Try again later.")
         }
     }

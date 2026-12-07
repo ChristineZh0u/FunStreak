@@ -30,7 +30,7 @@ struct SettingsView: View {
                 Section {
                     Toggle(tr("Ask for a photo after check-in"), isOn: $askForPhoto).accessibilityIdentifier("ask-photo-toggle")
                 } footer: {
-                    Text(tr("Personal photos stay on this iPhone only.")).foregroundStyle(Theme.textSecondary)
+                    Text(tr("Personal photos stay on this iPhone and are not in backups. Use Save to Photos to keep them.")).foregroundStyle(Theme.textSecondary)
                 }
                 .campfireRow()
 

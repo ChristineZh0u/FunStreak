@@ -115,9 +115,13 @@ extension AppModel {
     /// publishes into a zone a leave just deleted (review M4b #13). Both run on the main actor, so check-and-set is safe.
     @MainActor
     func withSharingGate<T>(_ body: () async throws -> T) async rethrows -> T {
-        while sharingBusy { try? await Task.sleep(for: .milliseconds(100)) }
+        // A step that never returns (a stuck network call) must not block every later action: after 60 s a waiter goes ahead.
+        var waited = 0
+        while sharingBusy && waited < 600 { try? await Task.sleep(for: .milliseconds(100)); waited += 1 }
+        sharingGateTicket += 1
+        let ticket = sharingGateTicket
         sharingBusy = true
-        defer { sharingBusy = false }
+        defer { if sharingGateTicket == ticket { sharingBusy = false } }
         return try await body()
     }
 

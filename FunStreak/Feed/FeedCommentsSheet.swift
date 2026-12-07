@@ -163,6 +163,7 @@ struct ReportCommentSheet: View {
     @State private var reason = 0
     @State private var attach = true
     @State private var showMail = false
+    @State private var showShare = false
 
     private var reasons: [String] { [tr("Nudity or sexual content"), tr("Violence or harm"), tr("Bullying or harassment"), tr("Something else")] }
     private var report: String {
@@ -191,11 +192,8 @@ struct ReportCommentSheet: View {
                     if MFMailComposeViewController.canSendMail() {
                         Button(tr("Send report")) { showMail = true }.buttonStyle(.campfirePrimary)
                     } else {
-                        ShareLink(item: report, subject: Text(verbatim: "Fun Streak comment report")) {
-                            Text(tr("Send report")).frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.campfirePrimary)
-                        .simultaneousGesture(TapGesture().onEnded { onSent() })
+                        // The person is hidden only once the share sheet reports that the report was sent, not on the tap.
+                        Button(tr("Send report")) { showShare = true }.buttonStyle(.campfirePrimary)
                         Text(verbatim: AppModel.supportEmail).font(.footnote).foregroundStyle(Theme.textSecondary).textSelection(.enabled)
                     }
                 }
@@ -205,6 +203,13 @@ struct ReportCommentSheet: View {
             .navigationTitle(note == nil ? tr("Report comment") : tr("Report note"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } } }
+            .sheet(isPresented: $showShare) {
+                ActivitySheet(text: report) { sent in
+                    showShare = false
+                    if sent { onSent() }
+                }
+                .presentationDetents([.medium, .large])
+            }
             .sheet(isPresented: $showMail) {
                 MailComposer(to: AppModel.supportEmail, subject: "Fun Streak comment report", body: report, attachment: nil) { sent in
                     showMail = false
@@ -213,4 +218,16 @@ struct ReportCommentSheet: View {
             }
         }
     }
+}
+
+/// The system share sheet, with the answer "was it sent" (a plain `ShareLink` cannot tell).
+struct ActivitySheet: UIViewControllerRepresentable {
+    let text: String
+    let done: (Bool) -> Void
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let vc = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+        vc.completionWithItemsHandler = { _, completed, _, _ in done(completed) }
+        return vc
+    }
+    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
 }

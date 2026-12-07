@@ -122,6 +122,8 @@ struct PhotoProofControls: View {
             case .filtered: noteNotice = tr("This can't be posted.")
             case .notAnImage, .notSentYet, .notMember: noteNotice = SharingTexts.photoNotSentYet
             case .needsName: noteNotice = tr("Type a name first. Other people see it.")
+            case .savedOnPhone: noteNotice = tr("Saved on this iPhone only.")
+            case .saveFailed: noteNotice = tr("Could not save. Tap Retry.")
             }
         }
     }

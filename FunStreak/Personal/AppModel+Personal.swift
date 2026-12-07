@@ -3,7 +3,14 @@ import UIKit
 
 /// Personal (non-shared) habit posts: a photo and/or a few words, stored only on this iPhone.
 extension AppModel {
-    func reloadPersonal() { personalIndex = personalStore.all() }
+    /// Bumped whenever the posts change, so a card reloads its thumbnail.
+    static var personalRev = 0
+
+    func reloadPersonal() {
+        Self.personalCache.removeAllObjects()
+        Self.personalRev += 1
+        personalIndex = personalStore.all()
+    }
 
     func personalPost(habit: Habit.ID, day: LocalDay) -> PersonalPost? {
         personalIndex.first { $0.habitID == habit && $0.day == day }
@@ -25,7 +32,7 @@ extension AppModel {
             else { return .notAnImage }
             jpeg = prepared.photo
         }
-        do { try personalStore.save(habit: habit, day: day, image: jpeg, caption: note) } catch { return .notSentYet }
+        do { try personalStore.save(habit: habit, day: day, image: jpeg, caption: note) } catch { return .saveFailed }
         reloadPersonal()
         return .posted
     }
@@ -35,10 +42,24 @@ extension AppModel {
         reloadPersonal()
     }
 
-    func personalImage(_ p: PersonalPost) -> UIImage? {
-        guard p.hasImage, let data = personalStore.imageData(habit: p.habitID, day: p.day),
-              let cg = SafeImage.decode(data, maxSide: PhotoLimits.maxPhotoPixels, maxArea: PhotoLimits.maxPhotoArea, displayPixels: 1600) else { return nil }
-        return UIImage(cgImage: cg)
+    fileprivate static let personalCache = NSCache<NSString, UIImage>()
+    private struct StoreBox: @unchecked Sendable { let store: PersonalPostStore }
+
+    /// The photo of a personal post, decoded off the main thread and cached. `thumb` is the small Feed picture.
+    func personalImage(_ p: PersonalPost, thumb: Bool) async -> UIImage? {
+        guard p.hasImage else { return nil }
+        let key = "\(p.id)#\(thumb)" as NSString
+        if let hit = Self.personalCache.object(forKey: key) { return hit }
+        let box = StoreBox(store: personalStore)
+        let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let data = box.store.imageData(habit: p.habitID, day: p.day) else { return nil }
+            // The limits are for the file on disk; `displayPixels` is the size it is decoded to (a small thumbnail, or screen size).
+            guard let cg = SafeImage.decode(data, maxSide: PhotoLimits.maxPhotoPixels, maxArea: PhotoLimits.maxPhotoArea,
+                                            displayPixels: thumb ? 256 : 1600) else { return nil }
+            return UIImage(cgImage: cg)
+        }.value
+        if let image { Self.personalCache.setObject(image, forKey: key) }
+        return image
     }
 
     func personalImageData(_ p: PersonalPost) -> Data? { personalStore.imageData(habit: p.habitID, day: p.day) }
@@ -49,6 +70,7 @@ struct PersonalFeedCard: View {
     @EnvironmentObject private var model: AppModel
     let item: FeedItem
     @State private var open = false
+    @State private var thumb: UIImage?
 
     private var post: PersonalPost? { item.personal }
     private var habit: Habit? { model.habit(item.streakID) }
@@ -65,12 +87,17 @@ struct PersonalFeedCard: View {
                         Label(tr("Only you"), systemImage: "lock.fill").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
                     }
                     Spacer(minLength: 0)
-                    if let post, post.hasImage, let image = model.personalImage(post) {
+                    if let post, post.hasImage {
                         Button { open = true } label: {
-                            Image(uiImage: image).resizable().interpolation(.medium).scaledToFill().frame(width: 56, height: 56)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                            Group {
+                                if let thumb { Image(uiImage: thumb).resizable().interpolation(.medium).scaledToFill() }
+                                else { Theme.row }
+                            }
+                            .frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 8))
                         }
                         .buttonStyle(.plain).accessibilityLabel(Text(tr("Photo")))
+                        
+                        .task(id: "\(post.id)#\(AppModel.personalRev)") { thumb = await model.personalImage(post, thumb: true) }
                     }
                 }
                 if let note = post?.caption { Text(verbatim: note).font(.body).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true) }
@@ -90,11 +117,13 @@ struct PersonalPostViewer: View {
     @State private var saved = false
     @State private var denied = false
     @State private var failed = false
+    @State private var image: UIImage?
 
     var body: some View {
         NavigationStack {
             VStack(spacing: Theme.Space.l) {
-                if let image = model.personalImage(post) { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: .infinity) }
+                if let image { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: .infinity) }
+                else if post.hasImage { ProgressView().frame(maxHeight: .infinity) }
                 if let note = post.caption { Text(verbatim: note).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading) }
                 Label(tr("Only you. It stays on this iPhone."), systemImage: "lock.fill").font(.footnote).foregroundStyle(Theme.textSecondary)
                 Button {
@@ -113,6 +142,7 @@ struct PersonalPostViewer: View {
                 if failed { Text(tr("Could not save the photo. Try again.")).font(.footnote).foregroundStyle(Theme.warn) }
             }
             .padding(Theme.Space.l)
+            .task { image = await model.personalImage(post, thumb: false) }
             .background(Theme.page.ignoresSafeArea())
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
             .alert(tr("Can't save to Photos"), isPresented: $denied) {

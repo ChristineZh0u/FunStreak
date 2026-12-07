@@ -21,6 +21,7 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Bumped every minute and when the app returns, so the time-of-day scene follows the clock.
     @State private var clockTick = 0
+    @State private var lastHour = -1
 
     private var vm: TodayViewModel { TodayViewModel(model) }
 
@@ -72,7 +73,7 @@ struct TodayView: View {
             }
             // An accepted invitation (also on a cold launch) opens its group here.
             .onAppear(perform: openPendingShared)
-            .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in clockTick += 1 }
+            .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in if vm.hour != lastHour { lastHour = vm.hour; clockTick += 1 } }
             .onChange(of: scenePhase) { _, p in if p == .active { clockTick += 1 } }
             .onChange(of: model.openSharedID) { _, _ in openPendingShared() }
             .sheet(isPresented: $showingCalendar) {
@@ -93,8 +94,9 @@ struct TodayView: View {
         let _ = clockTick                      // re-read the clock each minute
         let c = vm.todayCounts
         var value: (Int, TodayViewModel.Unit, Bool)?
-        if case .streak(_, _, _, let v, let u, _, let f) = vm.hero { value = (v, u, f == .done) }
-        return HeroScene(hour: vm.hour, allDone: c.habits > 0 && c.toGo == 0, lit: c.habits > c.toGo, hasHero: value != nil,
+        var heroHabit: UUID?
+        if case .streak(let hid, _, _, let v, let u, _, let f) = vm.hero { value = (v, u, f == .done); heroHabit = hid }
+        return HeroScene(hour: vm.hour, allDone: c.habits > 0 && c.toGo == 0, lit: c.habits > c.toGo, hasHero: value != nil, habitID: heroHabit,
                          value: value?.0 ?? 0, unit: value?.1 ?? .day, heroDone: value?.2 ?? false, reduceMotion: reduceMotion)
     }
 

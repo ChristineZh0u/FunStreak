@@ -64,7 +64,7 @@ struct MissedDaySheet: View {
                     .font(.caption).foregroundStyle(Theme.textSecondary)
             }
             if p.lockedInGroup {
-                Text(tr("This day is already locked in the group.")).font(.caption).foregroundStyle(Theme.textSecondary)
+                Text(tr("This day is already locked in the shared streak.")).font(.caption).foregroundStyle(Theme.textSecondary)
                 Button(tr("OK")) { model.recordMissedDayLoss(habit: p.habitID, day: p.day); answered.insert(p.id) }
                     .buttonStyle(.bordered)
             } else {
@@ -151,7 +151,7 @@ struct ExceptionChooserSheet: View {
                     TextField(tr("Note (optional)"), text: $note, axis: .vertical)
                         .onChange(of: note) { _, v in if v.count > 80 { note = String(v.prefix(80)) } }
                     if isShared {
-                        Toggle(tr("Share this note with the group"), isOn: $shareNote)
+                        Toggle(tr("Share this note with the people in the shared streak"), isOn: $shareNote)
                     }
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
@@ -162,7 +162,7 @@ struct ExceptionChooserSheet: View {
                         } else if let refill = a.nextRefill {
                             Text(tr("No excused days left. The next one comes back on \(dayText(refill))."))
                         }
-                        if isShared { Text(tr("The group sees only the reason unless you share the note.")) }
+                        if isShared { Text(tr("People in the shared streak see only the reason unless you share the note.")) }
                     }
                 }
                 .campfireRow()

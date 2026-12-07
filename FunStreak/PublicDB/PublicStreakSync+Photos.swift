@@ -42,6 +42,7 @@ extension PublicStreakSync {
     /// `caption` is the note as it should be afterwards (nil or empty clears it). Nothing at all removes the post.
     func post(_ id: UUID, image: Data?, caption: String?) async throws {
         guard let s = streak(id), let pub = s.pub, pub.joinState == .joined else { throw PublicSyncError.notMember }
+        if let signedIn = try? await store.currentUser(), pub.myUserID != signedIn { throw PublicSyncError.otherAccount }
         let k = try streakKey(id, generation: pub.generation), ident = try identity(id)
         let day = today
         let old = pub.myPhotos.first { $0.day == day && $0.gen == k.generation }
@@ -65,7 +66,7 @@ extension PublicStreakSync {
         let payload = PhotoPayload(streakID: id.uuidString, signingKey: ident.signingPublic, day: day, thumb: thumbBytes, caption: cap)
         let pending = try seal(id, payload: payload, photo: photoBytes, key: k, name: name, rev: (old?.rev ?? 0) + 1)
         try photos.addPending(pending)
-        try await upload(pending)
+        do { try await upload(pending) } catch { throw PublicSyncError.queued }       // it is on this phone; the next sync sends it
     }
 
     private func seal(_ id: UUID, payload: PhotoPayload, photo: Data?, key k: StreakKey, name: String, rev: Int?) throws -> PendingPhoto {

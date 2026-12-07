@@ -13,6 +13,8 @@ enum PublicSyncError: Error, Equatable {
     case deleteIncomplete   // some of my records could not be deleted yet; they are retried on each sync
     case alreadyAsked       // a request for this streak is already waiting
     case nameRequired       // a name (1 to 30 characters) is needed before asking to join or sharing
+    case otherAccount       // this shared streak was made with a different iCloud account than the one signed in now
+    case queued             // the post is saved on this phone and is sent by the next sync
 }
 
 /// Plan B P3 (docs/PUBLIC_DB_PLAN.md V2): shared streaks over the CloudKit public database.
@@ -304,14 +306,29 @@ final class PublicStreakSync {
     func reconcileAll() async -> [UUID: Error] {
         await flushDeletes()
         var failures: [UUID: Error] = [:]
+        let signedIn = try? await store.currentUser()
         for s in local.snapshot.sharedStreaks where s.pub != nil {
+            // Another iCloud account is signed in: nothing of this streak is read or written under it (no cross-account leak).
+            if let signedIn, let mine = s.pub?.myUserID, mine != signedIn {
+                otherAccountStreaks.insert(s.id)
+                failures[s.id] = PublicSyncError.otherAccount
+                continue
+            }
+            otherAccountStreaks.remove(s.id)
             do { try await reconcile(s.id) } catch { failures[s.id] = error; DebugErrorLog.record(error); noteRequestCheckFailed(s.id, error) }
         }
         return failures
     }
 
+    /// Streaks whose iCloud account is not the one signed in now. They stay on this phone and do not sync.
+    var otherAccountStreaks: Set<UUID> = []
+
     func reconcile(_ id: UUID) async throws {
         guard let pub = streak(id)?.pub else { return }
+        if let signedIn = try? await store.currentUser(), pub.myUserID != signedIn {
+            otherAccountStreaks.insert(id)
+            throw PublicSyncError.otherAccount
+        }
         switch pub.joinState {
         case .requested: try await checkAnswer(id)
         case .leaving: try await finishLeaving(id); return

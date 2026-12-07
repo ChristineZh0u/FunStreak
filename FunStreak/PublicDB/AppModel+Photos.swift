@@ -54,7 +54,9 @@ extension AppModel {
         }
     }
 
-    enum PostResult: Equatable { case posted, filtered, notAnImage, notSentYet, notMember, needsName }
+    /// `notSentYet`: saved on this phone and queued to send. `savedOnPhone`: kept as a personal post (the shared send could not start).
+    /// `saveFailed`: nothing was saved.
+    enum PostResult: Equatable { case posted, filtered, notAnImage, notSentYet, notMember, needsName, savedOnPhone, saveFailed }
 
     /// Puts a never-shared streak on the public side before its first post. Throws `nameRequired` without a valid name.
     @MainActor
@@ -67,11 +69,18 @@ extension AppModel {
     /// `caption` is the note as it should be afterwards. The word filter applies like it does to comments.
     @MainActor
     func post(_ id: UUID, image: Data?, caption: String?) async -> PostResult {
-        guard let ps = publicSync else { return .notMember }
         let note = PublicStreakSync.cleanCaption(caption)
         if let note, CommentFilter.blocks(note) { return .filtered }
+        guard let s = sharedStreak(id) else { return .notMember }
+        // A never-shared streak whose share cannot start (no iCloud, or the share fails) keeps the post as a personal one:
+        // the photo and the note are never lost. It is not queued for sharing later, so the text says "this iPhone only".
+        guard let ps = publicSync else { return isLocalOnly(s) ? await saveAsPersonal(s, image: image, caption: note) : .notMember }
         do {
-            try await ensurePublic(id)
+            if isLocalOnly(s) {
+                do { try await ensurePublic(id) }
+                catch PublicSyncError.nameRequired { return .needsName }
+                catch { return await saveAsPersonal(s, image: image, caption: note) }
+            }
             try await withSharingGate { try await ps.post(id, image: image, caption: note) }
             sharingError = nil
             objectWillChange.send()
@@ -80,24 +89,33 @@ extension AppModel {
         } catch PhotoPrep.PrepError.notAnImage { return .notAnImage
         } catch PhotoPrep.PrepError.tooBig { return .notAnImage
         } catch PublicSyncError.notMember { return .notMember
-        } catch {
+        } catch PublicSyncError.queued {
             objectWillChange.send()
-            return .notSentYet                                      // stays pending (sealed) and is retried on the next sync
+            return .notSentYet                                      // saved on this phone (sealed); the next sync sends it
+        } catch {
+            return .saveFailed                                      // it stopped before anything was kept
         }
+    }
+
+    @MainActor
+    private func saveAsPersonal(_ s: SharedStreak, image: Data?, caption: String?) async -> PostResult {
+        guard let habit = s.members.first(where: { $0.memberID == AppData.meID && $0.leftDay == nil })?.habitID else { return .saveFailed }
+        let r = await postPersonal(habit: habit, image: image, caption: caption)
+        return r == .posted ? .savedOnPhone : r
     }
 
     func visiblePhotos(_ s: SharedStreak) -> [SharedPhoto] { publicSync?.visiblePhotos(s.id) ?? [] }
 
     /// Does today's check-in on this habit carry a photo or a note? (Taking it back would delete them.)
     func hasPostToday(_ habit: Habit.ID) -> Bool {
-        if let s = sharedStreak(linkedTo: habit) { return todayPost(s, user: s.pub?.myUserID) != nil }
+        if let s = sharedStreak(linkedTo: habit), todayPost(s, user: s.pub?.myUserID) != nil { return true }
         return todayPersonal(habit) != nil
     }
 
     /// Today's post (photo, note or both) of one person in this streak, if any.
     func todayPost(_ s: SharedStreak, user: UserID?) -> SharedPhoto? {
         guard let user else { return nil }
-        let today = LocalDay(currentTime, in: Calendar.current.timeZone)
+        let today = LocalDay(currentTime, in: timeZone)
         return visiblePhotos(s).last { $0.userID == user && $0.day == today }
     }
 

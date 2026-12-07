@@ -4,7 +4,9 @@ import FamilyControls
 import Foundation
 
 final class AppModel: ObservableObject, LocalStore {
-    @Published private(set) var data: AppData
+    @Published private(set) var data: AppData { didSet { dataMirror.set(data) } }
+    /// A locked copy of `data`, so the sync code can read a snapshot from any thread without waiting for the main thread.
+    let dataMirror = DataMirror()
     private let repository: FunStreakRepository
     private let calculator: StreakCalculator
     private let nightStore: SleepNightStore
@@ -30,6 +32,8 @@ final class AppModel: ObservableObject, LocalStore {
     @Published var joinError: String?
     @Published var cloudStatus: CloudStatus = .unknown
     @Published var sharingBusy = false
+    /// Which holder owns the sharing gate; a waiter that gave up after the timeout takes it over.
+    var sharingGateTicket = 0
     @Published var sharingError: String?
     /// A shared streak the Today screen should open (set after a join, also on a cold launch).
     @Published var openSharedID: UUID?
@@ -76,6 +80,7 @@ final class AppModel: ObservableObject, LocalStore {
             self.data = AppData()
             self.loadFailed = true
         }
+        dataMirror.set(data)
         refresh()
         startSharing()
         personalIndex = personalStore.all()
@@ -398,10 +403,16 @@ final class AppModel: ObservableObject, LocalStore {
         }
         if member == AppData.meID { recomputeEarnedSaves(habit: habit, isUndo: isUndo) }
         // A check-in on a habit in a shared streak offers a photo or a few words (never blocks the check-in; Skip changes nothing).
+        let uiTestQuiet = ProcessInfo.processInfo.arguments.contains("-uiTestSeed") && !ProcessInfo.processInfo.arguments.contains("-postPrompt")
         if !isUndo, let shared {
             if let block = postBlock(shared) {
+                if block == .noICloud, isLocalOnly(shared) {
+                    // Never shared and no iCloud: write it as a personal post on this iPhone instead of a dead end.
+                    if askForPhoto, self.habit(habit)?.sleep == nil, todayPersonal(habit) == nil, !uiTestQuiet {
+                        postPrompt = PostPrompt(id: habit, habit: habit)
+                    }
                 // Never silent when photos and notes cannot be used: say why, once a day per streak (the streak screen always shows it).
-                if askForPhoto, UserDefaults.standard.string(forKey: "postBlockShown.\(shared.id)") != "\(todayKey)" {
+                } else if askForPhoto, UserDefaults.standard.string(forKey: "postBlockShown.\(shared.id)") != "\(todayKey)" {
                     UserDefaults.standard.set("\(todayKey)", forKey: "postBlockShown.\(shared.id)")
                     postPrompt = PostPrompt(id: shared.id, block: block)
                 }
@@ -411,11 +422,10 @@ final class AppModel: ObservableObject, LocalStore {
             }
         }
         // A personal habit (not in a shared streak): the same optional sheet, stored on this iPhone only. Not for sleep habits.
-        if !isUndo, shared == nil, askForPhoto, self.habit(habit)?.sleep == nil, todayPersonal(habit) == nil,
-           !(ProcessInfo.processInfo.arguments.contains("-uiTestSeed") && !ProcessInfo.processInfo.arguments.contains("-postPrompt")) {
+        if !isUndo, shared == nil, askForPhoto, self.habit(habit)?.sleep == nil, todayPersonal(habit) == nil, !uiTestQuiet {
             postPrompt = PostPrompt(id: habit, habit: habit)
         }
-        if isUndo, shared == nil { deletePersonal(habit: habit, day: day) }     // taking the check-in back deletes its personal post
+        if isUndo { deletePersonal(habit: habit, day: day) }     // taking the check-in back deletes its personal post
         // Taking a check-in back takes its photo back too (the record is deleted, not left on the server).
         if isUndo, let shared, let ps = publicSync {
             Task { @MainActor [weak self] in await self?.withSharingGate { await ps.removePhoto(shared.id, day: day) } }
@@ -706,7 +716,7 @@ final class AppModel: ObservableObject, LocalStore {
         case .tooFarAhead: tr("A break can’t start more than 60 days ahead.")
         case .overCap: tr("That’s more excused days than you have left.")
         case .overlap: tr("This overlaps another break.")
-        case .finalInGroup: tr("This day is already locked in the group.")
+        case .finalInGroup: tr("This day is already locked in the shared streak.")
         case .alreadyOver: tr("This break is already over.")
         }
     }
@@ -787,7 +797,7 @@ final class AppModel: ObservableObject, LocalStore {
         guard ExceptionRules.canRequestDay(day, today: dayKey(for: habit, sleep: self.habit(habit)?.sleep != nil)) else {
             return .denied(tr("That day can’t be excused."))
         }
-        if dayLockedInGroup(habit: habit, day: day) { return .denied(tr("This day is already locked in the group.")) }
+        if dayLockedInGroup(habit: habit, day: day) { return .denied(tr("This day is already locked in the shared streak.")) }
         return addException(habit: habit, start: day, end: day, reason: reason, note: note, shareNote: shareNote)
     }
 
@@ -857,4 +867,12 @@ final class AppModel: ObservableObject, LocalStore {
     // MARK: Old people-groups (kept only for the migration, plan §6.1)
 
     func group(_ id: FriendGroup.ID) -> FriendGroup? { data.groups.first { $0.id == id } }
+}
+
+/// A lock-guarded copy of the app data (see `AppModel.snapshot`).
+final class DataMirror: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = AppData()
+    func set(_ new: AppData) { lock.lock(); value = new; lock.unlock() }
+    func get() -> AppData { lock.lock(); defer { lock.unlock() }; return value }
 }

@@ -81,7 +81,7 @@ struct UpcomingBreaksList: View {
     private func status(_ s: ExceptionState) -> String {
         switch s {
         case .approved: tr("Approved")
-        case .pending: tr("Waiting for the group")
+        case .pending: tr("Waiting for the others")
         case .declined: tr("Declined")
         }
     }

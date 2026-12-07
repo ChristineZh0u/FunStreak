@@ -50,3 +50,27 @@ final class PersonalPostTests: XCTestCase {
         for n in [0, 1, 8, 29, 31, 99, 364, 366] { XCTAssertFalse(isMagicMilestone(n), "\(n)") }
     }
 }
+
+final class HeroFireTests: XCTestCase {
+    func testACheckInTodayIsNeverADeadOrEmptyFire() {
+        for value in [1, 7, 24, 30, 365] {
+            for done in [true, false] {
+                let m = HeroScene.fireMode(hasHero: true, lit: true, heroDone: done, value: value)
+                XCTAssertTrue(m == .live || m == .magic, "streak \(value) checked in must burn")
+            }
+        }
+        XCTAssertEqual(HeroScene.fireMode(hasHero: false, lit: false, heroDone: false, value: 0), .empty)
+        XCTAssertEqual(HeroScene.fireMode(hasHero: true, lit: false, heroDone: false, value: 24), .smolder)
+        XCTAssertEqual(HeroScene.fireMode(hasHero: true, lit: true, heroDone: true, value: 30), .magic)
+    }
+
+    func testTheMagicToastComesOncePerMilestoneEver() {
+        let d = UserDefaults(suiteName: "magic-\(UUID().uuidString)")!
+        let habit = UUID()
+        XCTAssertTrue(MagicCelebrations.claim(habit: habit, unit: "day", value: 7, defaults: d))
+        XCTAssertFalse(MagicCelebrations.claim(habit: habit, unit: "day", value: 7, defaults: d), "undo then redo")
+        XCTAssertTrue(MagicCelebrations.claim(habit: habit, unit: "day", value: 30, defaults: d))
+        XCTAssertTrue(MagicCelebrations.claim(habit: UUID(), unit: "day", value: 7, defaults: d), "another habit")
+        XCTAssertTrue(MagicCelebrations.claim(habit: habit, unit: "week", value: 7, defaults: d), "weeks are their own milestone")
+    }
+}

@@ -9,6 +9,20 @@ enum FireMode: Equatable {
     case dying(Date)
 }
 
+/// Remembers which milestones already got their toast, so undo, redo or a backfilled day never repeats it.
+enum MagicCelebrations {
+    private static let key = "magicCelebrated"
+    /// True once per (habit, unit, number), ever; marks it as celebrated.
+    static func claim(habit: UUID?, unit: String, value: Int, defaults: UserDefaults = .standard) -> Bool {
+        let id = "\(habit?.uuidString ?? "-")|\(unit)|\(value)"
+        var seen = Set(defaults.stringArray(forKey: key) ?? [])
+        guard !seen.contains(id) else { return false }
+        seen.insert(id)
+        defaults.set(Array(seen), forKey: key)
+        return true
+    }
+}
+
 /// 7, 30, 100, 365 and every further 365 days (or weeks, months, years: the number is what counts).
 func isMagicMilestone(_ n: Int) -> Bool { n == 7 || n == 30 || n == 100 || (n >= 365 && n % 365 == 0) }
 
@@ -20,6 +34,8 @@ struct HeroScene: View {
     let lit: Bool
     /// Someone who never had a streak sees an empty pit.
     let hasHero: Bool
+    /// The hero habit (a milestone toast is shown once per habit and number).
+    var habitID: UUID? = nil
     /// The hero streak: its number, unit, and whether its habit is done today.
     let value: Int
     let unit: TodayViewModel.Unit
@@ -31,8 +47,14 @@ struct HeroScene: View {
     @State private var ready = false
     @State private var toast: String?
     @State private var burst = 0
+    @State private var toastTask: Task<Void, Never>?
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    @State private var onScreen = true
 
-    private var target: FireMode {
+    private var target: FireMode { Self.fireMode(hasHero: hasHero, lit: lit, heroDone: heroDone, value: value) }
+
+    /// Which fire the pit shows. A streak with a check-in today is never a dead or empty fire.
+    static func fireMode(hasHero: Bool, lit: Bool, heroDone: Bool, value: Int) -> FireMode {
         guard hasHero else { return .empty }
         guard lit else { return .smolder }
         return heroDone && isMagicMilestone(value) ? .magic : .live
@@ -89,12 +111,24 @@ struct HeroScene: View {
         .onChange(of: value) { old, new in
             // A lost streak (the number fell) plays the dying fire once, even when the pit was already smouldering.
             if new < old, hasHero, case .smolder = mode { startDying() }
-            if new > old, isMagicMilestone(new), heroDone, lit {
-                let text = tr("\(streakPhrase(new, unit))! Magic fire tonight.")
+            if new > old, isMagicMilestone(new), heroDone, lit,
+               MagicCelebrations.claim(habit: habitID, unit: "\(unit)", value: new) {
+                // "tonight" only from 17:00; earlier in the day it says "today".
+                let phrase = streakPhrase(new, unit)
+                let text = hour >= 17 || hour < 5 ? tr("\(phrase)! Magic fire tonight.") : tr("\(phrase)! Magic fire today.")
                 if !reduceMotion { withAnimation(.easeOut(duration: 0.3)) { toast = text }; burst += 1 } else { toast = text }
                 UIAccessibility.post(notification: .announcement, argument: text)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { withAnimation { toast = nil } }
+                toastTask?.cancel()
+                toastTask = Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(3.2))
+                    if !Task.isCancelled { withAnimation { toast = nil } }
+                }
             }
+        }
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
     }
 
@@ -114,15 +148,19 @@ struct HeroScene: View {
     }
 
     @ViewBuilder private func fire(scale: CGFloat) -> some View {
-        let paused = reduceMotion || phase != .active
+        // Still in Low Power Mode and with Reduce Motion; paused when the app is inactive or Today is not on screen.
+        let paused = reduceMotion || lowPower || phase != .active || !onScreen
+        let still = reduceMotion || lowPower
         switch mode {
         case .empty: Color.clear
         case .live:
-            FireLoop(set: "live", frames: Array(0..<16), fps: 9, still: 5, paused: paused, reduceMotion: reduceMotion).transition(.opacity)
+            FireLoop(set: "live", frames: Array(0..<16), fps: 9, still: 5, paused: paused, reduceMotion: still).transition(.opacity)
         case .magic:
-            FireLoop(set: "magic", frames: Array(0..<16), fps: 9, still: 5, paused: paused, reduceMotion: reduceMotion).transition(.opacity)
+            FireLoop(set: "magic", frames: Array(0..<16), fps: 9, still: 5, paused: paused, reduceMotion: still).transition(.opacity)
         case .smolder:
-            FireLoop(set: "dying", frames: [12, 13, 14, 15, 14, 13], fps: 2.5, still: 15, paused: paused, reduceMotion: reduceMotion).transition(.opacity)
+            FireLoop(set: "dying", frames: [12, 13, 14, 15, 14, 13], fps: 2.5, still: 15, paused: paused, reduceMotion: still).transition(.opacity)
+        case .dying where still:
+            FireFrame(name: FireSprites.name("dying", 15))
         case .dying(let start):
             FireOnce(set: "dying", start: start, paused: paused).transition(.opacity)
         }

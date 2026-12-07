@@ -1123,22 +1123,6 @@
         }
       }
     },
-    "A group can have up to 20 people." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A group can have up to 20 people."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一个小组最多 20 人。"
-          }
-        }
-      }
-    },
     "A missed day is waiting" : {
       "localizations" : {
         "en" : {
@@ -2546,22 +2530,6 @@
         }
       }
     },
-    "Delete group" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete group"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除小组"
-          }
-        }
-      }
-    },
     "Delete shared streak" : {
       "localizations" : {
         "en" : {
@@ -2896,38 +2864,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "为所有人结束"
-          }
-        }
-      }
-    },
-    "End group" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "End group"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "结束小组"
-          }
-        }
-      }
-    },
-    "End the group for everyone? Everyone keeps their own habits. The group and its flame stop." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "End the group for everyone? Everyone keeps their own habits. The group and its flame stop."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要为所有人结束小组吗？大家保留各自的习惯。小组和它的火焰会停止。"
           }
         }
       }
@@ -3992,22 +3928,6 @@
         }
       }
     },
-    "It finishes when you are online. A group you started also waits until its oldest member takes it over." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It finishes when you are online. A group you started also waits until its oldest member takes it over."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "联网后会自动完成。你创建的小组还要等加入最早的成员接手。"
-          }
-        }
-      }
-    },
     "Join" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4234,22 +4154,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "退出“%@”？"
-          }
-        }
-      }
-    },
-    "Leave group?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leave group?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要离开小组吗？"
           }
         }
       }
@@ -5148,22 +5052,6 @@
         }
       }
     },
-    "Only the group owner can invite people." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only the group owner can invite people."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只有小组创建者可以邀请别人。"
-          }
-        }
-      }
-    },
     "Only the owner can do this." : {
       "localizations" : {
         "en" : {
@@ -5768,22 +5656,6 @@
         }
       }
     },
-    "Remove %@ from the group?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove %@ from the group?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要把 %@ 移出小组吗？"
-          }
-        }
-      }
-    },
     "Remove from this phone" : {
       "localizations" : {
         "en" : {
@@ -6187,22 +6059,6 @@
         }
       }
     },
-    "Share this note with the group" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share this note with the group"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "把备注分享给群组"
-          }
-        }
-      }
-    },
     "Shared groups" : {
       "localizations" : {
         "en" : {
@@ -6361,22 +6217,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请在“设置”中登录 iCloud 后再加入共享打卡。"
-          }
-        }
-      }
-    },
-    "Sign in to iCloud in Settings to use groups. Your own habits still work." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in to iCloud in Settings to use groups. Your own habits still work."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在“设置”中登录 iCloud 才能使用小组。你自己的习惯照常可用。"
           }
         }
       }
@@ -6900,22 +6740,6 @@
         }
       }
     },
-    "The group sees only the reason unless you share the note." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The group sees only the reason unless you share the note."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "除非你分享备注，群组只会看到原因。"
-          }
-        }
-      }
-    },
     "The old link stops working. People already in stay in. Anyone still waiting with the old link has to ask again." : {
       "localizations" : {
         "en" : {
@@ -6997,22 +6821,6 @@
         }
       }
     },
-    "They lose access as each person's phone catches up. Their results in this group are deleted." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "They lose access as each person's phone catches up. Their results in this group are deleted."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每个人的手机同步后，对方就会失去访问权限。他们在这个小组里的记录会被删除。"
-          }
-        }
-      }
-    },
     "This break is already over." : {
       "localizations" : {
         "en" : {
@@ -7025,54 +6833,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这次休息已经结束。"
-          }
-        }
-      }
-    },
-    "This day is already locked in the group." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This day is already locked in the group."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这一天在群组中已锁定。"
-          }
-        }
-      }
-    },
-    "This group has ended." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This group has ended."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个小组已结束。"
-          }
-        }
-      }
-    },
-    "This invitation is for someone else. Ask the group owner to invite you." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This invitation is for someone else. Ask the group owner to invite you."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个邀请是发给别人的。请让小组创建者邀请你。"
           }
         }
       }
@@ -7138,22 +6898,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这台 iPhone 没有这个共享打卡的密钥。如果你在另一台 iPhone 上已经退出，请在这里移除；否则请要一个新的邀请链接重新加入。"
-          }
-        }
-      }
-    },
-    "This leaves every group and deletes your shared data from iCloud. Copies other members already have on their phones can stay until their phones sync." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This leaves every group and deletes your shared data from iCloud. Copies other members already have on their phones can stay until their phones sync."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这会离开所有小组，并从 iCloud 删除你的共享数据。其他成员手机上已有的副本，在他们同步前可能仍会保留。"
           }
         }
       }
@@ -7249,7 +6993,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个共享打卡已经结束。"
+            "value" : "这个共享打卡已结束。"
           }
         }
       }
@@ -7738,22 +7482,6 @@
         }
       }
     },
-    "Waiting for the group" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Waiting for the group"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等待群组回复"
-          }
-        }
-      }
-    },
     "Wake time" : {
       "localizations" : {
         "en" : {
@@ -7959,22 +7687,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你已经申请加入这个共享打卡，请等待创建者回复。"
-          }
-        }
-      }
-    },
-    "You are already in this group." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You are already in this group."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你已经在这个小组里了。"
           }
         }
       }
@@ -8245,22 +7957,6 @@
         }
       }
     },
-    "You started this group. The oldest member takes it over." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You started this group. The oldest member takes it over."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你创建了这个小组。最早加入的成员会接手。"
-          }
-        }
-      }
-    },
     "You were away %lld days. Your streak started over." : {
       "localizations" : {
         "en" : {
@@ -8291,22 +7987,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "You were removed from this group." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You were removed from this group."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你已被移出这个小组。"
           }
         }
       }
@@ -8581,22 +8261,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的进度"
-          }
-        }
-      }
-    },
-    "Your results in this group will be deleted. The group keeps only an anonymous record of which days the flame grew." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your results in this group will be deleted. The group keeps only an anonymous record of which days the flame grew."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你在这个小组里的记录会被删除。小组只保留匿名的火焰记录：哪些天火焰增长了。"
           }
         }
       }
@@ -10217,22 +9881,6 @@
         }
       }
     },
-    "Personal photos stay on this iPhone only." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal photos stay on this iPhone only."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "个人照片只保存在这部 iPhone 上。"
-          }
-        }
-      }
-    },
     "Use 1 to 30 characters. \"Me\" can't be used." : {
       "localizations" : {
         "en" : {
@@ -10645,6 +10293,342 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@！今晚是魔法之火。"
+          }
+        }
+      }
+    },
+    "%@! Magic fire today." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@! Magic fire today."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@！今天是魔法之火。"
+          }
+        }
+      }
+    },
+    "Saved on this iPhone only." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved on this iPhone only."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只保存在这部 iPhone 上。"
+          }
+        }
+      }
+    },
+    "Could not save. Tap Retry." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not save. Tap Retry."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能保存。请点“重试”。"
+          }
+        }
+      }
+    },
+    "Personal photos stay on this iPhone and are not in backups. Use Save to Photos to keep them." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal photos stay on this iPhone and are not in backups. Use Save to Photos to keep them."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人照片只保存在这部 iPhone 上，不在备份里。想留住请用“保存到‘照片’”。"
+          }
+        }
+      }
+    },
+    "This shared streak was made with a different iCloud account. Sign back in to that account to use it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This shared streak was made with a different iCloud account. Sign back in to that account to use it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个共享打卡是用另一个 iCloud 账号创建的。请登录那个账号再使用。"
+          }
+        }
+      }
+    },
+    "Leave shared streak?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave shared streak?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要离开这个共享打卡吗？"
+          }
+        }
+      }
+    },
+    "Your results in this shared streak will be deleted. It keeps only an anonymous record of which days the flame grew." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your results in this shared streak will be deleted. It keeps only an anonymous record of which days the flame grew."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你在这个共享打卡里的记录会被删除。它只保留匿名的火焰记录：哪些天火焰增长了。"
+          }
+        }
+      }
+    },
+    "You started this shared streak. The oldest member takes it over." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You started this shared streak. The oldest member takes it over."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你创建了这个共享打卡。最早加入的成员会接手。"
+          }
+        }
+      }
+    },
+    "Remove %@ from the shared streak?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %@ from the shared streak?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要把 %@ 移出这个共享打卡吗？"
+          }
+        }
+      }
+    },
+    "They lose access as each person's phone catches up. Their results in this shared streak are deleted." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They lose access as each person's phone catches up. Their results in this shared streak are deleted."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个人的手机同步后，对方就会失去访问权限。他们在这个共享打卡里的记录会被删除。"
+          }
+        }
+      }
+    },
+    "End shared streak" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End shared streak"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结束共享打卡"
+          }
+        }
+      }
+    },
+    "End the shared streak for everyone? Everyone keeps their own habits. The shared streak and its flame stop." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End the shared streak for everyone? Everyone keeps their own habits. The shared streak and its flame stop."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要为所有人结束这个共享打卡吗？大家保留各自的习惯。共享打卡和它的火焰会停止。"
+          }
+        }
+      }
+    },
+    "This leaves every shared streak and deletes your shared data from iCloud. Copies other members already have on their phones can stay until their phones sync." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This leaves every shared streak and deletes your shared data from iCloud. Copies other members already have on their phones can stay until their phones sync."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这会离开所有共享打卡，并从 iCloud 删除你的共享数据。其他成员手机上已有的副本，在他们同步前可能仍会保留。"
+          }
+        }
+      }
+    },
+    "You were removed from this shared streak." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You were removed from this shared streak."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已被移出这个共享打卡。"
+          }
+        }
+      }
+    },
+    "It finishes when you are online. A shared streak you started also waits until its oldest member takes it over." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It finishes when you are online. A shared streak you started also waits until its oldest member takes it over."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "联网后会自动完成。你创建的共享打卡还要等最早加入的成员接手。"
+          }
+        }
+      }
+    },
+    "This day is already locked in the shared streak." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This day is already locked in the shared streak."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一天在共享打卡中已锁定。"
+          }
+        }
+      }
+    },
+    "Waiting for the others" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for the others"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待其他人"
+          }
+        }
+      }
+    },
+    "Share this note with the people in the shared streak" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share this note with the people in the shared streak"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把备注分享给共享打卡里的人"
+          }
+        }
+      }
+    },
+    "People in the shared streak see only the reason unless you share the note." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "People in the shared streak see only the reason unless you share the note."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "除非你分享备注，共享打卡里的人只会看到原因。"
+          }
+        }
+      }
+    },
+    "This invitation is for someone else. Ask the owner of the shared streak to invite you." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This invitation is for someone else. Ask the owner of the shared streak to invite you."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个邀请是发给别人的。请让共享打卡的创建者邀请你。"
+          }
+        }
+      }
+    },
+    "Sign in to iCloud in Settings to use shared streaks. Your own habits still work." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to iCloud in Settings to use shared streaks. Your own habits still work."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“设置”中登录 iCloud 才能使用共享打卡。你自己的习惯照常可用。"
           }
         }
       }

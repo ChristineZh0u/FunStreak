@@ -2,33 +2,34 @@ import Foundation
 
 /// The confirmation texts for leaving, removing and deleting (plan D4 and §4). Both languages are in Localizable.xcstrings.
 enum SharingTexts {
-    static var leaveTitle: String { tr("Leave group?") }
+    static var otherAccount: String { tr("This shared streak was made with a different iCloud account. Sign back in to that account to use it.") }
+    static var leaveTitle: String { tr("Leave shared streak?") }
     static var leaveMessage: String {
-        tr("Your results in this group will be deleted. The group keeps only an anonymous record of which days the flame grew.")
+        tr("Your results in this shared streak will be deleted. It keeps only an anonymous record of which days the flame grew.")
     }
-    static var leaveOwnerNote: String { tr("You started this group. The oldest member takes it over.") }
+    static var leaveOwnerNote: String { tr("You started this shared streak. The oldest member takes it over.") }
     static var leaveButton: String { tr("Leave") }
 
-    static func removeTitle(_ name: String) -> String { tr("Remove \(name) from the group?") }
+    static func removeTitle(_ name: String) -> String { tr("Remove \(name) from the shared streak?") }
     static var removeMessage: String {
-        tr("They lose access as each person's phone catches up. Their results in this group are deleted.")
+        tr("They lose access as each person's phone catches up. Their results in this shared streak are deleted.")
     }
     static var removeButton: String { tr("Remove") }
     static var removalPending: String { tr("Removal pending") }
 
-    static var endTitle: String { tr("End group") }
-    static var endMessage: String { tr("End the group for everyone? Everyone keeps their own habits. The group and its flame stop.") }
+    static var endTitle: String { tr("End shared streak") }
+    static var endMessage: String { tr("End the shared streak for everyone? Everyone keeps their own habits. The shared streak and its flame stop.") }
 
     static var deleteAllTitle: String { tr("Delete all my shared data") }
     static var deleteAllMessage: String {
-        tr("This leaves every group and deletes your shared data from iCloud. Copies other members already have on their phones can stay until their phones sync.")
+        tr("This leaves every shared streak and deletes your shared data from iCloud. Copies other members already have on their phones can stay until their phones sync.")
     }
 
-    static var removedNotice: String { tr("You were removed from this group.") }
-    static var endedNotice: String { tr("This group has ended.") }
+    static var removedNotice: String { tr("You were removed from this shared streak.") }
+    static var endedNotice: String { tr("This shared streak has ended.") }
     static var forgetButton: String { tr("Remove from this phone") }
 
-    static var deleteTitle: String { tr("Delete group") }
+    static var deleteTitle: String { tr("Delete shared streak") }
 
     // Yes / No confirmations for every destructive group action: one short question naming the group.
     static func deleteQuestion(_ name: String) -> String { tr("Delete “\(name)”?") }
@@ -55,6 +56,6 @@ enum SharingTexts {
     static var legacyFresh: String { tr("Together history with your partners starts fresh on the new sharing. Invite them again.") }
     static var schemaNotReady: String { tr("iCloud setup is not finished for this app version. Please update the app.") }
     static var migrationPendingNote: String {
-        tr("It finishes when you are online. A group you started also waits until its oldest member takes it over.")
+        tr("It finishes when you are online. A shared streak you started also waits until its oldest member takes it over.")
     }
 }

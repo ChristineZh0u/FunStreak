@@ -104,6 +104,7 @@ struct HabitDetailView: View {
     @State private var confirmDelete = false
     @State private var planningBreak = false
     @State private var bounce = 0
+    @State private var confirmUndo = false
 
     private func buttonText(_ habit: Habit, done: Bool) -> String {
         if habit.sleep != nil { return done ? tr("Goodnight!") : tr("Going to bed") }
@@ -129,6 +130,8 @@ struct HabitDetailView: View {
                 Text(verbatim: streakUnitLabel(model.streakPeriod(habitID)))
                     .font(.title3).foregroundStyle(Theme.textSecondary)
                 Button {
+                    // Taking back a check-in that has a photo or a note would delete them too: ask first.
+                    if done && model.hasPostToday(habitID) { confirmUndo = true; return }
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) {
                         model.toggleToday(habit: habitID)
                         bounce += 1
@@ -148,6 +151,12 @@ struct HabitDetailView: View {
                 .scaleEffect(done ? 1.0 : 0.95)
                 .sensoryFeedback(.success, trigger: bounce)
                 .accessibilityLabel(done ? tr("Undo today's check-in") : tr("Check in for today"))
+                .alert(tr("Take back this check-in?"), isPresented: $confirmUndo) {
+                    Button(tr("Take back"), role: .destructive) {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { model.toggleToday(habit: habitID); bounce += 1 }
+                    }
+                    Button(tr("Cancel"), role: .cancel) {}
+                } message: { Text(tr("This also deletes today's photo and note.")) }
                 if let status = model.sleepStatus(habit: habitID) {
                     Text(statusText(status)).font(.callout).multilineTextAlignment(.center).padding(.horizontal)
                 }
@@ -328,7 +337,7 @@ struct PlanBreakSheet: View {
                 Section {
                     TextField(tr("Note (optional)"), text: $note, axis: .vertical)
                         .onChange(of: note) { _, v in if v.count > 80 { note = String(v.prefix(80)) } }
-                    if isShared { Toggle(tr("Share this note with the group"), isOn: $shareNote) }
+                    if isShared { Toggle(tr("Share this note with the people in the shared streak"), isOn: $shareNote) }
                 }
                 .campfireRow()
                 if let message { Section { Text(verbatim: message).foregroundStyle(Theme.warn) }.campfireRow() }

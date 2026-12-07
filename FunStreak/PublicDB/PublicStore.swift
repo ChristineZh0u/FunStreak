@@ -248,7 +248,13 @@ final class CloudKitPublicStore: PublicStore, @unchecked Sendable {
     private let lock = NSLock()
     private var me: UserID?
 
-    init(containerID: String = CloudKitBackend.containerID) { container = CKContainer(identifier: containerID) }
+    init(containerID: String = CloudKitBackend.containerID) {
+        container = CKContainer(identifier: containerID)
+        // A different iCloud account: forget the cached user id so the next call asks again.
+        NotificationCenter.default.addObserver(forName: .CKAccountChanged, object: nil, queue: nil) { [weak self] _ in
+            self?.lock.withLock { self?.me = nil }
+        }
+    }
 
     func currentUser() async throws -> UserID {
         if let known = lock.withLock({ me }) { return known }
