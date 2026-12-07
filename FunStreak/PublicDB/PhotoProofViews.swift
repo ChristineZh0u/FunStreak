@@ -202,7 +202,7 @@ struct PhotoViewer: View {
                     Text(verbatim: note).font(.body).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if image != nil && (revealed || isMine) {
-                    Button { Task { await save() } } label: {
+                    AsyncButton { await save() } label: {
                         Label(saved ? tr("Saved") : tr("Save to Photos"), systemImage: saved ? "checkmark.circle.fill" : "square.and.arrow.down")
                             .frame(maxWidth: .infinity)
                     }

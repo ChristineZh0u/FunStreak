@@ -21,9 +21,21 @@ struct CampfireCard<Content: View>: View {
     }
 }
 
+/// The same press effect for the round and plain buttons that do not use the campfire fill (hearts, check squares).
+struct PressEffectStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
 struct CampfireButtonStyle: ButtonStyle {
     enum Kind { case primary, secondary, destructive }
     var kind: Kind = .primary
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         let fill: Color = switch kind {
@@ -44,6 +56,10 @@ struct CampfireButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity)
             .background(RoundedRectangle(cornerRadius: Theme.Radius.chip).fill(fill))
             .opacity(configuration.isPressed ? 0.8 : 1)
+            // One press effect for every button: a small shrink and a dim (no shrink with Reduce Motion), a light tap on primary ones.
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+            .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, pressed in pressed && kind == .primary }
     }
 }
 

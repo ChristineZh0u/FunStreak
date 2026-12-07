@@ -51,7 +51,11 @@ struct InviteLinkSheet: View {
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
                     if streakID != nil {
                         Button(role: .destructive) { confirmReset = true } label: {
-                            Label(tr("Reset invite link"), systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity)
+                            HStack(spacing: Theme.Space.s) {
+                                if resetting { ProgressView().controlSize(.small).accessibilityHidden(true) }
+                                Label(tr("Reset invite link"), systemImage: "arrow.triangle.2.circlepath")
+                            }
+                            .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.campfireDestructive)
                         .disabled(resetting)
@@ -140,10 +144,11 @@ struct PublicJoinSheet: View {
                 }
                 .campfireRow()
                 Section {
-                    Button(tr("Ask to join")) {
+                    AsyncButton(tr("Ask to join")) {
                         if !model.nameReady { guard model.setDisplayName(name) else { return } }
                         working = true
-                        Task { await model.finishPublicJoin(linking: makeNew ? nil : choice); working = false }
+                        await model.finishPublicJoin(linking: makeNew ? nil : choice)
+                        working = false
                     }
                     .buttonStyle(.campfirePrimary)
                     .disabled(working || !nameOK || (!makeNew && choice == nil))

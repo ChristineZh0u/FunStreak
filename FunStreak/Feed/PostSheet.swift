@@ -129,12 +129,19 @@ struct PostSheet: View {
                     if savedLocal {
                         Button(tr("OK")) { dismiss() }.buttonStyle(.campfirePrimary).accessibilityIdentifier("post-ok")
                     } else {
-                        Button(failed ? tr("Retry") : tr("Post")) { attemptPost() }
+                        Button { attemptPost() } label: {
+                            HStack(spacing: Theme.Space.s) {
+                                if working { ProgressView().controlSize(.small).accessibilityHidden(true) }
+                                Text(failed ? tr("Retry") : tr("Post"))
+                            }
+                        }
                             .buttonStyle(.campfirePrimary)
+                            .accessibilityValue(working ? Text(tr("Sending")) : Text(verbatim: ""))
                             .disabled(empty || working)
                             .accessibilityIdentifier("post-send")
                         Button(tr("Skip")) { dismiss() }
                             .buttonStyle(.campfireSecondary)
+                            .disabled(working)
                             .accessibilityIdentifier("post-skip")
                     }
                 }
@@ -190,6 +197,7 @@ struct PostSheet: View {
             if case .personal(let habit) = target { r = await model.postPersonal(habit: habit, image: imageData, caption: caption) }
             else { r = await model.post(streakID, image: imageData, caption: caption) }
             working = false
+            UIAccessibility.post(notification: .announcement, argument: r == .posted || r == .savedOnPhone ? tr("Done") : tr("Could not send"))
             switch r {
             case .posted: dismiss()
             case .savedOnPhone: savedLocal = true; notice = tr("Saved on this iPhone only.")

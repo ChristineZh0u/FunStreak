@@ -24,6 +24,7 @@ struct SharedStreakDetailView: View {
     @State private var confirmForget = false
     @State private var pollReset = 0
     @State private var renaming = false
+    @State private var checkGate = TapGate()
     @State private var renameDraft = ""
     @State private var renameNotice: String?
     static let pollDelays: [Double] = [30, 120, 300]
@@ -63,6 +64,12 @@ struct SharedStreakDetailView: View {
                 .accessibilityIdentifier("sharing-error")
             }
         }
+        .overlay(alignment: .top) {
+            if model.sharingBusy {
+                ProgressView().controlSize(.small).padding(6).background(Capsule().fill(.thinMaterial)).padding(.top, 6)
+                    .accessibilityLabel(Text(tr("Sending"))).accessibilityIdentifier("sharing-busy")
+            }
+        }
         .onDisappear { model.sharingError = nil }
         // Push can be slow or lost: while this screen is open the model looks again (30 s, then 2 min, then 5 min).
         .task { await model.refreshNotifyStatus() }
@@ -86,7 +93,7 @@ struct SharedStreakDetailView: View {
                         .accessibilityIdentifier("waiting-card")
                     Text(tr("You will get a notification when they answer.")).font(.subheadline).foregroundStyle(Theme.textSecondary)
                     NotifyOffLine()
-                    Button(tr("Check for an answer")) { model.pollRestart(); Task { await model.checkForRequests() } }
+                    AsyncButton(tr("Check for an answer")) { model.pollRestart(); await model.checkForRequests() }
                         .buttonStyle(.campfirePrimary)
                         .accessibilityIdentifier("check-answer")
                     if let c = pub.requestCheck {
@@ -160,6 +167,7 @@ struct SharedStreakDetailView: View {
                             Spacer()
                             let doneToday = model.isCheckedInToday(habit: mine.habitID, member: AppData.meID)
                             Button(doneToday ? tr("Completed") : tr("Complete")) {
+                                guard checkGate.accept() else { return }
                                 if doneToday && model.hasPostToday(mine.habitID) { undoHabit = mine.habitID; confirmUndo = true } else { model.toggleToday(habit: mine.habitID) }
                             }
                                 .buttonStyle(doneToday ? .campfireSecondary : .campfirePrimary)
@@ -252,7 +260,7 @@ struct SharedStreakDetailView: View {
                 }
                 if let pub = s.pub, pub.isOwner, pub.joinState == .joined {
                     block(tr("Requests")) {
-                        Button(tr("Check for requests")) { Task { await model.checkForRequests() } }
+                        AsyncButton(tr("Check for requests")) { model.pollRestart(); await model.checkForRequests() }
                             .buttonStyle(.campfireSecondary)
                             .accessibilityIdentifier("check-requests")
                         if let c = pub.requestCheck { Text(verbatim: requestCheckSummary(c)).font(.caption).foregroundStyle(c.error == nil && c.push == nil ? Theme.textSecondary : Theme.warn) }
@@ -260,7 +268,7 @@ struct SharedStreakDetailView: View {
                 }
                 if let pub = s.pub, !pub.isOwner, pub.joinState == .requested {
                     block(tr("Your request")) {
-                        Button(tr("Check for an answer")) { Task { await model.checkForRequests() } }
+                        AsyncButton(tr("Check for an answer")) { model.pollRestart(); await model.checkForRequests() }
                             .buttonStyle(.campfireSecondary)
                         if let c = pub.requestCheck { Text(verbatim: requestCheckSummary(c)).font(.caption).foregroundStyle(c.error == nil ? Theme.textSecondary : Theme.warn) }
                     }

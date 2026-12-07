@@ -105,6 +105,7 @@ struct HabitDetailView: View {
     @State private var planningBreak = false
     @State private var bounce = 0
     @State private var confirmUndo = false
+    @State private var tapGate = TapGate()
 
     private func buttonText(_ habit: Habit, done: Bool) -> String {
         if habit.sleep != nil { return done ? tr("Goodnight!") : tr("Going to bed") }
@@ -130,6 +131,7 @@ struct HabitDetailView: View {
                 Text(verbatim: streakUnitLabel(model.streakPeriod(habitID)))
                     .font(.title3).foregroundStyle(Theme.textSecondary)
                 Button {
+                    guard tapGate.accept() else { return }                 // a double tap must not undo the check-in
                     // Taking back a check-in that has a photo or a note would delete them too: ask first.
                     if done && model.hasPostToday(habitID) { confirmUndo = true; return }
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) {

@@ -126,14 +126,12 @@ struct PersonalPostViewer: View {
                 else if post.hasImage { ProgressView().frame(maxHeight: .infinity) }
                 if let note = post.caption { Text(verbatim: note).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading) }
                 Label(tr("Only you. It stays on this iPhone."), systemImage: "lock.fill").font(.footnote).foregroundStyle(Theme.textSecondary)
-                Button {
-                    Task {
-                        guard let data = model.personalImageData(post) else { failed = true; return }
-                        switch await model.saveToPhotos(data) {
-                        case .saved: saved = true
-                        case .denied: denied = true
-                        case .failed: failed = true
-                        }
+                AsyncButton {
+                    guard let data = model.personalImageData(post) else { failed = true; return }
+                    switch await model.saveToPhotos(data) {
+                    case .saved: saved = true
+                    case .denied: denied = true
+                    case .failed: failed = true
                     }
                 } label: {
                     Label(saved ? tr("Saved") : tr("Save to Photos"), systemImage: saved ? "checkmark.circle.fill" : "square.and.arrow.down").frame(maxWidth: .infinity)

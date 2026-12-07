@@ -124,6 +124,7 @@ struct FeedView: View {
 
 /// One item. The whole card is one accessibility element with a full sentence.
 struct FeedCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var model: AppModel
     let item: FeedItem
     @State private var showLikes = false
@@ -200,11 +201,12 @@ struct FeedCard: View {
         return HStack(spacing: Theme.Space.s) {
             Button { if let why = model.socialBlock(item) { tip = why } else { model.toggleLike(item) } } label: {
                 Image(systemName: mine ? "heart.fill" : "heart").font(.title3)
+                    .symbolEffect(.bounce, value: reduceMotion ? false : mine)
                     .foregroundStyle(mine ? Theme.warn : Theme.textSecondary)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressEffectStyle())
             .sensoryFeedback(.selection, trigger: mine)
             .accessibilityLabel(Text(mine ? tr("Unlike") : tr("Like")))
             .accessibilityValue(Text(verbatim: FeedText.likes(count)))

@@ -67,7 +67,7 @@ extension AppModel {
         await run.value
     }
 
-    /// My heart on an item: shown at once, sent 2 s later (taps in between are one save).
+    /// My heart on an item: shown at once, sent 0.5 s after the last tap (taps in between are one save).
     @MainActor
     func toggleLike(_ item: FeedItem) {
         guard let ps = publicSync else { return }
@@ -75,7 +75,7 @@ extension AppModel {
         ps.toggleLike(item.streakID, item: item.id, itemDay: item.day)
         likeSaveTask?.cancel()
         likeSaveTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .milliseconds(500))      // the last tap wins: one write
             guard !Task.isCancelled, let self, let ps = self.publicSync else { return }
             for s in self.data.sharedStreaks where s.pub?.reactPending == true {
                 await self.withSharingGate { try? await ps.saveReactions(s.id) }

@@ -33,6 +33,7 @@ struct TodayHabitCard: View {
     let reduceMotion: Bool
     @State private var bounce = 0
     @State private var confirmUndo = false
+    @State private var tapGate = TapGate()
 
     private var done: Bool { card.completion == .complete || card.completion == .sleepPending }
     /// The square's state: for a period habit, today's tick; otherwise done today.
@@ -66,7 +67,7 @@ struct TodayHabitCard: View {
         .padding(12)
         .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(done ? Color("DoneRow") : Color("CreamRow")))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).stroke(card.atRisk ? Color("FlameOrange").opacity(0.8) : .clear, lineWidth: 1.5))
-        .sensoryFeedback(.success, trigger: bounce)
+        .sensoryFeedback(.success, trigger: bounce) { _, _ in ticked }
         .alert(tr("Take back this check-in?"), isPresented: $confirmUndo) {
             Button(tr("Take back"), role: .destructive) { toggle() }
             Button(tr("Cancel"), role: .cancel) {}
@@ -150,18 +151,21 @@ struct TodayHabitCard: View {
                         .fill(ticked ? Color("WarmGreen") : .clear)
                     RoundedRectangle(cornerRadius: Theme.Radius.chip)
                         .stroke(ticked ? Color("WarmGreen") : Color("WarmSecondary"), lineWidth: 2)
-                    if ticked { Image(systemName: "checkmark").font(.title3.weight(.bold)).foregroundStyle(.white) }
+                    if ticked { Image(systemName: "checkmark").font(.title3.weight(.bold)).foregroundStyle(.white).transition(reduceMotion ? .identity : .scale.combined(with: .opacity)) }
                 }
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
+                .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6), value: ticked)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressEffectStyle())
             .accessibilityLabel(ticked ? tr("Completed") : tr("Complete"))
             .accessibilityValue(Text(verbatim: card.name))
         }
     }
 
     private func check() {
+        // A second tap right after the first must not undo it.
+        guard tapGate.accept() else { return }
         // Taking back a check-in that has a photo or a note would delete them too: ask first (review 1.9).
         if ticked && model.hasPostToday(card.id) { confirmUndo = true; return }
         toggle()
