@@ -12,6 +12,7 @@ func togetherPhrase(_ value: Int, _ unit: TodayViewModel.Unit) -> String {
 
 /// One shared streak on Today: something we are building together. No ranking, no medals.
 struct SharedStreakCardView: View {
+    @EnvironmentObject private var model: AppModel
     let card: TodayViewModel.SharedCard
     /// My linked habit was deleted: say so (relink or leave on the detail screen).
     var myHabitMissing = false
