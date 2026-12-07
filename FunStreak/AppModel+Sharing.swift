@@ -55,7 +55,7 @@ extension AppModel {
     func startSharing() {
         if let publicStore {
             publicSync = PublicStreakSync(store: publicStore, local: self, keys: keyStore, now: { [weak self] in self?.currentTime ?? Date() },
-                                          timeZone: Calendar.current.timeZone, displayName: { [weak self] in self?.sendName ?? "Someone" })
+                                          timeZone: TimeZone.autoupdatingCurrent, displayName: { [weak self] in self?.sendName ?? "Someone" })
             publicSync?.feedMarks = { [weak self] habit in self?.feedMarks(habit: habit) }
             publicSync?.nameReady = { [weak self] in self?.nameReady ?? false }
             // Only with the real public store (never in tests or -noCloud runs).
@@ -192,7 +192,10 @@ extension AppModel {
     /// database for this app. My habits and their history stay.
     @MainActor
     func deleteAllSharedData() async {
-        if let ps = publicSync { await withSharingGate { try? await ps.deleteAllMyData() } }
+        if let ps = publicSync {
+            // Say so when something could not be deleted yet (it was silent before, review 1.17).
+            do { try await withSharingGate { try await ps.deleteAllMyData() }; sharingError = nil } catch { sharingError = Self.message(for: error) }
+        }
         guard let backend else { return }
         await withSharingGate {
             for z in (try? await backend.ownedZones()) ?? [] { try? await backend.deleteZone(z) }

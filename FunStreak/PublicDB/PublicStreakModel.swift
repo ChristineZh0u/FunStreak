@@ -101,6 +101,8 @@ struct PublicShare: Codable, Hashable {
     /// Join notifications (docs/NOTIFY_JOIN_PLAN.md): owner: the tag join requests are saved under (kept, because a link reset
     /// changes it and the keys may be gone at clean-up) and the names of the answer records I wrote; joiner: my two answer tags.
     var requestTag: String? = nil
+    /// Joiner: the sealed request that has not been sent yet (saved before sending, so a kill cannot lose the keys).
+    var pendingRequest: Data? = nil
     var answerRecords: [String] = []
     var answerTags: [String] = []
     /// Feed comments: my comments (the source of truth on this phone), my comments record, its generation, unsent changes.
@@ -131,7 +133,7 @@ struct PublicShare: Codable, Hashable {
              hubNames, hubClosedAt, nextHubName, generationMovedAt, myPhotos, leftAt, endedAt,
              hubMissingSince, replacedCheckedAt, requestsFlooded, requestedAt, inviteMissingSince, requestCheck,
              myLikes, reactRecordName, reactGen, reactPending, myComments, commentRecordName, commentGen, commentPending,
-             requestTag, answerRecords, answerTags
+             requestTag, answerRecords, answerTags, pendingRequest
     }
 
     /// Fields added after the first public-DB build are optional in the file, so an older copy still loads.
@@ -176,6 +178,7 @@ struct PublicShare: Codable, Hashable {
         commentGen = try? c.decodeIfPresent(Int.self, forKey: .commentGen)
         commentPending = (try? c.decodeIfPresent(Bool.self, forKey: .commentPending)) ?? false
         requestTag = try? c.decodeIfPresent(String.self, forKey: .requestTag)
+        pendingRequest = try? c.decodeIfPresent(Data.self, forKey: .pendingRequest)
         answerRecords = (try? c.decodeIfPresent([String].self, forKey: .answerRecords)) ?? []
         answerTags = (try? c.decodeIfPresent([String].self, forKey: .answerTags)) ?? []
     }

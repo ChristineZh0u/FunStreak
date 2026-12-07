@@ -1230,7 +1230,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一个共同打卡最多 9 人。"
+            "value" : "一个共享打卡最多 9 人。"
           }
         }
       }
@@ -2379,7 +2379,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "创建共同打卡"
+            "value" : "创建共享打卡"
           }
         }
       }
@@ -2573,7 +2573,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "删除共同打卡"
+            "value" : "删除共享打卡"
           }
         }
       }
@@ -3560,7 +3560,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收到了共同打卡的邀请？粘贴整条消息或链接即可。"
+            "value" : "收到了共享打卡的邀请？粘贴整条消息或链接即可。"
           }
         }
       }
@@ -3644,7 +3644,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "小组现在变成了共同打卡"
+            "value" : "小组现在变成了共享打卡"
           }
         }
       }
@@ -4025,22 +4025,6 @@
         }
       }
     },
-    "Join my shared streak “%@” on Fun Streak. Open this link on your iPhone: %@  Don't have the app yet? Ask me for the TestFlight invite." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Join my shared streak “%@” on Fun Streak. Open this link on your iPhone: %@  Don't have the app yet? Ask me for the TestFlight invite."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "来和我一起在 Fun Streak 上做共同打卡“%@”吧。在 iPhone 上打开这个链接：%@  还没有这个 App？问我要 TestFlight 邀请。"
-          }
-        }
-      }
-    },
     "Join?" : {
       "localizations" : {
         "en" : {
@@ -4281,7 +4265,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "退出共同打卡"
+            "value" : "退出共享打卡"
           }
         }
       }
@@ -4687,7 +4671,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新的共同打卡"
+            "value" : "新的共享打卡"
           }
         }
       }
@@ -5142,7 +5126,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只有这个共同打卡里的人可以添加照片。"
+            "value" : "只有这个共享打卡里的人可以添加照片。"
           }
         }
       }
@@ -6133,7 +6117,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查看全部共同打卡"
+            "value" : "查看全部共享打卡"
           }
         }
       }
@@ -6230,7 +6214,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享小组"
+            "value" : "共享打卡"
           }
         }
       }
@@ -6246,7 +6230,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共同打卡"
+            "value" : "共享打卡"
           }
         }
       }
@@ -6262,7 +6246,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共同打卡"
+            "value" : "共享打卡"
           }
         }
       }
@@ -6278,7 +6262,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共同打卡适用于每天、每周几、每隔几天或每周几次的习惯，不适用于睡眠习惯。"
+            "value" : "共享打卡适用于每天、每周几、每隔几天或每周几次的习惯，不适用于睡眠习惯。"
           }
         }
       }
@@ -6376,7 +6360,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在“设置”中登录 iCloud 后再加入共同打卡。"
+            "value" : "请在“设置”中登录 iCloud 后再加入共享打卡。"
           }
         }
       }
@@ -7137,7 +7121,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这台 iPhone 没有这个共同打卡的密钥。请要一个新的邀请链接重新加入。"
+            "value" : "这台 iPhone 没有这个共享打卡的密钥。请要一个新的邀请链接重新加入。"
           }
         }
       }
@@ -7153,7 +7137,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这台 iPhone 没有这个共同打卡的密钥。如果你在另一台 iPhone 上已经退出，请在这里移除；否则请要一个新的邀请链接重新加入。"
+            "value" : "这台 iPhone 没有这个共享打卡的密钥。如果你在另一台 iPhone 上已经退出，请在这里移除；否则请要一个新的邀请链接重新加入。"
           }
         }
       }
@@ -7265,7 +7249,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个共同打卡已结束。"
+            "value" : "这个共享打卡已经结束。"
           }
         }
       }
@@ -7570,7 +7554,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请更新应用以查看这个共同打卡。"
+            "value" : "请更新应用以查看这个共享打卡。"
           }
         }
       }
@@ -7974,7 +7958,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你已经申请加入这个共同打卡，请等待创建者回复。"
+            "value" : "你已经申请加入这个共享打卡，请等待创建者回复。"
           }
         }
       }
@@ -8006,7 +7990,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你已经在这个共同打卡里了。"
+            "value" : "你已经在这个共享打卡里了。"
           }
         }
       }
@@ -8054,7 +8038,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你在任何共同打卡里都不会看到他们的照片。"
+            "value" : "你在任何共享打卡里都不会看到他们的照片。"
           }
         }
       }
@@ -8338,7 +8322,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你已被移出这个共同打卡。你自己的习惯和连续记录都保留。"
+            "value" : "你已被移出这个共享打卡。你自己的习惯和连续记录都保留。"
           }
         }
       }
@@ -8354,7 +8338,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在这台手机上，你将不会在任何共同打卡里看到对方的照片。"
+            "value" : "在这台手机上，你将不会在任何共享打卡里看到对方的照片。"
           }
         }
       }
@@ -8435,7 +8419,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你用于这个共同打卡的习惯已删除。请换一个习惯，或退出。"
+            "value" : "你用于这个共享打卡的习惯已删除。请换一个习惯，或退出。"
           }
         }
       }
@@ -9177,22 +9161,6 @@
         }
       }
     },
-    "Group rules" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Group rules"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共享打卡规则"
-          }
-        }
-      }
-    },
     "Hidden comment" : {
       "localizations" : {
         "en" : {
@@ -9348,7 +9316,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "还没有共同打卡"
+            "value" : "还没有共享打卡"
           }
         }
       }
@@ -9700,7 +9668,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "伙伴们的动态会显示在这里。在“今天”页面点 + 创建一个共同打卡。"
+            "value" : "伙伴们的动态会显示在这里。在“今天”页面点 + 创建一个共享打卡。"
           }
         }
       }
@@ -10213,6 +10181,470 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@（你）"
+          }
+        }
+      }
+    },
+    "Dismiss" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        }
+      }
+    },
+    "Ask for a photo after check-in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask for a photo after check-in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打卡后询问是否加照片"
+          }
+        }
+      }
+    },
+    "Personal photos stay on this iPhone only." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal photos stay on this iPhone only."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人照片只保存在这部 iPhone 上。"
+          }
+        }
+      }
+    },
+    "Use 1 to 30 characters. \"Me\" can't be used." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use 1 to 30 characters. \"Me\" can't be used."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请用 1 到 30 个字符，不能用“我”或“Me”。"
+          }
+        }
+      }
+    },
+    "Your name in shared streaks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your name in shared streaks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你在共享打卡里的名字"
+          }
+        }
+      }
+    },
+    "Shown to the people in your shared streaks. Names already shared keep the old name." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shown to the people in your shared streaks. Names already shared keep the old name."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享打卡里的人会看到这个名字。已经共享出去的名字不会改变。"
+          }
+        }
+      }
+    },
+    "Only you see this. It stays on this iPhone. You can skip it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only you see this. It stays on this iPhone. You can skip it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有你能看到，只保存在这部 iPhone 上。你也可以跳过。"
+          }
+        }
+      }
+    },
+    "Only you" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only you"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅自己可见"
+          }
+        }
+      }
+    },
+    "Only you. It stays on this iPhone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only you. It stays on this iPhone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅自己可见，只保存在这部 iPhone 上。"
+          }
+        }
+      }
+    },
+    "Retry" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
+          }
+        }
+      }
+    },
+    "Could not send. It is saved and sends by itself when you are online, or tap Retry." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not send. It is saved and sends by itself when you are online, or tap Retry."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能发出去。已经保存，联网后会自动发送，也可以点“重试”。"
+          }
+        }
+      }
+    },
+    "Your shared streaks' activity shows up here, and so do your own photos and notes (only you see those). Make a shared streak on Today with +." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your shared streaks' activity shows up here, and so do your own photos and notes (only you see those). Make a shared streak on Today with +."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享打卡的动态会出现在这里，你自己的照片和留言也会出现（只有你能看到）。在“今天”点 + 新建共享打卡。"
+          }
+        }
+      }
+    },
+    "Waiting for %@ to say yes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for %@ to say yes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等 %@ 回复。"
+          }
+        }
+      }
+    },
+    "You will get a notification when they answer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You will get a notification when they answer."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对方回复后你会收到通知。"
+          }
+        }
+      }
+    },
+    "Cancel request" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel request"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消请求"
+          }
+        }
+      }
+    },
+    "Checked %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次检查：%@"
+          }
+        }
+      }
+    },
+    "Could not check. Pull down to try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not check. Pull down to try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能检查。下拉再试一次。"
+          }
+        }
+      }
+    },
+    "Join my shared streak “%@” on Fun Streak. Open this link on your iPhone: %@  Don't have the app yet? Get Fun Streak: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join my shared streak “%@” on Fun Streak. Open this link on your iPhone: %@  Don't have the app yet? Get Fun Streak: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入我的共享打卡“%@”。在你的 iPhone 上打开这个链接：%@  还没有这个应用？趣味打卡下载页：%@"
+          }
+        }
+      }
+    },
+    "Take back this check-in?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take back this check-in?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤销这次打卡？"
+          }
+        }
+      }
+    },
+    "Take back" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤销"
+          }
+        }
+      }
+    },
+    "This also deletes today's photo and note." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This also deletes today's photo and note."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天的照片和留言也会一起删除。"
+          }
+        }
+      }
+    },
+    "This streak was made with an older version. Make a new shared streak to use likes and comments." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This streak was made with an older version. Make a new shared streak to use likes and comments."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个打卡是用旧版本创建的。请新建一个共享打卡，才能使用点赞和评论。"
+          }
+        }
+      }
+    },
+    "You can like and comment after the owner lets you in." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can like and comment after the owner lets you in."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建者同意你加入后，才能点赞和评论。"
+          }
+        }
+      }
+    },
+    "You were taken out of this shared streak." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You were taken out of this shared streak."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已被移出这个共享打卡。"
+          }
+        }
+      }
+    },
+    "You are not in this shared streak." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are not in this shared streak."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你不在这个共享打卡里。"
+          }
+        }
+      }
+    },
+    "Likes and comments need iCloud. Sign in to iCloud in Settings." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Likes and comments need iCloud. Sign in to iCloud in Settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点赞和评论需要 iCloud。请在“设置”里登录 iCloud。"
+          }
+        }
+      }
+    },
+    "Could not save on this iPhone. Free up space; it tries again with your next change." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not save on this iPhone. Free up space; it tries again with your next change."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能保存到这部 iPhone。请腾出空间，下次改动时会再试。"
+          }
+        }
+      }
+    },
+    "Shared streak rules" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared streak rules"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享打卡规则"
+          }
+        }
+      }
+    },
+    "%@! Magic fire tonight." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@! Magic fire tonight."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@！今晚是魔法之火。"
           }
         }
       }

@@ -19,6 +19,7 @@ extension AppModel {
     func addPhoto(_ id: UUID, data: Data) async -> Bool {
         guard let ps = publicSync else { return false }
         do {
+            try await ensurePublic(id)
             try await withSharingGate { try await ps.addPhoto(id, image: data) }
             sharingError = nil
             return true
@@ -34,11 +35,14 @@ extension AppModel {
     }
 
     /// Why photos and notes cannot be used on a streak right now (shown as a plain line, never silence).
-    enum PostBlock: Equatable { case noICloud, oldStreak, notShared }
+    enum PostBlock: Equatable { case noICloud, oldStreak }
+
+    /// A streak that was never invited to has no public side yet: the first post puts it there (owner alone is fine).
+    func isLocalOnly(_ s: SharedStreak) -> Bool { s.pub == nil && s.cloud == nil && s.legacyFresh != true }
 
     func postBlock(_ s: SharedStreak) -> PostBlock? {
-        if s.pub == nil { return (s.cloud != nil || s.legacyFresh == true) ? .oldStreak : .notShared }
-        guard s.pub?.joinState == .joined else { return nil }
+        if s.pub == nil && !isLocalOnly(s) { return .oldStreak }
+        if s.pub != nil && s.pub?.joinState != .joined { return nil }
         if publicSync == nil || [.noAccount, .restricted, .unavailable].contains(cloudStatus) { return .noICloud }
         return nil
     }
@@ -47,11 +51,17 @@ extension AppModel {
         switch b {
         case .noICloud: tr("Photos and notes need iCloud. Sign in to iCloud in Settings.")
         case .oldStreak: tr("This streak was made with an older version. Make a new shared streak to use photos and notes.")
-        case .notShared: tr("Photos and notes work once you invite someone to this streak.")
         }
     }
 
-    enum PostResult: Equatable { case posted, filtered, notAnImage, notSentYet, notMember }
+    enum PostResult: Equatable { case posted, filtered, notAnImage, notSentYet, notMember, needsName }
+
+    /// Puts a never-shared streak on the public side before its first post. Throws `nameRequired` without a valid name.
+    @MainActor
+    private func ensurePublic(_ id: UUID) async throws {
+        guard let s = sharedStreak(id), s.pub == nil, isLocalOnly(s), let ps = publicSync else { return }
+        try await withSharingGate { try await ps.share(id) }
+    }
 
     /// Today's post for a shared streak: a photo, a short note (at most 140 characters) or both. `image` nil keeps today's photo;
     /// `caption` is the note as it should be afterwards. The word filter applies like it does to comments.
@@ -61,10 +71,12 @@ extension AppModel {
         let note = PublicStreakSync.cleanCaption(caption)
         if let note, CommentFilter.blocks(note) { return .filtered }
         do {
+            try await ensurePublic(id)
             try await withSharingGate { try await ps.post(id, image: image, caption: note) }
             sharingError = nil
             objectWillChange.send()
             return .posted
+        } catch PublicSyncError.nameRequired { return .needsName
         } catch PhotoPrep.PrepError.notAnImage { return .notAnImage
         } catch PhotoPrep.PrepError.tooBig { return .notAnImage
         } catch PublicSyncError.notMember { return .notMember
@@ -75,6 +87,12 @@ extension AppModel {
     }
 
     func visiblePhotos(_ s: SharedStreak) -> [SharedPhoto] { publicSync?.visiblePhotos(s.id) ?? [] }
+
+    /// Does today's check-in on this habit carry a photo or a note? (Taking it back would delete them.)
+    func hasPostToday(_ habit: Habit.ID) -> Bool {
+        if let s = sharedStreak(linkedTo: habit) { return todayPost(s, user: s.pub?.myUserID) != nil }
+        return todayPersonal(habit) != nil
+    }
 
     /// Today's post (photo, note or both) of one person in this streak, if any.
     func todayPost(_ s: SharedStreak, user: UserID?) -> SharedPhoto? {

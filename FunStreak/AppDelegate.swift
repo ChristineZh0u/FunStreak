@@ -33,6 +33,17 @@ final class ShareSceneDelegate: NSObject, UIWindowSceneDelegate {
     }
 }
 
+/// Calls a push's completion handler exactly once, from whoever finishes first (the sync, or the timeout).
+final class OnceCompletion {
+    private var handler: ((UIBackgroundFetchResult) -> Void)?
+    private let lock = NSLock()
+    init(_ handler: @escaping (UIBackgroundFetchResult) -> Void) { self.handler = handler }
+    func finish(_ result: UIBackgroundFetchResult) {
+        lock.lock(); let h = handler; handler = nil; lock.unlock()
+        h?(result)
+    }
+}
+
 /// A tapped visible push (join request or answer), kept until the app can open the group (a cold-launch tap arrives before the UI exists).
 /// Same idea as `ShareLinkInbox`.
 final class NotifyRouter {
@@ -78,8 +89,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         #endif
         let sid = note?.subscriptionID ?? ""
         guard sid.hasPrefix("ss-") || PushAlert.idPrefixes.contains(where: { sid.hasPrefix($0) }) else { completionHandler(.noData); return }
-        NotificationCenter.default.post(name: .publicStreakPush, object: nil)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { completionHandler(.newData) }   // time for the sync to run
+        // The handler runs as soon as the sync is done (the app reports back), at the latest after 25 s: no fixed 20 s wait on
+        // every push, which used up the background budget (review 1.10).
+        let once = OnceCompletion(completionHandler)
+        NotificationCenter.default.post(name: .publicStreakPush, object: once)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { once.finish(.newData) }
     }
 }
 

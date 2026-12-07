@@ -18,6 +18,9 @@ struct TodayView: View {
     @State private var showingCalendar = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var scenePhase
+    /// Bumped every minute and when the app returns, so the time-of-day scene follows the clock.
+    @State private var clockTick = 0
 
     private var vm: TodayViewModel { TodayViewModel(model) }
 
@@ -69,6 +72,8 @@ struct TodayView: View {
             }
             // An accepted invitation (also on a cold launch) opens its group here.
             .onAppear(perform: openPendingShared)
+            .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in clockTick += 1 }
+            .onChange(of: scenePhase) { _, p in if p == .active { clockTick += 1 } }
             .onChange(of: model.openSharedID) { _, _ in openPendingShared() }
             .sheet(isPresented: $showingCalendar) {
                 NavigationStack {
@@ -84,9 +89,18 @@ struct TodayView: View {
 
     // MARK: Header
 
+    private var heroScene: some View {
+        let _ = clockTick                      // re-read the clock each minute
+        let c = vm.todayCounts
+        var value: (Int, TodayViewModel.Unit, Bool)?
+        if case .streak(_, _, _, let v, let u, _, let f) = vm.hero { value = (v, u, f == .done) }
+        return HeroScene(hour: vm.hour, allDone: c.habits > 0 && c.toGo == 0, lit: c.habits > c.toGo, hasHero: value != nil,
+                         value: value?.0 ?? 0, unit: value?.1 ?? .day, heroDone: value?.2 ?? false, reduceMotion: reduceMotion)
+    }
+
     private func header(top: CGFloat, height: CGFloat) -> some View {
         ZStack(alignment: .top) {
-            CampfireScene(hour: vm.hour)
+            heroScene
             // The grass fades into the page, so the sheet sits on a soft edge.
             LinearGradient(colors: [.clear, Color("PageBackground")], startPoint: .init(x: 0.5, y: 0.82), endPoint: .bottom)
             VStack(alignment: .leading, spacing: 12) {

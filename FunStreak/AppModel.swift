@@ -39,6 +39,13 @@ final class AppModel: ObservableObject, LocalStore {
     @Published var notificationsOff = false
     /// After a check-in on a habit linked to a shared streak: the optional "photo or a few words" sheet.
     @Published var postPrompt: PostPrompt?
+    /// The last save to disk failed (shown as one line on Today).
+    @Published var saveFailed = false
+    /// Personal-habit posts (local files only) and their index.
+    var personalStore = PersonalPostStore()
+    @Published var personalIndex: [PersonalPost] = []
+    /// Settings: "Ask for a photo after check-in" (on by default).
+    var askForPhoto: Bool { UserDefaults.standard.object(forKey: "askForPhoto") as? Bool ?? true }
     var syncTask: Task<Void, Never>?
     var updatesTask: Task<Void, Never>?
     var lastSyncAt: Date?
@@ -71,6 +78,7 @@ final class AppModel: ObservableObject, LocalStore {
         }
         refresh()
         startSharing()
+        personalIndex = personalStore.all()
     }
 
     /// True when the on-disk data could not be read. While set, nothing is saved, so the real file is never clobbered.
@@ -79,7 +87,8 @@ final class AppModel: ObservableObject, LocalStore {
     func commit(_ change: (inout AppData) -> Void) {
         change(&data)
         guard !loadFailed else { return }
-        try? repository.save(data)
+        // A failed save (disk full, file protection) is no longer silent: one line says so, and the next change tries again.
+        do { try repository.save(data); if saveFailed { saveFailed = false } } catch { if !saveFailed { saveFailed = true } }
     }
 
     /// Like `commit`, but the change only reaches memory once it is on disk; a failed save throws and changes nothing.
@@ -161,6 +170,8 @@ final class AppModel: ObservableObject, LocalStore {
         }
         screenTime.stopMonitoring(habitID: id)
         SelectionStore.remove(id)
+        personalStore.deleteAll(habit: id)                      // its personal photos and notes go with it
+        reloadPersonal()
     }
 
     func habit(_ id: Habit.ID) -> Habit? { data.habits.first { $0.id == id } }
@@ -390,14 +401,21 @@ final class AppModel: ObservableObject, LocalStore {
         if !isUndo, let shared {
             if let block = postBlock(shared) {
                 // Never silent when photos and notes cannot be used: say why, once a day per streak (the streak screen always shows it).
-                if block != .notShared, UserDefaults.standard.string(forKey: "postBlockShown.\(shared.id)") != "\(todayKey)" {
+                if askForPhoto, UserDefaults.standard.string(forKey: "postBlockShown.\(shared.id)") != "\(todayKey)" {
                     UserDefaults.standard.set("\(todayKey)", forKey: "postBlockShown.\(shared.id)")
                     postPrompt = PostPrompt(id: shared.id, block: block)
                 }
-            } else if shared.pub?.joinState == .joined, publicSync != nil, todayPost(shared, user: shared.pub?.myUserID) == nil {
+            } else if askForPhoto, (shared.pub?.joinState == .joined || isLocalOnly(shared)), publicSync != nil,
+                      todayPost(shared, user: shared.pub?.myUserID) == nil {
                 postPrompt = PostPrompt(id: shared.id)
             }
         }
+        // A personal habit (not in a shared streak): the same optional sheet, stored on this iPhone only. Not for sleep habits.
+        if !isUndo, shared == nil, askForPhoto, self.habit(habit)?.sleep == nil, todayPersonal(habit) == nil,
+           !(ProcessInfo.processInfo.arguments.contains("-uiTestSeed") && !ProcessInfo.processInfo.arguments.contains("-postPrompt")) {
+            postPrompt = PostPrompt(id: habit, habit: habit)
+        }
+        if isUndo, shared == nil { deletePersonal(habit: habit, day: day) }     // taking the check-in back deletes its personal post
         // Taking a check-in back takes its photo back too (the record is deleted, not left on the server).
         if isUndo, let shared, let ps = publicSync {
             Task { @MainActor [weak self] in await self?.withSharingGate { await ps.removePhoto(shared.id, day: day) } }

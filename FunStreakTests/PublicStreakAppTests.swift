@@ -23,7 +23,8 @@ final class PublicStreakAppTests: XCTestCase {
         XCTAssertTrue(text.contains(link.url.absoluteString))
         XCTAssertTrue(text.contains("读书"))
         XCTAssertEqual(JoinLink.parse(text: text), link, "pasting the whole message works")
-        XCTAssertFalse(text.contains("https://"), "D2: funstreak:// only")
+        XCTAssertTrue(text.contains(AppModel.appPageURL), "a friend without the app gets the app page")
+        XCTAssertEqual(text.components(separatedBy: "https://").count, 2, "the app page is the only https link; the join link is funstreak://")
     }
 
     func testInviteAskYesAndBothPhonesAgree() async throws {

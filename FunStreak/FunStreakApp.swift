@@ -87,11 +87,29 @@ struct RootView: View {
             else if url.scheme == "https", url.host?.hasSuffix("icloud.com") == true { Task { await model.acceptInvite(url: url) } }
         }
         .environment(\.locale, (AppLanguage(rawValue: languageRaw) ?? .system).locale)
-        .onReceive(NotificationCenter.default.publisher(for: .publicStreakPush)) { _ in Task { await model.syncGroups(force: true) } }
+        .onReceive(NotificationCenter.default.publisher(for: .publicStreakPush)) { note in
+            Task {
+                await model.syncGroups(force: true)
+                (note.object as? OnceCompletion)?.finish(.newData)
+            }
+        }
+        // Midnight and time-zone changes: "today" moves, so the screens redraw (review 1.6).
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in model.objectWillChange.send() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in model.objectWillChange.send() }
         .onReceive(NotificationCenter.default.publisher(for: .notifyTapped)) { _ in model.openFromNotification() }
         .onAppear { model.openFromNotification() }                  // a tap that launched the app
+        .overlay(alignment: .top) {
+            if model.saveFailed {
+                Text(tr("Could not save on this iPhone. Free up space; it tries again with your next change."))
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
+                    .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(.thinMaterial)).padding(.top, 54)
+                    .accessibilityIdentifier("save-failed")
+            }
+        }
         .sheet(item: $model.postPrompt) { p in
-            if let block = p.block { PostBlockSheet(block: block) } else { PostSheet(streakID: p.id).environmentObject(model) }
+            if let block = p.block { PostBlockSheet(block: block) }
+            else if let habit = p.habit { PostSheet(target: .personal(habit)).environmentObject(model) }
+            else { PostSheet(streakID: p.id).environmentObject(model) }
         }
         .sheet(item: $model.notifyPrompt) { NotifyPromptSheet(moment: $0).environmentObject(model) }
     }

@@ -6,8 +6,11 @@ extension AppModel {
     /// The invite text the share sheet sends (D2: funstreak:// only, so it says what to do without the app).
     static func inviteMessage(name: String, link: JoinLink) -> String {
         let url = link.url.absoluteString
-        return tr("Join my shared streak “\(name)” on Fun Streak. Open this link on your iPhone: \(url)  Don't have the app yet? Ask me for the TestFlight invite.")
+        return tr("Join my shared streak “\(name)” on Fun Streak. Open this link on your iPhone: \(url)  Don't have the app yet? Get Fun Streak: \(Self.appPageURL)")
     }
+
+    /// Where a friend without the app goes (the support page; the App Store link replaces it after release).
+    static let appPageURL = "https://christinezh0u.github.io/funstreak-support/"
 
     var hasPublicStreaks: Bool { data.sharedStreaks.contains { $0.pub != nil } }
 
@@ -96,7 +99,7 @@ extension AppModel {
             if let s = e as? StepFailure, let b = s.error as? BackendError { return !b.isTransient && b != .notSignedIn }
             return true
         }
-        if let real { sharingError = Self.message(for: real) }
+        if let real { sharingError = Self.message(for: real) } else { sharingError = nil }      // a good refresh clears a stale error
     }
 
     /// "Check for requests" and pull-to-refresh on the group screen: sync now, even when the last sync was seconds ago.

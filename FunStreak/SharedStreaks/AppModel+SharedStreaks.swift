@@ -135,13 +135,16 @@ extension AppModel {
     }
 
     @MainActor
-    func leaveSharedStreak(_ id: UUID) async {
+    @discardableResult
+    func leaveSharedStreak(_ id: UUID) async -> Bool {
         if let ps = publicSync, sharedStreak(id)?.pub != nil {
-            do { try await withSharingGate { try await ps.leave(id) }; sharingError = nil } catch { sharingError = Self.message(for: error) }
+            var ok = true
+            do { try await withSharingGate { try await ps.leave(id) }; sharingError = nil } catch { sharingError = Self.message(for: error); ok = false }
             if sharedCompletion?.streakID == id { sharedCompletion = nil }
-            return
+            return ok
         }
         deleteSharedStreak(id)
+        return true
     }
 
     @MainActor

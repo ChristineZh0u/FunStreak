@@ -121,6 +121,7 @@ struct PhotoProofControls: View {
             case .posted: noteNotice = nil; note = currentNote
             case .filtered: noteNotice = tr("This can't be posted.")
             case .notAnImage, .notSentYet, .notMember: noteNotice = SharingTexts.photoNotSentYet
+            case .needsName: noteNotice = tr("Type a name first. Other people see it.")
             }
         }
     }
@@ -336,7 +337,7 @@ struct PhotoRulesSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    SheetHeader(title: tr("Group rules"), subtitle: tr("Photos and comments are only for the people in this shared streak."))
+                    SheetHeader(title: tr("Shared streak rules"), subtitle: tr("Photos and comments are only for the people in this shared streak."))
                     CampfireCard {
                         VStack(alignment: .leading, spacing: Theme.Space.s) {
                             Text(tr("• No nudity, violence, hate, bullying or other objectionable content. None of it is tolerated.")).foregroundStyle(Theme.text)

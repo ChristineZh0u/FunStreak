@@ -127,7 +127,7 @@ struct FeedCommentsSheet: View {
                     .accessibilityIdentifier("feed-send")
             }
             HStack {
-                if !model.canComment(item) { Text(tr("Sign in to iCloud in Settings to comment.")).font(.caption).foregroundStyle(Theme.textSecondary) }
+                if let why = model.socialBlock(item) { Text(verbatim: why).font(.caption).foregroundStyle(Theme.textSecondary) }
                 Spacer()
                 Text(verbatim: "\(count)/\(PublicStreakSync.commentMaxChars)").font(.caption.monospacedDigit()).foregroundStyle(Theme.textSecondary)
                     .accessibilityLabel(Text(tr("\(count) of \(PublicStreakSync.commentMaxChars) characters")))

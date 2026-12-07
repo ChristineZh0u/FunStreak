@@ -32,6 +32,7 @@ struct TodayHabitCard: View {
     let card: TodayViewModel.HabitCard
     let reduceMotion: Bool
     @State private var bounce = 0
+    @State private var confirmUndo = false
 
     private var done: Bool { card.completion == .complete || card.completion == .sleepPending }
     /// The square's state: for a period habit, today's tick; otherwise done today.
@@ -56,6 +57,9 @@ struct TodayHabitCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // The row opens the habit; the check-in square is its own button (review 1.1: it was unreachable by VoiceOver).
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: a11yLabel))
             if let p = card.periodProgress { periodDots(p) }
             if card.dueToday || card.periodProgress != nil { actionButton }
         }
@@ -63,8 +67,10 @@ struct TodayHabitCard: View {
         .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(done ? Color("DoneRow") : Color("CreamRow")))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).stroke(card.atRisk ? Color("FlameOrange").opacity(0.8) : .clear, lineWidth: 1.5))
         .sensoryFeedback(.success, trigger: bounce)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: a11yLabel))
+        .alert(tr("Take back this check-in?"), isPresented: $confirmUndo) {
+            Button(tr("Take back"), role: .destructive) { toggle() }
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: { Text(tr("This also deletes today's photo and note.")) }
     }
 
     @ViewBuilder private var streakLine: some View {
@@ -146,15 +152,22 @@ struct TodayHabitCard: View {
                         .stroke(ticked ? Color("WarmGreen") : Color("WarmSecondary"), lineWidth: 2)
                     if ticked { Image(systemName: "checkmark").font(.title3.weight(.bold)).foregroundStyle(.white) }
                 }
-                .frame(width: 40, height: 40)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(ticked ? tr("Completed") : tr("Complete"))
+            .accessibilityValue(Text(verbatim: card.name))
         }
     }
 
     private func check() {
+        // Taking back a check-in that has a photo or a note would delete them too: ask first (review 1.9).
+        if ticked && model.hasPostToday(card.id) { confirmUndo = true; return }
+        toggle()
+    }
+
+    private func toggle() {
         if reduceMotion { model.toggleToday(habit: card.id) }
         else { withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { model.toggleToday(habit: card.id); bounce += 1 } }
     }
@@ -163,7 +176,6 @@ struct TodayHabitCard: View {
         let state = done ? tr("completed today") : tr("not completed today")
         let streak = card.streak > 0 ? "\(streakPhrase(card.streak, card.unit)), " : ""
         let risk = card.atRisk ? ", \(tr("⚠️ Streak at risk"))" : ""
-        let action = (card.dueToday && !done) ? ", \(tr("button: complete"))" : ""
-        return "\(card.name), \(streak)\(state)\(risk)\(action)"
+        return "\(card.name), \(streak)\(state)\(risk)"
     }
 }

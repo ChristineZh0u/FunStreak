@@ -227,11 +227,9 @@ final class PublicStreakSync {
             try? await store.subscribe(tag: answers.yes, alert: .accepted)
             try? await store.subscribe(tag: answers.no, alert: .declined)
         }
-        try await cloudStep(.publicSave) {
-            try await store.save(recordName: recordName, tag: requestTag,
-                                 box: try SharedCodec.encodeStrict(PublicEnvelope(k: PublicEnvelope.request, body: try env.encoded())))
-        }
-        // Keys only after the request is saved: a failed save leaves nothing behind.
+        let box = try SharedCodec.encodeStrict(PublicEnvelope(k: PublicEnvelope.request, body: try env.encoded()))
+        // Keys and the waiting state are written BEFORE the request goes out (review 1.12): if the app is killed in between,
+        // the next launch sends the saved request again (`resumeRequest`) instead of losing the keys. A failed save is rolled back.
         try keys.set(ident.stored, for: KeyAccount.identity(p.streakID))
         try keys.set(p.link.secret.raw, for: KeyAccount.invite(p.streakID))
         let member = SharedStreakMember(memberID: AppData.meID, userID: me, name: displayName(), habitID: habit, joinDay: joinDay,
@@ -242,11 +240,32 @@ final class PublicStreakSync {
                             joinState: .requested, myRecordName: Self.newRecordName(), requestRecordName: recordName)
         s.pub?.requestedAt = now()
         s.pub?.answerTags = answers.map { [$0.yes, $0.no] } ?? []
+        s.pub?.requestTag = requestTag
+        s.pub?.pendingRequest = box
+        let previous = local.snapshot.sharedStreaks.first { $0.id == p.streakID }
         local.update { d in
             d.sharedStreaks.removeAll { $0.id == p.streakID }            // an old copy from an earlier stay
             d.sharedStreaks.append(s)
         }
+        do {
+            try await cloudStep(.publicSave) { try await store.save(recordName: recordName, tag: requestTag, box: box) }
+        } catch {
+            local.update { d in
+                d.sharedStreaks.removeAll { $0.id == p.streakID }
+                if let previous { d.sharedStreaks.append(previous) }
+            }
+            deleteKeys(p.streakID)
+            throw error
+        }
+        edit(p.streakID) { $0.pub?.pendingRequest = nil }
         try? await store.subscribe(tag: joinTag)
+    }
+
+    /// A request saved locally but never sent (the app was killed or the phone was offline at that moment): send it now.
+    private func resumeRequest(_ id: UUID) async {
+        guard let pub = streak(id)?.pub, pub.joinState == .requested, let box = pub.pendingRequest,
+              let tag = pub.requestTag, let name = pub.requestRecordName else { return }
+        if (try? await store.save(recordName: name, tag: tag, box: box)) != nil { edit(id) { $0.pub?.pendingRequest = nil } }
     }
 
     // MARK: Owner: Yes / No
@@ -320,6 +339,7 @@ final class PublicStreakSync {
     private func checkAnswer(_ id: UUID) async throws {
         guard let pub = streak(id)?.pub else { return }
         let ident = try identity(id), kj = try inviteSecret(id)
+        await resumeRequest(id)
         // The answer alerts are re-sent on every check while the request waits (a lost one is retried, "already there" is fine).
         for (tag, alert) in zip(pub.answerTags, [PushAlert.accepted, .declined]) { try? await store.subscribe(tag: tag, alert: alert) }
         let boxes = try await store.query(tag: kj.joinTag, creator: pub.ownerUserID)

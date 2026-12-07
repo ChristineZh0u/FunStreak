@@ -18,7 +18,8 @@ extension AppModel {
             photos[s.id] = visiblePhotos(s)
         }
         return FeedBuilder.items(.init(streaks: data.sharedStreaks, results: data.results, myMarks: myMarks, photos: photos,
-                                       hidden: Set(data.hiddenPhotoCreators), today: todayKey, meName: tr("You"), rules: sharedRules))
+                                       hidden: Set(data.hiddenPhotoCreators), today: todayKey, meName: tr("You"), rules: sharedRules,
+                                       personal: personalIndex.filter { p in habit(p.habitID) != nil && sharedStreak(linkedTo: p.habitID) == nil }))
     }
 
     /// After a sync: note when each item was first seen here (old keys go). The very first time, nothing counts as new.
@@ -79,6 +80,19 @@ extension AppModel {
         guard let pub = sharedStreak(item.streakID)?.pub else { return false }
         return pub.reactPending && pub.myLikes[item.id] != nil
     }
+    /// Why a heart or a comment cannot be used right now, in plain words (nil when they can).
+    func socialBlock(_ item: FeedItem) -> String? {
+        guard !canLike(item) else { return nil }
+        guard let pub = sharedStreak(item.streakID)?.pub else { return tr("This streak was made with an older version. Make a new shared streak to use likes and comments.") }
+        switch pub.joinState {
+        case .requested: return tr("You can like and comment after the owner lets you in.")
+        case .removed: return tr("You were taken out of this shared streak.")
+        case .ended: return tr("This shared streak has ended.")
+        case .declined, .leaving: return tr("You are not in this shared streak.")
+        case .joined: return tr("Likes and comments need iCloud. Sign in to iCloud in Settings.")
+        }
+    }
+
     func canLike(_ item: FeedItem) -> Bool { publicSync != nil && sharedStreak(item.streakID)?.pub?.joinState == .joined }
 
     func likerNames(_ item: FeedItem) -> [String] {

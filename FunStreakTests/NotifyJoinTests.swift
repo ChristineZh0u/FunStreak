@@ -210,8 +210,9 @@ final class NotifyJoinTests: XCTestCase {
     // MARK: Push texts
 
     func testEveryPushTextIsInTheCatalogWithChinese() throws {
-        let url = try XCTUnwrap(Bundle(for: PublicStreakSync.self).url(forResource: "Localizable", withExtension: "xcstrings")
-                                ?? Bundle.main.url(forResource: "Localizable", withExtension: "xcstrings"))
+        // The catalog is compiled into the app, so read the source file next to the tests.
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("FunStreak/Localizable.xcstrings")
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let strings = try XCTUnwrap(json["strings"] as? [String: Any])
         for a in PushAlert.allCases {

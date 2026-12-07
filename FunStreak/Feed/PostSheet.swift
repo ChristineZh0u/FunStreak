@@ -8,6 +8,8 @@ struct PostPrompt: Identifiable, Equatable {
     let id: UUID
     /// Set when photos and notes cannot be used here: the sheet then says why instead of staying silent.
     var block: AppModel.PostBlock? = nil
+    /// Set for a habit that is not in a shared streak: the post stays on this iPhone.
+    var habit: Habit.ID? = nil
 }
 
 /// One plain line (and Open Settings for iCloud) where a photo or note would be offered.
@@ -48,7 +50,12 @@ struct PostBlockSheet: View {
 struct PostSheet: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    let streakID: UUID
+    enum Target { case shared(UUID), personal(Habit.ID) }
+    let target: Target
+    init(streakID: UUID) { target = .shared(streakID) }
+    init(target: Target) { self.target = target }
+    private var streakID: UUID { if case .shared(let id) = target { return id } else { return UUID() } }
+    private var isPersonal: Bool { if case .personal = target { return true } else { return false } }
     @State private var caption = ""
     @State private var imageData: Data?
     @State private var preview: UIImage?
@@ -58,9 +65,14 @@ struct PostSheet: View {
     @State private var showRules = false
     @State private var working = false
     @State private var notice: String?
+    @State private var failed = false
+    @State private var name = ""
+
+    /// A streak that was never invited to goes public with its first post, which needs a name other people can see.
+    private var needsName: Bool { !isPersonal && !model.nameReady && (model.sharedStreak(streakID).map(model.isLocalOnly) ?? false) }
 
     private var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
-    private var empty: Bool { imageData == nil && caption.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var empty: Bool { (imageData == nil && caption.trimmingCharacters(in: .whitespaces).isEmpty) || (needsName && NameRule.check(name) == nil) }
 
     var body: some View {
         NavigationStack {
@@ -68,7 +80,8 @@ struct PostSheet: View {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
                     Text(tr("Add a photo or a few words?")).font(.title3.bold()).foregroundStyle(Theme.text)
                         .accessibilityAddTraits(.isHeader)
-                    Text(tr("Only the people in this shared streak see it. You can skip this.")).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    Text(isPersonal ? tr("Only you see this. It stays on this iPhone. You can skip it.")
+                                    : tr("Only the people in this shared streak see it. You can skip this.")).font(.subheadline).foregroundStyle(Theme.textSecondary)
                     if let preview {
                         ZStack(alignment: .topTrailing) {
                             Image(uiImage: preview).resizable().scaledToFit().frame(maxHeight: 220)
@@ -92,6 +105,7 @@ struct PostSheet: View {
                         .buttonStyle(.campfireSecondary).accessibilityIdentifier("post-choose")
                     }
                     .disabled(working)
+                    if needsName { NameField(name: $name) }
                     VStack(alignment: .leading, spacing: 4) {
                         TextField(tr("A few words about today (optional)"), text: $caption, axis: .vertical)
                             .lineLimit(1...4)
@@ -111,7 +125,7 @@ struct PostSheet: View {
                                 .accessibilityLabel(Text(tr("\(caption.count) of \(PublicStreakSync.captionMaxChars) characters")))
                         }
                     }
-                    Button(tr("Post")) { attemptPost() }
+                    Button(failed ? tr("Retry") : tr("Post")) { attemptPost() }
                         .buttonStyle(.campfirePrimary)
                         .disabled(empty || working)
                         .accessibilityIdentifier("post-send")
@@ -160,16 +174,24 @@ struct PostSheet: View {
 
     /// The group rules come once, before the first post (App Review 1.2).
     private func attemptPost() {
-        if model.data.photoRulesAccepted { post() } else { showRules = true }
+        if isPersonal || model.data.photoRulesAccepted { post() } else { showRules = true }
     }
 
     private func post() {
+        if needsName, !model.setDisplayName(name) { return }
         working = true
         Task {
-            let r = await model.post(streakID, image: imageData, caption: caption)
+            let r: AppModel.PostResult
+            if case .personal(let habit) = target { r = await model.postPersonal(habit: habit, image: imageData, caption: caption) }
+            else { r = await model.post(streakID, image: imageData, caption: caption) }
             working = false
             switch r {
-            case .posted, .notSentYet, .notMember: dismiss()          // a failed send stays pending and is retried
+            case .posted: dismiss()
+            case .notSentYet:                                              // stays open: plain error and Retry (it also retries by itself)
+                failed = true
+                notice = tr("Could not send. It is saved and sends by itself when you are online, or tap Retry.")
+            case .notMember: failed = true; notice = SharingTexts.inviteNeedsICloud
+            case .needsName: notice = tr("Type a name first. Other people see it.")
             case .filtered: notice = tr("This can't be posted.")
             case .notAnImage: notice = SharingTexts.photoNotAnImage
             }

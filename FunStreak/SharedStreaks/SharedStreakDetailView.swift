@@ -27,6 +27,8 @@ struct SharedStreakDetailView: View {
     @State private var inviteProblem: AppModel.InviteProblem?
     @State private var inviteLink: InviteLinkItem?
     @State private var askName = false
+    @State private var confirmUndo = false
+    @State private var undoHabit: Habit.ID?
     @State private var answering: PublicJoinRequest?
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 44
 
@@ -42,6 +44,21 @@ struct SharedStreakDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottom) { SharedCompletionBanner() }
         .refreshable { await model.checkForRequests() }
+        // Errors from Yes/No, Leave, End, Remove and refresh show here, not only on the Feed (review 1.2).
+        .safeAreaInset(edge: .top) {
+            if let error = model.sharingError {
+                HStack(alignment: .top, spacing: Theme.Space.s) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.warn).accessibilityHidden(true)
+                    Text(verbatim: error).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
+                    Spacer(minLength: 0)
+                    Button { model.sharingError = nil } label: { Image(systemName: "xmark") }
+                        .frame(width: 44, height: 44).accessibilityLabel(Text(tr("Dismiss")))
+                }
+                .padding(.horizontal, Theme.Space.l).background(Theme.card)
+                .accessibilityIdentifier("sharing-error")
+            }
+        }
+        .onDisappear { model.sharingError = nil }
         // Push can be slow or lost (TestFlight): while this screen is open the owner looks again every 30 s.
         .task {
             await model.refreshNotifyStatus()
@@ -53,17 +70,41 @@ struct SharedStreakDetailView: View {
         }
     }
 
-    private func requestCheckText(_ c: RequestCheck) -> String {
-        let time = c.at.formatted(date: .omitted, time: .shortened)
-        let listed = String(c.listed), shown = String(c.shown)
-        var t = tr("Last check \(time): \(listed) found, \(shown) shown")
-        if c.skippedUnreadable > 0 { t += tr(", \(c.skippedUnreadable) could not be read") }
-        if let e = c.error { t += "\n" + tr("Check failed: ") + e }
-        if let p = c.push { t += "\n" + tr("Push is off: ") + p }
-        return t
+    /// One plain line for the last check: when it ran, or that it failed. The details (counts, raw errors) are in the debug report.
+    private func requestCheckSummary(_ c: RequestCheck) -> String {
+        c.error == nil ? tr("Checked \(c.at.formatted(date: .omitted, time: .shortened))") : tr("Could not check. Pull down to try again.")
     }
 
+    /// The joiner waiting for the owner's Yes: one clear card, nothing else (no progress, no people, no past periods).
+    private func waitingCard(_ s: SharedStreak, _ pub: PublicShare) -> some View {
+        let owner = s.members.first { $0.userID == pub.ownerUserID }?.name ?? pub.ownerName ?? tr("the owner")
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                block(tr("Your request")) {
+                    Text(verbatim: "\(s.goal.emoji) \(s.goal.name)").font(.title2.weight(.bold)).foregroundStyle(Theme.text)
+                    Text(tr("Waiting for \(owner) to say yes.")).font(.headline).foregroundStyle(Theme.text)
+                        .accessibilityIdentifier("waiting-card")
+                    Text(tr("You will get a notification when they answer.")).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    NotifyOffLine()
+                    Button(tr("Check for an answer")) { Task { await model.checkForRequests() } }
+                        .buttonStyle(.campfirePrimary)
+                        .accessibilityIdentifier("check-answer")
+                    if let c = pub.requestCheck {
+                        Text(verbatim: requestCheckSummary(c)).font(.caption).foregroundStyle(c.error == nil ? Theme.textSecondary : Theme.warn)
+                    }
+                    Button(tr("Cancel request")) { confirmForget = true }.buttonStyle(.campfireSecondary)
+                }
+            }
+            .padding(Theme.Space.l)
+        }
+    }
+
+    @ViewBuilder
     private func content(_ s: SharedStreak, _ st: SharedStreakStatus) -> some View {
+        if let pub = s.pub, !pub.isOwner, pub.joinState == .requested { waitingCard(s, pub) } else { fullContent(s, st) }
+    }
+
+    private func fullContent(_ s: SharedStreak, _ st: SharedStreakStatus) -> some View {
         let card = TodayViewModel.sharedCard(s, st)
         let mine = s.members.last { $0.memberID == AppData.meID && $0.leftDay == nil }
         let myRow = st.currentPeriod?.progress.first { $0.memberID == AppData.meID }
@@ -113,7 +154,9 @@ struct SharedStreakDetailView: View {
                             }
                             Spacer()
                             let doneToday = model.isCheckedInToday(habit: mine.habitID, member: AppData.meID)
-                            Button(doneToday ? tr("Completed") : tr("Complete")) { model.toggleToday(habit: mine.habitID) }
+                            Button(doneToday ? tr("Completed") : tr("Complete")) {
+                                if doneToday && model.hasPostToday(mine.habitID) { undoHabit = mine.habitID; confirmUndo = true } else { model.toggleToday(habit: mine.habitID) }
+                            }
                                 .buttonStyle(doneToday ? .campfireSecondary : .campfirePrimary)
                                 .fixedSize()
                                 .accessibilityLabel(Text(verbatim: "\(doneToday ? tr("Completed") : tr("Complete")), \(model.habit(mine.habitID)?.name ?? s.goal.name)"))
@@ -207,14 +250,14 @@ struct SharedStreakDetailView: View {
                         Button(tr("Check for requests")) { Task { await model.checkForRequests() } }
                             .buttonStyle(.campfireSecondary)
                             .accessibilityIdentifier("check-requests")
-                        if let c = pub.requestCheck { Text(verbatim: requestCheckText(c)).font(.caption).foregroundStyle(c.error == nil && c.push == nil ? Theme.textSecondary : Theme.warn) }
+                        if let c = pub.requestCheck { Text(verbatim: requestCheckSummary(c)).font(.caption).foregroundStyle(c.error == nil && c.push == nil ? Theme.textSecondary : Theme.warn) }
                     }
                 }
                 if let pub = s.pub, !pub.isOwner, pub.joinState == .requested {
                     block(tr("Your request")) {
                         Button(tr("Check for an answer")) { Task { await model.checkForRequests() } }
                             .buttonStyle(.campfireSecondary)
-                        if let c = pub.requestCheck { Text(verbatim: requestCheckText(c)).font(.caption).foregroundStyle(c.error == nil ? Theme.textSecondary : Theme.warn) }
+                        if let c = pub.requestCheck { Text(verbatim: requestCheckSummary(c)).font(.caption).foregroundStyle(c.error == nil ? Theme.textSecondary : Theme.warn) }
                     }
                 }
                 if let pub = s.pub, pub.isOwner, pub.requestsFlooded {
@@ -246,6 +289,12 @@ struct SharedStreakDetailView: View {
         // Room below the last button, so it scrolls fully clear of the floating tab bar.
         .contentMargins(.bottom, 72, for: .scrollContent)
         .navigationTitle(s.goal.name)
+        .alert(tr("Take back this check-in?"), isPresented: $confirmUndo) {
+            Button(tr("Take back"), role: .destructive) {
+                if let h = undoHabit { model.toggleToday(habit: h) }
+            }
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: { Text(tr("This also deletes today's photo and note.")) }
         .sheet(isPresented: $askName) { NameSheet { invite() }.environmentObject(model) }
         .sheet(item: $inviteLink, onDismiss: { model.presentPendingNotifyPrompt() }) { item in InviteLinkSheet(name: s.goal.name, link: item.link, streakID: s.pub?.isOwner == true ? s.id : nil).environmentObject(model) }
         .alert(answering.map { SharingTexts.joinQuestion($0.name.isEmpty ? tr("Friend") : $0.name, s.goal.name) } ?? "",
@@ -270,13 +319,13 @@ struct SharedStreakDetailView: View {
             Text(verbatim: [inviteProblem?.message, inviteProblem?.cause].compactMap { $0 }.joined(separator: "\n\n"))
         }
         .alert(SharingTexts.deleteQuestion(s.goal.name), isPresented: $confirmDelete) {
-            Button(SharingTexts.yes, role: .destructive) { Task { await model.leaveSharedStreak(streakID); dismiss() } }
+            Button(SharingTexts.yes, role: .destructive) { Task { if await model.leaveSharedStreak(streakID) { dismiss() } } }
             Button(SharingTexts.no, role: .cancel) {}
         } message: {
             Text(tr("Your own habit and streak stay."))
         }
         .alert(SharingTexts.leaveQuestion(s.goal.name), isPresented: $confirmLeave) {
-            Button(SharingTexts.yes, role: .destructive) { Task { await model.leaveSharedStreak(streakID); dismiss() } }
+            Button(SharingTexts.yes, role: .destructive) { Task { if await model.leaveSharedStreak(streakID) { dismiss() } } }
             Button(SharingTexts.no, role: .cancel) {}
         } message: {
             Text(tr("Your own habit and streak stay."))

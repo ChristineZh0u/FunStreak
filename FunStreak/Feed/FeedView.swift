@@ -21,15 +21,17 @@ struct FeedView: View {
                         Text(tr("Could not refresh. Pull to try again.")).font(.footnote.weight(.semibold)).foregroundStyle(Theme.warn)
                             .accessibilityHint(Text(verbatim: error))
                     }
-                    if streaks.isEmpty {
-                        empty(tr("No shared streaks yet"), tr("Your group's activity shows up here. Make a shared streak on Today with +."))
+                    if streaks.isEmpty && items.isEmpty {
+                        empty(tr("No shared streaks yet"), tr("Your shared streaks' activity shows up here, and so do your own photos and notes (only you see those). Make a shared streak on Today with +."))
                     } else if items.isEmpty {
                         empty(tr("Nothing yet"), tr("Check in to be the first."))
                     } else {
                         ForEach(days(items), id: \.day) { group in
                             Text(verbatim: header(group.day)).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                                 .textCase(.uppercase).accessibilityAddTraits(.isHeader)
-                            ForEach(group.items) { FeedCard(item: $0) }
+                            ForEach(group.items) { item in
+                                if item.kind == .personal { PersonalFeedCard(item: item) } else { FeedCard(item: item) }
+                            }
                         }
                     }
                     if let at = model.lastSyncAt {
@@ -43,6 +45,7 @@ struct FeedView: View {
             .contentMargins(.bottom, 72, for: .scrollContent)
             .background(Theme.page.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .onDisappear { model.sharingError = nil }
             .refreshable {
                 // At most one pull per 20 s (plan 3.2).
                 guard Date().timeIntervalSince(lastPull) >= 20 else { return }
@@ -118,6 +121,7 @@ struct FeedCard: View {
     let item: FeedItem
     @State private var showLikes = false
     @State private var showComments = false
+    @State private var tip: String?
 
     private var streak: SharedStreak? { model.sharedStreak(item.streakID) }
     private var highlight: Bool { item.kind != .checkin && item.kind != .joined }
@@ -187,14 +191,13 @@ struct FeedCard: View {
     private var likeRow: some View {
         let count = model.likers(item).count, mine = model.iLike(item)
         return HStack(spacing: Theme.Space.s) {
-            Button { model.toggleLike(item) } label: {
+            Button { if let why = model.socialBlock(item) { tip = why } else { model.toggleLike(item) } } label: {
                 Image(systemName: mine ? "heart.fill" : "heart").font(.title3)
                     .foregroundStyle(mine ? Theme.warn : Theme.textSecondary)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(!model.canLike(item))
             .sensoryFeedback(.selection, trigger: mine)
             .accessibilityLabel(Text(mine ? tr("Unlike") : tr("Like")))
             .accessibilityValue(Text(verbatim: FeedText.likes(count)))
@@ -209,6 +212,7 @@ struct FeedCard: View {
             if model.likePending(item) {
                 Label(tr("Not sent yet"), systemImage: "clock").font(.caption).foregroundStyle(Theme.textSecondary)
             }
+            if let tip { Text(verbatim: tip).font(.caption).foregroundStyle(Theme.textSecondary).onTapGesture { self.tip = nil } }
             Spacer()
             commentButton
         }
@@ -240,7 +244,7 @@ struct FeedLikesSheet: View {
 enum FeedText {
     static func title(_ i: FeedItem) -> String {
         switch i.kind {
-        case .checkin: return tr("\(i.name) checked in")
+        case .checkin, .personal: return tr("\(i.name) checked in")
         case .milestone: return i.name
         case .best: return tr("\(i.name) has a new best")
         case .togetherMilestone: return i.name
@@ -254,7 +258,7 @@ enum FeedText {
         case .milestone: return streakPhrase(i.n, i.unit)
         case .best: return bestPhrase(i.n, i.unit)
         case .togetherMilestone, .togetherBest: return togetherPhrase(i.n, i.unit)
-        case .checkin, .joined: return nil
+        case .checkin, .joined, .personal: return nil
         }
     }
 

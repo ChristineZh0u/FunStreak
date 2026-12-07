@@ -4,7 +4,7 @@ import Foundation
 /// Feed F1 (docs/FEED_PLAN.md 1, v2): what the Feed shows is DERIVED on each phone from data every phone already syncs
 /// (member results, the hub roster and ledger) plus the writer's own milestone marks. No new record per item.
 struct FeedItem: Identifiable, Hashable {
-    enum Kind: String, Hashable { case milestone, best, togetherMilestone, togetherBest, joined, checkin }
+    enum Kind: String, Hashable { case milestone, best, togetherMilestone, togetherBest, joined, checkin, personal }
 
     var id: String                    // the item key: same on every phone
     var kind: Kind
@@ -16,6 +16,8 @@ struct FeedItem: Identifiable, Hashable {
     var unit: TodayViewModel.Unit
     var isMe: Bool
     var photo: SharedPhoto? = nil
+    /// A personal post (a check-in note or photo kept on this iPhone only; `streakID` then holds the habit's ID).
+    var personal: PersonalPost? = nil
 
     /// Order inside one day (finding 20): milestones and bests, then joins, then check-ins with a photo, then the rest.
     var rank: Int {
@@ -24,6 +26,7 @@ struct FeedItem: Identifiable, Hashable {
         case .togetherBest, .best: 1
         case .joined: 2
         case .checkin: photo == nil ? 4 : 3
+        case .personal: 3
         }
     }
 }
@@ -104,6 +107,7 @@ enum FeedBuilder {
         var today: LocalDay
         var meName: String
         var rules: SharedStreakRules
+        var personal: [PersonalPost] = []        // my posts on habits that are not in a shared streak (this iPhone only)
     }
 
     static func items(_ input: Input) -> [FeedItem] {
@@ -145,6 +149,11 @@ enum FeedBuilder {
             for t in together(s, rules: input.rules, today: input.today) {
                 add(t.best ? .togetherBest : .togetherMilestone, user: nil, stint: 0, day: t.day, n: t.n, name: s.goal.name, isMe: false)
             }
+        }
+        // Personal posts (this iPhone only): shown with "Only you", never counted as shared activity.
+        for p in input.personal where p.day >= from && p.day <= to {
+            out.append(FeedItem(id: FeedKey.make(p.habitID, .personal, user: nil, stint: 0, day: p.day, n: 0, unit: .day), kind: .personal,
+                                streakID: p.habitID, userID: nil, name: input.meName, day: p.day, n: 0, unit: .day, isMe: true, personal: p))
         }
         // One item per key (a person listed twice after a rejoin derives the same check-in once).
         var seen = Set<String>()

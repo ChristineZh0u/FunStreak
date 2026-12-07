@@ -254,7 +254,7 @@ final class PublicStreakSyncTests: XCTestCase {
         await converge([a])
         let ok = try XCTUnwrap(a.streak(id)?.pub?.requestCheck)
         XCTAssertEqual(ok.shown, 1)
-        XCTAssertEqual(ok.listed, 2, "my invite and B's request")
+        XCTAssertEqual(ok.listed, 1, "B's request (requests have their own tag; my invite is under the join tag)")
         XCTAssertNil(ok.error)
         XCTAssertNil(ok.push)
         // A failed check is shown, not swallowed.

@@ -47,13 +47,12 @@ struct HeroStreakView: View {
     let reduceMotion: Bool
     /// The number shown; animates toward the real value so a completion rolls 27 -> 28.
     @State private var shown = 0
-    @State private var flicker = false
 
     var body: some View {
         switch hero {
         case .none:
             HStack(alignment: .bottom, spacing: 16) {
-                campfire(flame: nil)
+                Color.clear.frame(width: 150, height: 1)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(tr("Light your first campfire")).font(.title2.weight(.heavy)).foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
@@ -61,9 +60,9 @@ struct HeroStreakView: View {
                 }
                 Spacer(minLength: 0)
             }
-        case .streak(_, _, let name, let value, let unit, let best, let flame):
+        case .streak(_, _, let name, let value, let unit, let best, _):
             HStack(alignment: .center, spacing: 8) {
-                campfire(flame: flame)
+                Color.clear.frame(width: 150, height: 1)
                 VStack(spacing: 4) {
                     Text(verbatim: "\(shown)")
                         .font(.system(size: 76, weight: .heavy, design: .rounded))
@@ -101,32 +100,8 @@ struct HeroStreakView: View {
         }
     }
 
-    /// The fire on its stones. No flame (no habits yet): just the stones with a faint, unlit flame.
-    private func campfire(flame: FlameState?) -> some View {
-        ZStack(alignment: .bottom) {
-            if let flame {
-                FlameImage(state: flame, size: 128)
-                    .id(flame)
-                    .transition(.opacity)
-                    .scaleEffect(flicker ? 1.08 : 1.0, anchor: .bottom)
-                    .shadow(color: Color("FlameOrange").opacity(0.6), radius: flicker ? 22 : 14)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: flame)
-                    .offset(y: 10)                               // the sprite has empty space at its foot
-            } else {
-                FlameImage(state: .normal, size: 56).opacity(0.35).saturation(0).padding(.bottom, 14)
-            }
-            StoneRing().frame(width: 140, height: 34).zIndex(1)
-        }
-        .frame(width: 150)
-        .accessibilityHidden(true)
-    }
-
     private func roll(to value: Int) {
         guard !reduceMotion else { shown = value; return }   // Reduce Motion: jump to the final state
         withAnimation(.snappy(duration: 0.5)) { shown = value }
-        withAnimation(.easeInOut(duration: 0.18)) { flicker = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
-            withAnimation(.easeInOut(duration: 0.22)) { flicker = false }
-        }
     }
 }

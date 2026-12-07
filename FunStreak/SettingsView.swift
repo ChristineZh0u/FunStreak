@@ -4,6 +4,8 @@ struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage(L10n.storageKey) private var languageRaw = AppLanguage.system.rawValue
     @AppStorage("displayName") private var displayName = ""
+    @AppStorage("askForPhoto") private var askForPhoto = true
+    @State private var nameDraft = ""
     @State private var confirmDeleteAll = false
 
     var body: some View {
@@ -25,21 +27,37 @@ struct SettingsView: View {
                 .pickerStyle(.inline)
                 .campfireRow()
 
+                Section {
+                    Toggle(tr("Ask for a photo after check-in"), isOn: $askForPhoto).accessibilityIdentifier("ask-photo-toggle")
+                } footer: {
+                    Text(tr("Personal photos stay on this iPhone only.")).foregroundStyle(Theme.textSecondary)
+                }
+                .campfireRow()
+
                 if model.cloudEnabled {
                     Section {
-                        TextField(tr("Your name"), text: $displayName).foregroundStyle(Theme.text)
-                            .onChange(of: displayName) { _, new in if new.count > NameRule.maxLength { displayName = String(new.prefix(NameRule.maxLength)) } }
+                        TextField(tr("Your name"), text: $nameDraft).foregroundStyle(Theme.text)
+                            .onAppear { nameDraft = displayName }
+                            .onChange(of: nameDraft) { _, new in
+                                if new.count > NameRule.maxLength { nameDraft = String(new.prefix(NameRule.maxLength)); return }
+                                _ = model.setDisplayName(new)            // saved as soon as it passes the rule; "Me" and blanks never are
+                            }
+                            .accessibilityIdentifier("name-setting")
+                        if !nameDraft.isEmpty && NameRule.check(nameDraft) == nil {
+                            Text(tr("Use 1 to 30 characters. \"Me\" can't be used.")).font(.footnote).foregroundStyle(Theme.warn)
+                        }
                     } header: {
-                        Text(tr("Your name in groups")).foregroundStyle(Theme.textSecondary)
+                        Text(tr("Your name in shared streaks")).foregroundStyle(Theme.textSecondary)
                     } footer: {
-                        Text(tr("Shown to the people in your groups.")).foregroundStyle(Theme.textSecondary)
+                        Text(tr("Shown to the people in your shared streaks. Names already shared keep the old name.")).foregroundStyle(Theme.textSecondary)
                     }
                     .campfireRow()
                     Section {
                         Button(SharingTexts.deleteAllTitle, role: .destructive) { confirmDeleteAll = true }
                             .disabled(model.sharingBusy)
+                        if let e = model.sharingError { Text(verbatim: e).font(.footnote).foregroundStyle(Theme.warn) }
                     } header: {
-                        Text(tr("Shared groups")).foregroundStyle(Theme.textSecondary)
+                        Text(tr("Shared Streaks")).foregroundStyle(Theme.textSecondary)
                     }
                     .campfireRow()
                 }
