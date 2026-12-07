@@ -150,3 +150,5 @@ each step ticks off. If an invite fails with "iCloud setup is not finished", ste
 - Request that approval now; it can take weeks.
 - Shared-streak data lives in the CloudKit public database, sealed on the phone, so a full personal iCloud does not
   block it. Settings > Delete all my shared data removes everything this person wrote.
+
+- 0.1 (122): same code as 121, re-uploaded with App Store Connect distribution so it can go to external TestFlight testers.
