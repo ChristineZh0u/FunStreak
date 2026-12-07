@@ -153,7 +153,7 @@ struct SharedStreakDetailView: View {
                         Text(tr("\(total.done) / \(total.target) check-ins")).font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
-                let recent = Array(model.visiblePhotos(s).sorted { $0.day > $1.day }.prefix(12))
+                let recent = Array(model.visiblePhotos(s).filter(\.showsImage).sorted { $0.day > $1.day }.prefix(12))
                 if !recent.isEmpty {
                     block(tr("Photos")) {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {

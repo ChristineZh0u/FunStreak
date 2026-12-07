@@ -157,13 +157,18 @@ struct ReportCommentSheet: View {
     @Environment(\.dismiss) private var dismiss
     let row: FeedCommentRow
     let item: FeedItem
+    /// Set when the report is about a check-in note (it lives in the photo record), not a comment.
+    var note: SharedPhoto? = nil
     let onSent: () -> Void
     @State private var reason = 0
     @State private var attach = true
     @State private var showMail = false
 
     private var reasons: [String] { [tr("Nudity or sexual content"), tr("Violence or harm"), tr("Bullying or harassment"), tr("Something else")] }
-    private var report: String { model.commentReportBody(row, item: item, reason: reasons[reason], includeText: attach) }
+    private var report: String {
+        if let note { return model.captionReportBody(note, reason: reasons[reason], includeText: attach, streak: model.sharedStreak(item.streakID)) }
+        return model.commentReportBody(row, item: item, reason: reasons[reason], includeText: attach)
+    }
 
     var body: some View {
         NavigationStack {
@@ -197,7 +202,7 @@ struct ReportCommentSheet: View {
                 .listRowBackground(Color.clear)
             }
             .campfireScreen()
-            .navigationTitle(tr("Report comment"))
+            .navigationTitle(note == nil ? tr("Report comment") : tr("Report note"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } } }
             .sheet(isPresented: $showMail) {

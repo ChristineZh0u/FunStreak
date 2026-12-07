@@ -145,7 +145,7 @@ struct FeedCard: View {
                 }
                 Spacer(minLength: 0)
                 if highlight { FlameImage(state: .done, size: 36).accessibilityHidden(true) }
-                if let photo = item.photo {
+                if let photo = item.photo, photo.showsImage {
                     PhotoThumb(streakID: item.streakID, photo: photo, size: 56, blurred: !item.isMe)
                 }
             }
@@ -157,6 +157,7 @@ struct FeedCard: View {
             .accessibilityAction(named: Text(model.iLike(item) ? tr("Unlike") : tr("Like"))) { if model.canLike(item) { model.toggleLike(item) } }
             .accessibilityAction(named: Text(tr("Who liked it"))) { showLikes = true }
             .accessibilityIdentifier("feed-item")
+            if let photo = item.photo, let note = photo.caption { CaptionView(item: item, photo: photo, text: note) }
             likeRow
             }
         }
@@ -257,6 +258,12 @@ enum FeedText {
         }
     }
 
+    /// The check-in note for VoiceOver (a note that the word list hides is not read out).
+    static func note(_ i: FeedItem) -> String? {
+        guard let text = i.photo?.caption, i.isMe || !CommentFilter.blocks(text) else { return nil }
+        return text
+    }
+
     static func likes(_ n: Int) -> String { n == 1 ? tr("1 like") : tr("\(n) likes") }
     /// "5 min. ago" in the app language.
     static func ago(_ date: Date) -> String {
@@ -268,7 +275,7 @@ enum FeedText {
     static func comments(_ n: Int) -> String { n == 1 ? tr("1 comment") : tr("\(n) comments") }
 
     static func sentence(_ i: FeedItem, streak: String?, likes n: Int = 0, mine: Bool = false, pending: Bool = false, comments: Int = 0) -> String {
-        [title(i), detail(i), streak, i.photo != nil ? tr("Photo") : nil, n > 0 ? likes(n) : nil, mine ? tr("You liked it") : nil, comments > 0 ? Self.comments(comments) : nil,
+        [title(i), detail(i), streak, i.photo?.showsImage == true ? tr("Photo") : nil, note(i), n > 0 ? likes(n) : nil, mine ? tr("You liked it") : nil, comments > 0 ? Self.comments(comments) : nil,
          pending ? tr("Not sent yet") : nil].compactMap { $0 }.joined(separator: ", ")
     }
 }

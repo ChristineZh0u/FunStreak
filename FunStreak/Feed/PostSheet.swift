@@ -1,0 +1,193 @@
+import AVFoundation
+import PhotosUI
+import SwiftUI
+import UIKit
+
+/// The streak a check-in was just made in: opens the optional "photo or a few words" sheet.
+struct PostPrompt: Identifiable, Equatable { let id: UUID }
+
+/// After a check-in on a habit in a shared streak: "Add a photo or a few words?" Optional and never in the way: Skip changes nothing.
+/// One post per day per streak (a photo, a note of at most 140 characters, or both), sealed like every other record.
+struct PostSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let streakID: UUID
+    @State private var caption = ""
+    @State private var imageData: Data?
+    @State private var preview: UIImage?
+    @State private var item: PhotosPickerItem?
+    @State private var showCamera = false
+    @State private var cameraDenied = false
+    @State private var showRules = false
+    @State private var working = false
+    @State private var notice: String?
+
+    private var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+    private var empty: Bool { imageData == nil && caption.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.l) {
+                    Text(tr("Add a photo or a few words?")).font(.title3.bold()).foregroundStyle(Theme.text)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(tr("Only the people in this shared streak see it. You can skip this.")).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    if let preview {
+                        ZStack(alignment: .topTrailing) {
+                            Image(uiImage: preview).resizable().scaledToFit().frame(maxHeight: 220)
+                                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.chip))
+                                .accessibilityLabel(Text(tr("Photo")))
+                            Button { imageData = nil; self.preview = nil } label: {
+                                Image(systemName: "xmark.circle.fill").font(.title2).symbolRenderingMode(.palette)
+                                    .foregroundStyle(.white, .black.opacity(0.6)).frame(width: 44, height: 44)
+                            }
+                            .accessibilityLabel(Text(tr("Remove photo")))
+                        }
+                    }
+                    HStack(spacing: Theme.Space.s) {
+                        if cameraAvailable {
+                            Button { openCamera() } label: { Label(tr("Take photo"), systemImage: "camera").frame(maxWidth: .infinity) }
+                                .buttonStyle(.campfireSecondary).accessibilityIdentifier("post-camera")
+                        }
+                        PhotosPicker(selection: $item, matching: .images) {
+                            Label(tr("Choose photo"), systemImage: "photo.on.rectangle").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.campfireSecondary).accessibilityIdentifier("post-choose")
+                    }
+                    .disabled(working)
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextField(tr("A few words about today (optional)"), text: $caption, axis: .vertical)
+                            .lineLimit(1...4)
+                            .padding(Theme.Space.m)
+                            .background(RoundedRectangle(cornerRadius: Theme.Radius.chip).fill(Theme.row))
+                            .foregroundStyle(Theme.text)
+                            .onChange(of: caption) { _, new in
+                                if new.count > PublicStreakSync.captionMaxChars { caption = String(new.prefix(PublicStreakSync.captionMaxChars)) }
+                                notice = nil
+                            }
+                            .accessibilityIdentifier("post-caption")
+                        HStack {
+                            if let notice { Text(verbatim: notice).font(.footnote.weight(.semibold)).foregroundStyle(Theme.warn) }
+                            Spacer()
+                            Text(verbatim: "\(caption.count)/\(PublicStreakSync.captionMaxChars)").font(.caption.monospacedDigit())
+                                .foregroundStyle(Theme.textSecondary)
+                                .accessibilityLabel(Text(tr("\(caption.count) of \(PublicStreakSync.captionMaxChars) characters")))
+                        }
+                    }
+                    Button(tr("Post")) { attemptPost() }
+                        .buttonStyle(.campfirePrimary)
+                        .disabled(empty || working)
+                        .accessibilityIdentifier("post-send")
+                    Button(tr("Skip")) { dismiss() }
+                        .buttonStyle(.campfireSecondary)
+                        .accessibilityIdentifier("post-skip")
+                }
+                .padding(Theme.Space.xl)
+            }
+            .background(Theme.page.ignoresSafeArea())
+        }
+        .presentationDetents([.large])
+        .onChange(of: item) { _, new in
+            guard let new else { return }
+            Task {
+                defer { item = nil }
+                // In memory only; never written to a file of ours in plain form.
+                if let data = try? await new.loadTransferable(type: Data.self) { setImage(data) }
+            }
+        }
+        .sheet(isPresented: $showRules) { PhotoRulesSheet { model.acceptPhotoRules(); showRules = false; post() } }
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker { data in
+                showCamera = false
+                if let data { setImage(data) }
+            }
+            .ignoresSafeArea()
+        }
+        .alert(tr("Camera access is off"), isPresented: $cameraDenied) {
+            Button(tr("Open Settings")) { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: { Text(tr("Turn on camera access for Fun Streak in Settings to take a photo.")) }
+    }
+
+    private func setImage(_ data: Data) {
+        imageData = data
+        preview = UIImage(data: data)
+    }
+
+    private func openCamera() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .denied, .restricted: cameraDenied = true
+        default: showCamera = true
+        }
+    }
+
+    /// The group rules come once, before the first post (App Review 1.2).
+    private func attemptPost() {
+        if model.data.photoRulesAccepted { post() } else { showRules = true }
+    }
+
+    private func post() {
+        working = true
+        Task {
+            let r = await model.post(streakID, image: imageData, caption: caption)
+            working = false
+            switch r {
+            case .posted, .notSentYet, .notMember: dismiss()          // a failed send stays pending and is retried
+            case .filtered: notice = tr("This can't be posted.")
+            case .notAnImage: notice = SharingTexts.photoNotAnImage
+            }
+        }
+    }
+}
+
+/// The note under a check-in, in the Feed and in the photo viewer. A note that matches the word list is hidden behind a tap
+/// (for other people's notes); Report and Hide are in the menu and in the VoiceOver actions.
+struct CaptionView: View {
+    @EnvironmentObject private var model: AppModel
+    let item: FeedItem
+    let photo: SharedPhoto
+    let text: String
+    @State private var revealed = false
+    @State private var reporting = false
+    @State private var confirmHide = false
+
+    private var mine: Bool { item.isMe }
+    private var hidden: Bool { !mine && CommentFilter.blocks(text) && !revealed }
+
+    var body: some View {
+        Group {
+            if hidden {
+                HStack {
+                    Text(tr("Hidden note")).foregroundStyle(Theme.textSecondary)
+                    Button(tr("Show")) { revealed = true }.buttonStyle(.plain).foregroundStyle(Theme.accent).frame(minHeight: 44)
+                }
+            } else {
+                Text(verbatim: text).font(.body).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: hidden ? tr("Hidden note") : "\(item.name): \(text)"))
+        .accessibilityIdentifier("feed-caption")
+        .contextMenu { if !mine { actions } }
+        .accessibilityAction(named: Text(tr("Report note"))) { if !mine { reporting = true } }
+        .accessibilityAction(named: Text(tr("Hide \(item.name)"))) { if !mine { confirmHide = true } }
+        .sheet(isPresented: $reporting) {
+            ReportCommentSheet(row: FeedCommentRow(id: photo.name, userID: photo.userID, text: text, at: Date(), mine: false, pending: false),
+                               item: item, note: photo) {
+                model.hidePhotos(from: photo.userID, name: item.name)
+                reporting = false
+            }
+            .environmentObject(model)
+        }
+        .alert(tr("Hide \(item.name)?"), isPresented: $confirmHide) {
+            Button(SharingTexts.yes, role: .destructive) { model.hidePhotos(from: photo.userID, name: item.name) }
+            Button(SharingTexts.no, role: .cancel) {}
+        } message: { Text(tr("You will not see their photos or comments in any shared streak on this phone.")) }
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button { reporting = true } label: { Label(tr("Report note"), systemImage: "exclamationmark.bubble") }
+        Button(role: .destructive) { confirmHide = true } label: { Label(tr("Hide \(item.name)"), systemImage: "eye.slash") }
+    }
+}

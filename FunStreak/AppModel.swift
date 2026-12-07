@@ -37,6 +37,8 @@ final class AppModel: ObservableObject, LocalStore {
     @Published var notifyPrompt: NotifyMoment?
     @Published var pendingNotify: NotifyMoment?
     @Published var notificationsOff = false
+    /// After a check-in on a habit linked to a shared streak: the optional "photo or a few words" sheet.
+    @Published var postPrompt: PostPrompt?
     var syncTask: Task<Void, Never>?
     var updatesTask: Task<Void, Never>?
     var lastSyncAt: Date?
@@ -384,6 +386,11 @@ final class AppModel: ObservableObject, LocalStore {
             }
         }
         if member == AppData.meID { recomputeEarnedSaves(habit: habit, isUndo: isUndo) }
+        // A check-in on a habit in a shared streak offers a photo or a few words (never blocks the check-in; Skip changes nothing).
+        if !isUndo, let shared, shared.pub?.joinState == .joined, publicSync != nil,
+           todayPost(shared, user: shared.pub?.myUserID) == nil {
+            postPrompt = PostPrompt(id: shared.id)
+        }
         // Taking a check-in back takes its photo back too (the record is deleted, not left on the server).
         if isUndo, let shared, let ps = publicSync {
             Task { @MainActor [weak self] in await self?.withSharingGate { await ps.removePhoto(shared.id, day: day) } }

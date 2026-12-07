@@ -90,6 +90,7 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .publicStreakPush)) { _ in Task { await model.syncGroups(force: true) } }
         .onReceive(NotificationCenter.default.publisher(for: .notifyTapped)) { _ in model.openFromNotification() }
         .onAppear { model.openFromNotification() }                  // a tap that launched the app
+        .sheet(item: $model.postPrompt) { PostSheet(streakID: $0.id).environmentObject(model) }
         .sheet(item: $model.notifyPrompt) { NotifyPromptSheet(moment: $0).environmentObject(model) }
     }
 

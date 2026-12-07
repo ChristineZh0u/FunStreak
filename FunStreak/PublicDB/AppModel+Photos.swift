@@ -33,17 +33,46 @@ extension AppModel {
         return false
     }
 
+    enum PostResult: Equatable { case posted, filtered, notAnImage, notSentYet, notMember }
+
+    /// Today's post for a shared streak: a photo, a short note (at most 140 characters) or both. `image` nil keeps today's photo;
+    /// `caption` is the note as it should be afterwards. The word filter applies like it does to comments.
+    @MainActor
+    func post(_ id: UUID, image: Data?, caption: String?) async -> PostResult {
+        guard let ps = publicSync else { return .notMember }
+        let note = PublicStreakSync.cleanCaption(caption)
+        if let note, CommentFilter.blocks(note) { return .filtered }
+        do {
+            try await withSharingGate { try await ps.post(id, image: image, caption: note) }
+            sharingError = nil
+            objectWillChange.send()
+            return .posted
+        } catch PhotoPrep.PrepError.notAnImage { return .notAnImage
+        } catch PhotoPrep.PrepError.tooBig { return .notAnImage
+        } catch PublicSyncError.notMember { return .notMember
+        } catch {
+            objectWillChange.send()
+            return .notSentYet                                      // stays pending (sealed) and is retried on the next sync
+        }
+    }
+
     func visiblePhotos(_ s: SharedStreak) -> [SharedPhoto] { publicSync?.visiblePhotos(s.id) ?? [] }
 
-    /// Today's photo of one person in this streak, if any.
-    func todayPhoto(_ s: SharedStreak, user: UserID?) -> SharedPhoto? {
+    /// Today's post (photo, note or both) of one person in this streak, if any.
+    func todayPost(_ s: SharedStreak, user: UserID?) -> SharedPhoto? {
         guard let user else { return nil }
         let today = LocalDay(currentTime, in: Calendar.current.timeZone)
         return visiblePhotos(s).last { $0.userID == user && $0.day == today }
     }
 
+    /// Today's photo of one person (a post that has one).
+    func todayPhoto(_ s: SharedStreak, user: UserID?) -> SharedPhoto? {
+        guard let p = todayPost(s, user: user), p.showsImage else { return nil }
+        return p
+    }
+
     func photoThumb(_ id: UUID, _ p: SharedPhoto) -> UIImage? {
-        let key = p.name as NSString
+        let key = "\(p.name)#\(p.rev ?? 0)" as NSString
         if let hit = Self.thumbs.object(forKey: key) { return hit }
         guard let data = publicSync?.thumb(id, p),
               let cg = SafeImage.decode(data, maxSide: PhotoLimits.maxThumbPixels,
@@ -90,7 +119,7 @@ extension AppModel {
 
     /// The report email. Facts the developer needs to find and delete the record in CloudKit Console; never a key,
     /// never the photo itself (that is a separate attachment the reporter chooses).
-    static func reportBody(photo: SharedPhoto, tag: String, reason: String, version: String) -> String {
+    static func reportBody(photo: SharedPhoto, tag: String, reason: String, version: String, note: String? = nil) -> String {
         let creator = SHA256.hash(data: Data(photo.userID.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
         return """
         Fun Streak photo report
@@ -100,7 +129,14 @@ extension AppModel {
         Creator (hash): \(creator)
         Day: \(photo.day)
         App: \(version)
+        Note: \(note ?? "(not attached)")
         """
+    }
+
+    /// The report for a check-in note (the note lives in the photo record): the record name and photo tag, never a key.
+    func captionReportBody(_ photo: SharedPhoto, reason: String, includeText: Bool, streak: SharedStreak?) -> String {
+        Self.reportBody(photo: photo, tag: streak.map { photoTag($0, gen: photo.gen) } ?? "", reason: reason,
+                        version: CloudErrorReport.appBuild, note: includeText ? photo.caption : nil)
     }
 
     func photoTag(_ s: SharedStreak, gen: Int) -> String {

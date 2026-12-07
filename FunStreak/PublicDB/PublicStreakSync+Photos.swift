@@ -26,32 +26,66 @@ extension PublicStreakSync {
     /// Adds today's photo for this streak, or replaces it (same record). The check-in never waits for it: a failed
     /// upload stays pending (sealed) and is sent again on the next sync.
     func addPhoto(_ id: UUID, image: Data) async throws {
+        let today = self.today
+        let note = streak(id)?.pub?.myPhotos.first { $0.day == today }?.caption
+        try await post(id, image: image, caption: note)                 // a new photo keeps today's note
+    }
+
+    /// A short note (at most 140 characters, one line) with the same rules as a comment. Nil when empty.
+    static func cleanCaption(_ raw: String?) -> String? {
+        raw.flatMap { cleanText($0, maxChars: captionMaxChars, maxBytes: captionMaxBytes) }
+    }
+    static let captionMaxChars = 140, captionMaxBytes = 420
+
+    /// Today's post for this streak (docs/FEED_COMMENTS_PLAN.md, check-in notes): a photo, a note, or both, in ONE record
+    /// (the photo record; its sealed `box` carries the note), so no new record type or field. `image` nil keeps today's photo;
+    /// `caption` is the note as it should be afterwards (nil or empty clears it). Nothing at all removes the post.
+    func post(_ id: UUID, image: Data?, caption: String?) async throws {
         guard let s = streak(id), let pub = s.pub, pub.joinState == .joined else { throw PublicSyncError.notMember }
-        let prepared = try PhotoPrep.prepare(image)
         let k = try streakKey(id, generation: pub.generation), ident = try identity(id)
         let day = today
-        let name = pub.myPhotos.first { $0.day == day && $0.gen == k.generation }?.name ?? k.photoName(user: pub.myUserID, day: day)
-        let payload = PhotoPayload(streakID: id.uuidString, signingKey: ident.signingPublic, day: day, thumb: prepared.thumb)
-        let pending = try seal(id, payload: payload, photo: prepared.photo, key: k, name: name)
+        let old = pub.myPhotos.first { $0.day == day && $0.gen == k.generation }
+        let cap = Self.cleanCaption(caption)
+        var photoBytes: Data?
+        var thumbBytes = Data()
+        if let image {
+            let prepared = try PhotoPrep.prepare(image)
+            photoBytes = prepared.photo; thumbBytes = prepared.thumb
+        } else if let old, old.image != false {
+            // Keep the photo: reopened from the sealed cache. If that fails, stop: never drop a photo by accident.
+            guard let mine = visiblePhotos(id).last(where: { $0.name == old.name }), let t = thumb(id, mine) else { throw PublicSyncError.photoGone }
+            photoBytes = try await fullPhoto(id, mine); thumbBytes = t
+        }
+        if photoBytes == nil && cap == nil {
+            if old != nil { await removePhoto(id, day: day) }
+            return
+        }
+        if image == nil, let old, old.caption == cap { return }                // nothing changed
+        let name = old?.name ?? k.photoName(user: pub.myUserID, day: day)
+        let payload = PhotoPayload(streakID: id.uuidString, signingKey: ident.signingPublic, day: day, thumb: thumbBytes, caption: cap)
+        let pending = try seal(id, payload: payload, photo: photoBytes, key: k, name: name, rev: (old?.rev ?? 0) + 1)
         try photos.addPending(pending)
         try await upload(pending)
     }
 
-    private func seal(_ id: UUID, payload: PhotoPayload, photo: Data, key k: StreakKey, name: String) throws -> PendingPhoto {
+    private func seal(_ id: UUID, payload: PhotoPayload, photo: Data?, key k: StreakKey, name: String, rev: Int?) throws -> PendingPhoto {
         let box = try SharedCodec.encodeStrict(PublicEnvelope(k: Self.photoKind,
                                                     body: try Box.seal(try SharedCodec.encodeStrict(payload), key: k.encKey,
                                                                        context: photoContext(k, name: name, full: false),
                                                                        maxPlain: Box.maxPhotoBoxPlain)))
-        let full = try Box.seal(photo, key: k.encKey, context: photoContext(k, name: name, full: true),
-                                bucket: Box.photoBucket, max: Box.maxPhotoSealed, maxPlain: Box.maxPhotoPlain)
-        return PendingPhoto(streakID: id, ref: PhotoRef(day: payload.day, name: name, gen: k.generation), tag: k.photoTag,
-                            box: box, photoData: full)
+        let full = try photo.map { try Box.seal($0, key: k.encKey, context: photoContext(k, name: name, full: true),
+                                                bucket: Box.photoBucket, max: Box.maxPhotoSealed, maxPlain: Box.maxPhotoPlain) } ?? Data()
+        return PendingPhoto(streakID: id,
+                            ref: PhotoRef(day: payload.day, name: name, gen: k.generation, rev: rev, caption: payload.caption,
+                                          image: photo == nil ? false : nil),
+                            tag: k.photoTag, box: box, photoData: full)
     }
 
     /// Photo record first, then my member record that lists it (no listed-but-missing).
     func upload(_ p: PendingPhoto) async throws {
         do {
-            try await store.savePhoto(recordName: p.ref.name, tag: p.tag, box: p.box, photoData: p.photoData)
+            if p.photoData.isEmpty { try await store.save(recordName: p.ref.name, tag: p.tag, box: p.box) }     // a note without a photo
+            else { try await store.savePhoto(recordName: p.ref.name, tag: p.tag, box: p.box, photoData: p.photoData) }
         } catch BackendError.permissionDenied where !p.ref.name.hasSuffix("-1") {
             // Someone else took this name first (a squatter): open and seal again under `name-1`.
             let moved = try reseal(p, as: p.ref.name + "-1")
@@ -60,7 +94,7 @@ extension PublicStreakSync {
             return try await upload(moved)
         }
         photos.cache(p.box, name: p.ref.name, full: false)
-        photos.cache(p.photoData, name: p.ref.name, full: true)
+        if !p.photoData.isEmpty { photos.cache(p.photoData, name: p.ref.name, full: true) }
         photos.removePending(p.ref.name)
         var replaced: [String] = []
         edit(p.streakID) { st in
@@ -78,10 +112,14 @@ extension PublicStreakSync {
         guard let outer: PublicEnvelope = SharedCodec.decode(p.box),
               let plain = try? Box.open(outer.body, key: k.encKey, context: photoContext(k, name: p.ref.name, full: false),
                                         maxPlain: Box.maxPhotoBoxPlain),
-              let payload: PhotoPayload = SharedCodec.decode(plain),
-              let photo = try? Box.open(p.photoData, key: k.encKey, context: photoContext(k, name: p.ref.name, full: true),
-                                        bucket: Box.photoBucket, max: Box.maxPhotoSealed, maxPlain: Box.maxPhotoPlain) else { throw StreakCryptoError.badEnvelope }
-        return try seal(p.streakID, payload: payload, photo: photo, key: k, name: name)
+              let payload: PhotoPayload = SharedCodec.decode(plain) else { throw StreakCryptoError.badEnvelope }
+        var photo: Data?
+        if !p.photoData.isEmpty {
+            photo = try? Box.open(p.photoData, key: k.encKey, context: photoContext(k, name: p.ref.name, full: true),
+                                  bucket: Box.photoBucket, max: Box.maxPhotoSealed, maxPlain: Box.maxPhotoPlain)
+            if photo == nil { throw StreakCryptoError.badEnvelope }
+        }
+        return try seal(p.streakID, payload: payload, photo: photo, key: k, name: name, rev: p.ref.rev)
     }
 
     /// On each sync: send what is still pending, expire my own photos when a retention is set, retry queued deletes.
@@ -151,7 +189,7 @@ extension PublicStreakSync {
         for (user, refs) in listed where !hidden.contains(user) {
             for ref in refs.sorted(by: { $0.day > $1.day }).prefix(Self.photoReadMax) where ref.day >= from && ref.day <= to
                 && PhotoLimits.isValidName(ref.name) && (1...pub.generation).contains(ref.gen) {
-                if let known = s.photos.first(where: { $0.name == ref.name && $0.userID == user }) {
+                if let known = s.photos.first(where: { $0.name == ref.name && $0.userID == user }), known.rev == ref.rev {
                     if Self.photoAlive(since: known.createdAt, now: t) { keep.append(known) }
                 } else {
                     want[ref.name] = (user, ref)
@@ -167,8 +205,10 @@ extension PublicStreakSync {
                       payload.signingKey == member.signingKey, payload.day == ref.day,
                       abs(LocalDay(b.modifiedAt, in: TimeZone(identifier: member.timeZoneID) ?? timeZone).days(to: ref.day)) <= 2
                 else { continue }
+                photos.uncache(b.recordName)                       // an edited post: the old sealed copies go
                 photos.cache(b.box, name: b.recordName, full: false)
-                keep.append(SharedPhoto(userID: user, day: ref.day, name: b.recordName, gen: ref.gen, createdAt: b.modifiedAt))
+                keep.append(SharedPhoto(userID: user, day: ref.day, name: b.recordName, gen: ref.gen, createdAt: b.modifiedAt, rev: ref.rev,
+                                        caption: Self.cleanCaption(payload.caption), hasImage: payload.thumb.isEmpty ? false : nil))
             }
         }
         let gone = Set(s.photos.map(\.name)).subtracting(keep.map(\.name))
@@ -190,13 +230,14 @@ extension PublicStreakSync {
     func visiblePhotos(_ id: UUID) -> [SharedPhoto] {
         guard let s = streak(id), let pub = s.pub else { return [] }
         let hidden = Set(local.snapshot.hiddenPhotoCreators)
-        let mine = pub.myPhotos.map { SharedPhoto(userID: pub.myUserID, day: $0.day, name: $0.name, gen: $0.gen, createdAt: now()) }
+        let mine = pub.myPhotos.map { SharedPhoto(userID: pub.myUserID, day: $0.day, name: $0.name, gen: $0.gen, createdAt: now(),
+                                                  rev: $0.rev, caption: $0.caption, hasImage: $0.image) }
         return (mine + s.photos).filter { !hidden.contains($0.userID) }
     }
 
     /// The 160 px thumb, opened in memory from the sealed cache.
     func thumb(_ id: UUID, _ photo: SharedPhoto) -> Data? {
-        guard let cached = photos.cached(photo.name, full: false) else { return nil }
+        guard photo.showsImage, let cached = photos.cached(photo.name, full: false) else { return nil }
         guard let p = openPhotoBox(id, box: cached, name: photo.name, gen: photo.gen) else {
             // A corrupt or stale cache file: drop it, so the next sync fetches the box again (code review #17).
             photos.uncache(photo.name)
@@ -271,6 +312,6 @@ enum PhotoLimits {
     }
 
     static func isSafeThumb(_ data: Data) -> Bool {
-        data.count <= maxThumbBytes && SafeImage.isSafe(data, maxSide: maxThumbPixels, maxArea: maxThumbPixels * maxThumbPixels)
+        data.isEmpty || data.count <= maxThumbBytes && SafeImage.isSafe(data, maxSide: maxThumbPixels, maxArea: maxThumbPixels * maxThumbPixels)
     }
 }

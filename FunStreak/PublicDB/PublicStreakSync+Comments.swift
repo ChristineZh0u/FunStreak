@@ -35,12 +35,15 @@ extension PublicStreakSync {
     }
 
     /// One line of at most 200 characters and 600 bytes, controls and bidi marks stripped, ends trimmed. Nil when empty.
-    static func cleanComment(_ raw: String) -> String? {
+    static func cleanComment(_ raw: String) -> String? { cleanText(raw, maxChars: commentMaxChars, maxBytes: commentMaxBytes) }
+
+    /// The same one-line cleaning for comments and check-in notes, with each one's own limits.
+    static func cleanText(_ raw: String, maxChars: Int, maxBytes: Int) -> String? {
         let oneLine = raw.map { $0.isNewline ? " " : String($0) }.joined()
         let stripped = Limits.clean(oneLine, max: 2_000).trimmingCharacters(in: .whitespaces)
         var out = ""
         for ch in stripped {
-            if out.count >= commentMaxChars || out.utf8.count + String(ch).utf8.count > commentMaxBytes { break }
+            if out.count >= maxChars || out.utf8.count + String(ch).utf8.count > maxBytes { break }
             out.append(ch)
         }
         out = out.trimmingCharacters(in: .whitespaces)

@@ -186,6 +186,15 @@ struct PhotoRef: Codable, Hashable {
     var day: LocalDay
     var name: String
     var gen: Int
+    /// A check-in post can be edited (same record): readers fetch the box again when this number changes. Published.
+    var rev: Int? = nil
+    /// My own copy only (never published; readers read these from the sealed record): the short note, and whether the post has a
+    /// photo (nil or true = yes; false = a note without a photo).
+    var caption: String? = nil
+    var image: Bool? = nil
+
+    /// What goes into my member record: no note text, no flags.
+    var published: PhotoRef { PhotoRef(day: day, name: name, gen: gen, rev: rev) }
 }
 
 /// P9: inside a photo record's `box` (sealed). The full photo is in `photoData`, sealed separately.
@@ -193,7 +202,9 @@ struct PhotoPayload: Codable, Equatable {
     var streakID: String
     var signingKey: Data
     var day: LocalDay
-    var thumb: Data
+    var thumb: Data                 // empty for a note without a photo
+    /// The short note under a check-in (at most 140 characters). Sealed here with the photo, so no new field or record type.
+    var caption: String? = nil
 }
 
 /// What a link holder (before approval) may see: only what the owner chose to put in the invite.

@@ -153,8 +153,14 @@ struct SharedPhoto: Codable, Hashable {
     var day: LocalDay
     var name: String
     var gen: Int
-    /// Server time of the record; the photo expires 30 x 24 h later on every phone.
+    /// Server time of the record.
     var createdAt: Date
+    /// The post's edit number (from the writer's listing), the short note, and whether it has a photo (nil = yes).
+    var rev: Int? = nil
+    var caption: String? = nil
+    var hasImage: Bool? = nil
+
+    var showsImage: Bool { hasImage != false }
 }
 
 struct SharedStreak: Codable, Hashable, Identifiable {

@@ -17,8 +17,11 @@ struct PhotoProofControls: View {
     @State private var showCamera = false
     @State private var cameraDenied = false
     @State private var working = false
+    @State private var note = ""
+    @State private var noteNotice: String?
 
     private var mine: SharedPhoto? { model.todayPhoto(streak, user: streak.pub?.myUserID) }
+    private var currentNote: String { model.todayPost(streak, user: streak.pub?.myUserID)?.caption ?? "" }
     private var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
     var body: some View {
@@ -44,7 +47,28 @@ struct PhotoProofControls: View {
             Text(mine == nil ? tr("Add a photo to show your check-in (optional).")
                              : tr("Photo added. You can change it until the day ends."))
                 .font(.caption).foregroundStyle(Theme.textSecondary)
+            // A few words for today's check-in (edit later: change it, or clear it to remove it).
+            TextField(tr("A few words about today (optional)"), text: $note, axis: .vertical)
+                .lineLimit(1...3)
+                .padding(Theme.Space.m)
+                .background(RoundedRectangle(cornerRadius: Theme.Radius.chip).fill(Theme.row))
+                .foregroundStyle(Theme.text)
+                .onChange(of: note) { _, new in
+                    if new.count > PublicStreakSync.captionMaxChars { note = String(new.prefix(PublicStreakSync.captionMaxChars)) }
+                    noteNotice = nil
+                }
+                .accessibilityIdentifier("note-field")
+            HStack {
+                if let noteNotice { Text(verbatim: noteNotice).font(.footnote.weight(.semibold)).foregroundStyle(Theme.warn) }
+                Spacer()
+                Text(verbatim: "\(note.count)/\(PublicStreakSync.captionMaxChars)").font(.caption.monospacedDigit()).foregroundStyle(Theme.textSecondary)
+                Button(tr("Save note")) { ask { saveNote() } }
+                    .buttonStyle(.campfireSecondary)
+                    .disabled(working || note.trimmingCharacters(in: .whitespaces) == currentNote)
+                    .accessibilityIdentifier("note-save")
+            }
         }
+        .onAppear { note = currentNote }
         .onChange(of: item) { _, new in
             guard let new else { return }
             working = true
@@ -85,6 +109,19 @@ struct PhotoProofControls: View {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .denied, .restricted: cameraDenied = true
         default: showCamera = true
+        }
+    }
+
+    private func saveNote() {
+        working = true
+        Task {
+            let r = await model.post(streak.id, image: nil, caption: note)
+            working = false
+            switch r {
+            case .posted: noteNotice = nil; note = currentNote
+            case .filtered: noteNotice = tr("This can't be posted.")
+            case .notAnImage, .notSentYet, .notMember: noteNotice = SharingTexts.photoNotSentYet
+            }
         }
     }
 }
@@ -158,6 +195,9 @@ struct PhotoViewer: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Text(verbatim: "\(who) · \(DateText.shortDay(photo.day))").font(.footnote).foregroundStyle(Theme.textSecondary)
+                if let note = photo.caption, isMine || revealed, isMine || !CommentFilter.blocks(note) {
+                    Text(verbatim: note).font(.body).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
+                }
                 if image != nil && (revealed || isMine) {
                     Button { Task { await save() } } label: {
                         Label(saved ? tr("Saved") : tr("Save to Photos"), systemImage: saved ? "checkmark.circle.fill" : "square.and.arrow.down")
@@ -238,7 +278,7 @@ struct ReportPhotoSheet: View {
     private var body_: String {
         let s = model.sharedStreak(streakID)
         return AppModel.reportBody(photo: photo, tag: s.map { model.photoTag($0, gen: photo.gen) } ?? "", reason: reasons[reason],
-                                   version: CloudErrorReport.appBuild)
+                                   version: CloudErrorReport.appBuild, note: attach ? photo.caption : nil)
     }
     private var attachment: Data? { attach ? image?.jpegData(compressionQuality: 0.8) : nil }
 
@@ -253,7 +293,7 @@ struct ReportPhotoSheet: View {
                 }
                 .campfireRow()
                 Section {
-                    Toggle(tr("Attach the photo so the developer can look"), isOn: $attach)
+                    Toggle(tr("Attach the photo and note so the developer can look"), isOn: $attach)
                         .accessibilityIdentifier("report-attach")
                 } footer: {
                     Text(tr("This sends this one photo to the developer. Without it, the report still asks for the photo to be removed. Reports are answered within 24 hours."))

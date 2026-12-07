@@ -82,3 +82,15 @@ Needs two Apple IDs (A = owner, B = joiner), a TestFlight build of 0.1 on both, 
 | F5 | Take a check-in back that had a photo | The photo disappears for the other phone |
 | F6 | Settings > Send debug report | Shows the text first (no names, keys or IDs); sends only when you tap Send |
 | F7 | Today, Feed, Settings titles | Same spot and size on all three; dark mode and the largest text size look right |
+
+### Check-in photo and note (simulator or phone)
+
+| # | Do | Expect |
+|---|---|---|
+| P1 | Check in on a habit that is in a shared streak (Today or the streak screen) | The check-in counts at once. A sheet "Add a photo or a few words?" opens |
+| P2 | Skip | Sheet closes, nothing is posted. Checking in a habit that is not in a shared streak shows no sheet |
+| P3 | Type a few words (counter stops at 140), Post. The group rules show once first | The Feed card shows the words under the name. Another phone sees them after a refresh |
+| P4 | Choose or take a photo, with or without words | Photo thumb on the card (blurred for others until tapped); words under it |
+| P5 | Streak screen > under your progress: edit the note, Save note; add or change the photo | The card updates; an emptied note on a note-only post removes the post |
+| P6 | Take the check-in back | Photo and note disappear from the Feed |
+| P7 | Long-press (or VoiceOver actions on) someone else's note | Report note, Hide <name>. A note with a blocked word shows "Hidden note" and Show |

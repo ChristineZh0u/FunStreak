@@ -610,7 +610,7 @@ final class PublicStreakSync {
                                     link: StreakLinkPayload(streakID: id.uuidString, habitID: me.habitID, name: displayName(),
                                                             joinDay: me.joinDay, timeZoneID: timeZone.identifier),
                                     heartbeat: heartbeat, results: results, exceptions: breaks, leftDay: leftDay,
-                                    photos: Array(pub.myPhotos.sorted { $0.day > $1.day }.prefix(Self.photoListMax)),
+                                    photos: Array(pub.myPhotos.sorted { $0.day > $1.day }.prefix(Self.photoListMax)).map(\.published),
                                     feed: feedMarks?(me.habitID))
         let plain = try SharedCodec.encodeStrict(payload)
         let digest = SHA256.hash(data: plain + Data(k.tag.utf8)).map { String(format: "%02x", $0) }.joined()
