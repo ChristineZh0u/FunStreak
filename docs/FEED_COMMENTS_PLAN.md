@@ -140,10 +140,10 @@ Overage cost: not published. Apple says it can be charged to the developer; I di
 
 ## 5.1 Save to Photos (keep a photo)
 
-- A **Save to Photos** button sits under every photo in the full photo view (mine and other people's; for other people's only after "Tap to view").
+- A **Save to Photos** button sits under **your own** photos only (your shared-streak posts and your personal posts). It is not offered on other people's photos (decision of 2026-12-08).
 - It saves the photo **as sealed** (about 150 KB HEIC or JPEG, metadata already stripped), with no second compression, using **add-only** permission
   (`PHPhotoLibrary.requestAuthorization(for: .addOnly)`). The app cannot read the library.
-- `NSPhotoLibraryAddUsageDescription` in English and Chinese (`InfoPlist.xcstrings`): "Save a photo from your shared streak to your Photos."
+- `NSPhotoLibraryAddUsageDescription` in English and Chinese (`InfoPlist.xcstrings`): "Save your own photo to your Photos."
 - States: "Saved" with a check (and a VoiceOver announcement); denied: a plain message and an **Open Settings** button; any other failure: "Could not save the photo. Try again."
 - **No expiry text.** The request asked for "Photo disappears in N days". Photos no longer expire (decision above), so that text would be false and is not shown.
   The button is just an extra: the copy lives in the person's own Photos library, outside the app.

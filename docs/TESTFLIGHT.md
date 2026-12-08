@@ -90,7 +90,7 @@ Not needed for 2 phones.
 
 ## Release 0.1 order (do these in this order)
 
-Version **0.1** is the first release and includes everything: Shared Streaks, photos, the Feed with likes and comments, Save to Photos, and join notifications.
+Version **0.1** is the first release and includes everything: Shared Streaks, photos, the Feed with likes and comments, Save to Photos (your own photos only), and join notifications.
 
 1. **Deploy the schema** to Production (step 9 below). Without it, every Invite fails on TestFlight.
 2. **Archive** FunStreak-TestFlight in Xcode (step 2): version **0.1**, build = git commit count.

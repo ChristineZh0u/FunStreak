@@ -6817,22 +6817,6 @@
         }
       }
     },
-    "Personal photos stay on this iPhone and are not in backups. Use Save to Photos to keep them." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal photos stay on this iPhone and are not in backups. Use Save to Photos to keep them."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "个人照片只保存在这部 iPhone 上，不在备份里。想留住请用“保存到‘照片’”。"
-          }
-        }
-      }
-    },
     "Phone use allowed after bedtime" : {
       "localizations" : {
         "en" : {
@@ -11450,6 +11434,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 等 2 人"
+          }
+        }
+      }
+    },
+    "Personal photos stay on this iPhone and are not in backups. Save your own photos to keep a copy." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal photos stay on this iPhone and are not in backups. Save your own photos to keep a copy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人照片只保存在这部 iPhone 上，不在备份里。想留一份请保存你自己的照片。"
           }
         }
       }

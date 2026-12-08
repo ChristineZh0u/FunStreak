@@ -201,7 +201,7 @@ struct PhotoViewer: View {
                 if let note = photo.caption, isMine || revealed, isMine || !CommentFilter.blocks(note) {
                     Text(verbatim: note).font(.body).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if image != nil && (revealed || isMine) {
+                if image != nil && isMine {                              // my own photos only, never other people's
                     AsyncButton { await save() } label: {
                         Label(saved ? tr("Saved") : tr("Save to Photos"), systemImage: saved ? "checkmark.circle.fill" : "square.and.arrow.down")
                             .frame(maxWidth: .infinity)

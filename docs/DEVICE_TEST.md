@@ -78,7 +78,7 @@ Needs two Apple IDs (A = owner, B = joiner), a TestFlight build of 0.1 on both, 
 | F1 | Check in with a photo on both phones | Feed shows both; photos blurred until tapped; heart, comment button and count work; a like shows on the other phone after refresh |
 | F2 | Write a comment on B, read it on A, delete it on B | Appears, then disappears. A first comment shows the group rules once |
 | F3 | Report a comment / Hide a person | Mail (or share sheet) opens with no key in the text; hidden person's likes, comments and photos disappear; Unhide in Settings brings them back |
-| F4 | Open a photo: Save to Photos | Permission (add only) asked once, then "Saved"; the photo is in Photos. If denied: plain message with Open Settings |
+| F4 | Open YOUR OWN photo: Save to Photos. Open another person's photo: no Save button | Permission (add only) asked once, then "Saved"; the photo is in Photos. If denied: plain message with Open Settings. Other people's photos have no Save button |
 | F5 | Take a check-in back that had a photo | The photo disappears for the other phone |
 | F6 | Settings > Send debug report | Shows the text first (no names, keys or IDs); sends only when you tap Send |
 | F7 | Today, Feed, Settings titles | Same spot and size on all three; dark mode and the largest text size look right |
