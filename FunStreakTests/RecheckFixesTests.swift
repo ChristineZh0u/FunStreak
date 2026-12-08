@@ -153,6 +153,7 @@ final class RefreshCancelTests: XCTestCase {
 
     func testARealFailureShowsDetailsWithTheCode() async throws {
         let a = try await sharedOwner()
+        await a.syncGroups(force: true)                              // the first sync also clears the old record names
         db.failNext = .other("CKError 12")                           // what Production says for a query it does not allow
         await a.syncGroups(force: true)
         XCTAssertNotNil(a.sharingError)

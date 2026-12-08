@@ -44,6 +44,8 @@ final class PublicStreakSync {
     static let floodBackoff: TimeInterval = 600
 
     static let inviteCap = SharedStreakSharing.inviteCap
+    /// Fetch-by-name bookkeeping (docs/FETCH_BY_NAME_PLAN.md). Memory only.
+    var byName = ByNameState()
     static let resultsPublished = 60          // days of my own results in my record
     static let resultsPerMember = SharedStreakSharing.resultsPerMember
     static let exceptionsPerMember = SharedStreakSharing.exceptionsPerMember
@@ -681,16 +683,35 @@ final class PublicStreakSync {
                                     link: StreakLinkPayload(streakID: id.uuidString, habitID: me.habitID, name: displayName(),
                                                             joinDay: me.joinDay, timeZoneID: timeZone.identifier),
                                     heartbeat: heartbeat, results: results, exceptions: breaks, leftDay: leftDay,
-                                    photos: Array(pub.myPhotos.sorted { $0.day > $1.day }.prefix(Self.photoListMax)).map(\.published),
+                                    photos: Array(pub.myPhotos.filter { $0.day >= today.adding(-Self.photoListDays) }
+                                        .sorted { $0.day > $1.day }.prefix(Self.photoListMax)).map(\.published),
                                     feed: feedMarks?(me.habitID))
         let plain = try SharedCodec.encodeStrict(payload)
         let digest = SHA256.hash(data: plain + Data(k.tag.utf8)).map { String(format: "%02x", $0) }.joined()
-        guard digest != pub.publishedDigest else { return }
-        let ctx = BoxContext(tag: k.tag, recordName: pub.myRecordName, kind: PublicEnvelope.member, generation: k.generation)
-        let sealed = try Box.seal(plain, key: k.encKey, context: ctx)
-        try await store.save(recordName: pub.myRecordName, tag: k.tag,
-                             box: try SharedCodec.encodeStrict(PublicEnvelope(k: PublicEnvelope.member, body: sealed)))
-        edit(id) { $0.pub?.publishedDigest = digest }
+        let pair = "\(id.uuidString)|\(pub.myUserID)|member"
+        let want = k.memberName(pub.myUserID)
+        // A record under a random name (or under the name of an older key) moves to the derived name once, then the old one goes.
+        var migrating = pub.myRecordName != want && !byName.derivedDenied.contains(pair)
+        guard digest != pub.publishedDigest || migrating else { return }
+        func put(_ name: String) async throws {
+            let ctx = BoxContext(tag: k.tag, recordName: name, kind: PublicEnvelope.member, generation: k.generation)
+            let sealed = try Box.seal(plain, key: k.encKey, context: ctx)
+            try await store.save(recordName: name, tag: k.tag,
+                                 box: try SharedCodec.encodeStrict(PublicEnvelope(k: PublicEnvelope.member, body: sealed)))
+            unqueueDelete(name)
+        }
+        if migrating {
+            do { try await put(want) } catch BackendError.permissionDenied {
+                byName.derivedDenied.insert(pair)                      // a stranger holds the derived name: keep the old one
+                migrating = false
+                try await put(pub.myRecordName)
+            }
+        } else {
+            try await put(pub.myRecordName)
+        }
+        let old = pub.myRecordName
+        edit(id) { $0.pub?.publishedDigest = digest; if migrating { $0.pub?.myRecordName = want } }
+        if migrating { queueDeletes([old]) }
     }
 
     /// Owner: send the hub again when the judged periods changed (owner authority over everyone's cache).
@@ -729,6 +750,8 @@ final class PublicStreakSync {
         var readIDs = Set<UUID>()
         var listedPhotos: [UserID: [PhotoRef]] = [:]
         var feeds: [UserID: FeedMarks?] = [:]
+        let approvedOthers = pub.roster.filter { $0.state == .approved && $0.userID != pub.myUserID }.map(\.userID)
+        let pre = await prefetchByName(id, key: k, users: Array(Set(approvedOthers)), for: .member)
         for e in pub.roster where e.userID != pub.myUserID {
             let mid = SharedStreakSharing.memberID(e.userID, joinDay: e.joinDay, stint: e.stint)
             let known = s.members.first { $0.memberID == mid }
@@ -736,7 +759,7 @@ final class PublicStreakSync {
             var heartbeats: Set<LocalDay> = known?.heartbeatDays.union([e.joinDay]) ?? [e.joinDay]
             var tz = known?.timeZoneID ?? e.timeZoneID
             if e.state == .approved {
-                let boxes = (try? await store.query(tag: k.tag, creator: e.userID)) ?? []
+                let boxes = await self.boxes(id, key: k, user: e.userID, kind: .member, pre: pre) ?? []
                 let newest = boxes.filter { $0.creator == e.userID }.sorted { $0.modifiedAt > $1.modifiedAt }
                 for b in newest {
                     guard let outer: PublicEnvelope = SharedCodec.decode(b.box), outer.k == PublicEnvelope.member,

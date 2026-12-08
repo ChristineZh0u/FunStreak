@@ -49,12 +49,21 @@ extension PublicStreakSync {
         }
         merged = Self.prune(merged, today: today)
         let current = pub.reactGen == k.generation ? pub.reactRecordName : nil
-        let name = ([current].compactMap { $0 } + names).min() ?? Self.newRecordName()
+        let pair = "\(id.uuidString)|\(pub.myUserID)|react"
+        var name = byName.derivedDenied.contains(pair) ? (([current].compactMap { $0 } + names).min() ?? Self.newRecordName()) : k.reactName(pub.myUserID)
         let payload = ReactionsPayload(streakID: id.uuidString, signingKey: ident.signingPublic, likes: merged)
-        let sealed = try Box.seal(try SharedCodec.encodeStrict(payload), key: k.encKey, context: reactContext(k, name: name),
-                                  bucket: Self.reactBucket, max: Self.reactMaxSealed, maxPlain: Self.reactMaxPlain)
-        try await store.save(recordName: name, tag: k.reactTag,
-                             box: try SharedCodec.encodeStrict(PublicEnvelope(k: PublicEnvelope.react, body: sealed)))
+        func put(_ name: String) async throws {
+            let sealed = try Box.seal(try SharedCodec.encodeStrict(payload), key: k.encKey, context: reactContext(k, name: name),
+                                      bucket: Self.reactBucket, max: Self.reactMaxSealed, maxPlain: Self.reactMaxPlain)
+            try await store.save(recordName: name, tag: k.reactTag,
+                                 box: try SharedCodec.encodeStrict(PublicEnvelope(k: PublicEnvelope.react, body: sealed)))
+            unqueueDelete(name)
+        }
+        do { try await put(name) } catch BackendError.permissionDenied where name == k.reactName(pub.myUserID) {
+            byName.derivedDenied.insert(pair)                          // a stranger holds my derived name: keep a random one
+            name = ([current].compactMap { $0 } + names).min() ?? Self.newRecordName()
+            try await put(name)
+        }
         var extra = Set(names).subtracting([name])
         if let old = pub.reactRecordName, old != name { extra.insert(old) }    // a record of an older key, or a lost race
         queueDeletes(Array(extra))
@@ -88,8 +97,10 @@ extension PublicStreakSync {
         let members = pub.roster.filter { $0.state == .approved }
         var read: [String: [String: FeedLike]] = [:]
         var queried = Set<String>()
+        let pre = await prefetchByName(id, key: k, users: Array(Set(members.map(\.userID).filter { $0 != pub.myUserID })), for: .react)
         for m in members {
-            guard let boxes = try? await store.query(tag: k.reactTag, creator: m.userID) else { continue }
+            guard let boxes = m.userID == pub.myUserID ? (try? await store.query(tag: k.reactTag, creator: m.userID))
+                    : await self.boxes(id, key: k, user: m.userID, kind: .react, pre: pre) else { continue }
             queried.insert(m.userID)
             var likes: [String: FeedLike] = [:]
             var found = false

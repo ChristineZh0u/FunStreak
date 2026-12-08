@@ -15,6 +15,9 @@ extension PublicStreakSync {
     static let photoReadDays = 60, photoReadMax = 62
     /// How many photo names a member record lists (newest first). About 13 months at one a day.
     static let photoListMax = 400
+    /// The member record lists only photos of the last 62 days (readers load 60). Older ones stay on the server and in my local
+    /// list, and their names are derived from the key, so a later Memories screen can fetch them by name.
+    static let photoListDays = 62
     static let photoKind = "photo", photoDataKind = "photoData"
 
     func photoContext(_ k: StreakKey, name: String, full: Bool) -> BoxContext {
@@ -155,6 +158,10 @@ extension PublicStreakSync {
         try? await publishMine(id)
         await flushDeletes()
     }
+
+    /// Names are derived now, so a record can be written again after its name was queued for deletion (leave, then join
+    /// again). Every save of a name takes it out of the queue, so a late delete never removes a live record.
+    func unqueueDelete(_ name: String) { local.update { $0.recordDeletes.removeAll { $0 == name } } }
 
     func queueDeletes(_ names: [String]) {
         guard !names.isEmpty else { return }

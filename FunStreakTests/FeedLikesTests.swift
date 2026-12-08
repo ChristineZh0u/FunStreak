@@ -69,7 +69,7 @@ final class FeedLikesTests: XCTestCase {
         let k = try b.sync.streakKey(id, generation: 1)
         let other = ReactionsPayload(streakID: id.uuidString, signingKey: try b.sync.identity(id).signingPublic,
                                      likes: ["y": FeedLike(on: true, v: 1, at: Date(), itemDay: b.today)])
-        let name = "00000000-race"                                   // lower than any random name: the one kept
+        let name = "00000000-race"                                   // a random name an older build wrote
         let sealed = try Box.seal(SharedCodec.encode(other), key: k.encKey, context: b.sync.reactContext(k, name: name),
                                   bucket: 4096, max: 32_000, maxPlain: 64_000)
         try await b.sync.store.save(recordName: name, tag: k.reactTag,
@@ -79,7 +79,7 @@ final class FeedLikesTests: XCTestCase {
         XCTAssertEqual(a.sync.likers(id, item: "x"), ["_b"])
         XCTAssertEqual(a.sync.likers(id, item: "y"), ["_b"], "readers union both records")
         try await like(b, id, "z")                                   // the next save merges and keeps one
-        XCTAssertEqual(reactRecords("_b").map(\.recordName), [name])
+        XCTAssertEqual(reactRecords("_b").map(\.recordName), [k.reactName("_b")], "one record under the derived name; the others go")
         await refresh([a], id)
         XCTAssertEqual(Set(["x", "y", "z"].filter { a.sync.likers(id, item: $0) == ["_b"] }), ["x", "y", "z"])
     }

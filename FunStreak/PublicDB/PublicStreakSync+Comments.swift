@@ -109,12 +109,21 @@ extension PublicStreakSync {
         }
         merged = Self.pruneComments(merged, today: today)
         let current = pub.commentGen == k.generation ? pub.commentRecordName : nil
-        let name = ([current].compactMap { $0 } + names).min() ?? Self.newRecordName()
+        let pair = "\(id.uuidString)|\(pub.myUserID)|comment"
+        var name = byName.derivedDenied.contains(pair) ? (([current].compactMap { $0 } + names).min() ?? Self.newRecordName()) : k.commentName(pub.myUserID)
         let payload = CommentsPayload(streakID: id.uuidString, signingKey: ident.signingPublic, comments: merged)
-        let sealed = try Box.seal(try SharedCodec.encodeStrict(payload), key: k.encKey, context: commentContext(k, name: name),
-                                  bucket: Self.commentBucket, max: Self.commentMaxSealed, maxPlain: Self.commentMaxPlain)
-        try await store.save(recordName: name, tag: k.commentTag,
-                             box: try SharedCodec.encodeStrict(PublicEnvelope(k: PublicEnvelope.comment, body: sealed)))
+        func put(_ name: String) async throws {
+            let sealed = try Box.seal(try SharedCodec.encodeStrict(payload), key: k.encKey, context: commentContext(k, name: name),
+                                      bucket: Self.commentBucket, max: Self.commentMaxSealed, maxPlain: Self.commentMaxPlain)
+            try await store.save(recordName: name, tag: k.commentTag,
+                                 box: try SharedCodec.encodeStrict(PublicEnvelope(k: PublicEnvelope.comment, body: sealed)))
+            unqueueDelete(name)
+        }
+        do { try await put(name) } catch BackendError.permissionDenied where name == k.commentName(pub.myUserID) {
+            byName.derivedDenied.insert(pair)
+            name = ([current].compactMap { $0 } + names).min() ?? Self.newRecordName()
+            try await put(name)
+        }
         var extra = Set(names).subtracting([name])
         if let old = pub.commentRecordName, old != name { extra.insert(old) }
         queueDeletes(Array(extra))
@@ -137,8 +146,9 @@ extension PublicStreakSync {
         let members = pub.roster.filter { $0.state == .approved && $0.userID != pub.myUserID }
         var read: [UserID: [String: FeedComment]] = [:]
         var names: [UserID: String] = [:]
+        let pre = await prefetchByName(id, key: k, users: Array(Set(members.map(\.userID))), for: .comment)
         for m in members {
-            guard let boxes = try? await store.query(tag: k.commentTag, creator: m.userID) else { continue }
+            guard let boxes = await self.boxes(id, key: k, user: m.userID, kind: .comment, pre: pre) else { continue }
             var all: [String: FeedComment] = [:]
             var found = false
             for b in boxes.filter({ $0.creator == m.userID }).sorted(by: { $0.recordName < $1.recordName }).prefix(Self.commentRecordsPerCreator) {
