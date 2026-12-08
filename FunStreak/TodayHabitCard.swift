@@ -34,6 +34,7 @@ struct TodayHabitCard: View {
     @State private var bounce = 0
     @State private var confirmUndo = false
     @State private var tapGate = TapGate()
+    @State private var inviteStart = false
 
     private var done: Bool { card.completion == .complete || card.completion == .sleepPending }
     /// The square's state: for a period habit, today's tick; otherwise done today.
@@ -68,6 +69,12 @@ struct TodayHabitCard: View {
         .padding(12)
         .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(done ? Color("DoneRow") : Color("CreamRow")))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).stroke(card.atRisk ? Color("FlameOrange").opacity(0.8) : .clear, lineWidth: 1.5))
+        .contextMenu {
+            if model.canInviteFriends(habit: card.id) {
+                Button { inviteStart = true } label: { Label(tr("Invite friends"), systemImage: "person.badge.plus") }
+            }
+        }
+        .inviteFriendsFlow(habit: card.id, start: $inviteStart)
         .sensoryFeedback(.success, trigger: bounce) { _, _ in ticked }
         .alert(tr("Take back this check-in?"), isPresented: $confirmUndo) {
             Button(tr("Take back"), role: .destructive) { toggle() }

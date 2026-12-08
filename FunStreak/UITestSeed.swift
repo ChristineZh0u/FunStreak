@@ -84,6 +84,18 @@ enum UITestSeed {
             data.sharedStreaks = [SharedStreak(id: UUID(), goal: goal, members: [me, sam], createdDay: started)]
             data.savesInitialized = true
             return data
+        case "needs":
+            // A shared streak with nobody else in it yet: the Today banner says so (no card of its own).
+            let read = Habit(name: "Read", emoji: "📖")
+            let water = Habit(name: "Water", emoji: "💧")
+            let started = today.adding(-2)
+            let me = SharedStreakMember(memberID: AppData.meID, userID: nil, name: "Me", habitID: read.id, joinDay: started,
+                                        isCreator: true, timeZoneID: cal.timeZone.identifier)
+            let goal = SharedStreakGoal(name: "Read", emoji: "📖", schedule: .daily, startDay: started, firstWeekday: cal.firstWeekday)
+            var data = AppData(habits: [read, water], groups: [], results: results(water.id, days: 3))
+            data.sharedStreaks = [SharedStreak(id: UUID(), goal: goal, members: [me], createdDay: started)]
+            data.savesInitialized = true
+            return data
         case "save":
             // Done on 7 consecutive days ending the day before yesterday (streak 7 -> 1 save), yesterday MISSED.
             // On open, the missed-day sheet offers "Use a streak save".

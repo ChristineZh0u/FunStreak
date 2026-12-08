@@ -62,6 +62,13 @@ struct SettingsView: View {
                     .campfireRow()
                 }
 
+                Section {
+                    NavigationLink { SharedStreaksListView() } label: {
+                        Label(tr("Shared streaks"), systemImage: "person.2").foregroundStyle(Theme.text)
+                    }
+                    .accessibilityIdentifier("settings-shared-streaks")
+                }
+                .campfireRow()
                 PasteInviteSection()
                 HiddenPeopleSection()
                 AboutSection()
@@ -100,6 +107,9 @@ struct SettingsView: View {
             .campfireScreen()
             .contentMargins(.top, 0, for: .scrollContent)
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: TodayRoute.self) { route in
+                if case .shared(let id) = route { SharedStreakDetailView(streakID: id) } else { SharedStreaksListView() }
+            }
             .confirmationDialog(SharingTexts.deleteAllTitle, isPresented: $confirmDeleteAll, titleVisibility: .visible) {
                 Button(SharingTexts.deleteAllTitle, role: .destructive) { Task { await model.deleteAllSharedData() } }
             } message: { Text(SharingTexts.deleteAllMessage) }

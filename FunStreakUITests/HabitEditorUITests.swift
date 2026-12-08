@@ -161,33 +161,35 @@ final class SharedStreakUITests: XCTestCase {
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS[c] 'together'", name)).firstMatch
     }
 
-    func testCreateOpenAndDeleteASharedStreak() throws {
-        let plus = app.buttons["New shared streak"]
-        for _ in 0..<6 where !plus.isHittable { app.swipeUp() }
-        let name = app.textFields["Sleep before 11pm"]
-        XCTAssertTrue(plus.tapUntil { name.exists }, "the editor did not open")
-        XCTAssertTrue(name.waitUntilHittable())
-        name.tap()
-        let title = "Walk \(Int.random(in: 100...999))"
-        name.typeText(title)
-        let toggle = app.switches["shared-toggle"]
-        for _ in 0..<4 where !toggle.exists { app.swipeUp() }
-        XCTAssertEqual(toggle.value as? String, "1", "the section's + starts with Create Shared Streak on")
-        let row = card(title)
-        XCTAssertTrue(app.buttons["Save"].tapUntil { row.exists }, "the card is not on Today")
-        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+    /// A habit gets "Invite friends" on its screen. Without iCloud it says so instead of doing nothing.
+    func testInviteFriendsOnAHabitExplainsWhenThereIsNoICloud() throws {
+        let habit = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Exercise'")).firstMatch
+        XCTAssertTrue(habit.waitUntilHittable())
+        let invite = app.buttons["invite-friends"]
+        XCTAssertTrue(habit.tapUntil { invite.exists }, "the habit screen did not open")
+        let alert = app.alerts["Could not invite"]
+        let nameField = app.textFields.firstMatch
+        XCTAssertTrue(invite.tapUntil { alert.exists || nameField.exists }, "tapping Invite friends did nothing")
+        XCTAssertFalse(app.switches["shared-toggle"].exists)
+    }
+
+    /// A shared streak with nobody else in it: the Today banner opens it; Delete takes it away and the banner goes.
+    func testOpenAndDeleteASharedStreakFromTheBanner() throws {
+        app.terminate()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "needs"]
+        app.launch()
+        let banner = app.buttons["needs-you"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 10))
         let delete = app.buttons["Delete shared streak"]
-        XCTAssertTrue(row.tapUntil { app.staticTexts["TOGETHER"].exists || delete.exists }, "the detail did not open")
+        XCTAssertTrue(banner.tapUntil { app.staticTexts["TOGETHER"].exists || delete.exists }, "the detail did not open")
         for _ in 0..<6 where !delete.isHittable { app.swipeUp() }
-        let dialog = app.alerts["Delete “\(title)”?"]
+        let dialog = app.alerts["Delete \u{201C}Read\u{201D}?"]
         XCTAssertTrue(delete.tapUntil { dialog.exists })
         XCTAssertTrue(dialog.buttons["No"].tapUntil { !dialog.exists })
-        XCTAssertTrue(delete.exists, "No keeps it")
         XCTAssertTrue(delete.tapUntil { dialog.exists })
         XCTAssertTrue(dialog.buttons["Yes"].tapUntil { !dialog.exists })
-        XCTAssertTrue(row.waitUntilGone(timeout: 10))
-        // My habit stays on Today.
-        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch.exists)
+        XCTAssertTrue(app.buttons["needs-you"].waitUntilGone(timeout: 10))
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Read'")).firstMatch.waitForExistence(timeout: 5), "the habit stays")
     }
 
     /// Plan B (D2): Settings > Paste invite link. Text without a link says so; a link without iCloud says sign in.

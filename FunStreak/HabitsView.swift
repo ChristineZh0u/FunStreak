@@ -166,6 +166,7 @@ struct HabitDetailView: View {
                     Text(verbatim: progressLabel(prog)).font(.callout).foregroundStyle(Theme.textSecondary)
                 }
                 Text(verbatim: bestStreakLabel(model: model, habit: habitID)).font(.headline)
+                InviteFriendsRow(habitID: habitID)
                 if !model.upcomingBreaks(habitID).isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(tr("Upcoming breaks")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
@@ -205,10 +206,9 @@ struct HabitEditor: View {
     /// Owned by this page, created once, so going to the Screen Time page and back keeps the draft.
     @StateObject private var draft: HabitEditorState
 
-    init(habit: Habit?, shared: Bool = false) {
+    init(habit: Habit?) {
         self.habit = habit
         let state = HabitEditorState(habit: habit)
-        state.sharedOn = shared && habit == nil
         _draft = StateObject(wrappedValue: state)
     }
 
@@ -234,7 +234,6 @@ struct HabitEditor: View {
             #if !NO_SCREEN_TIME
             SleepSection(draft: draft)          // TestFlight / App Store (NO_SCREEN_TIME): no sleep habits, no section
             #endif
-            if habit == nil || model.sharedStreak(linkedTo: draft.habitID) == nil { sharedSection }
             if let problem = draft.problem {
                 Section { Text(problem).foregroundStyle(Theme.warn) }
                 .campfireRow()
@@ -248,31 +247,6 @@ struct HabitEditor: View {
             ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button(tr("Save")) { save() }.disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-        }
-    }
-
-    /// "Do this with others": turns the new habit into a shared streak on Save. Invites come from its screen.
-    @ViewBuilder private var sharedSection: some View {
-        Section {
-            Toggle(tr("Create Shared Streak"), isOn: $draft.sharedOn)
-                .disabled(!draft.canShare)
-                .accessibilityIdentifier("shared-toggle")
-            if draft.sharedOn && draft.canShare {
-                DatePicker(tr("Start"), selection: $draft.sharedStart, in: Date()..., displayedComponents: .date)
-                let goal = SharedStreakGoal(name: draft.name, emoji: draft.emoji, schedule: draft.schedule,
-                                            startDay: LocalDay(draft.sharedStart, in: model.timeZone), firstWeekday: model.calendar.firstWeekday)
-                let startText = DateText.shortDay(SharedStreakPeriods.resolvedStart(goal), timeZone: model.timeZone)
-                Text(tr("Starts \(startText)"))
-                    .font(.footnote).foregroundStyle(Theme.textSecondary)
-            }
-        } header: {
-            Text(tr("Do this with others"))
-        } footer: {
-            if !draft.canShare {
-                Text(tr("Shared streaks work with daily, weekday, every-few-days or weekly habits, not sleep habits."))
-            } else if draft.sharedOn {
-                Text(tr("Everyone keeps their own streak. Together starts at 0 and counts the periods you all complete."))
             }
         }
     }

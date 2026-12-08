@@ -341,6 +341,43 @@ struct TodayViewModel {
         }
     }
 
+    /// The one compact banner on Today: what needs the person, or nil when nothing does.
+    struct NeedsYou: Equatable {
+        /// The streak to open when exactly one needs something; nil opens the list.
+        var streakID: UUID?
+        var text: String
+        var count: Int
+    }
+
+    var needsYou: NeedsYou? {
+        let items = model.todaySharedStreaks.filter { $0.endedDay == nil }.compactMap { s -> (UUID, String)? in
+            let card = Self.sharedCard(s, model.sharedStatus(s))
+            guard needsSection(s, card) else { return nil }
+            return (s.id, needsText(s, card))
+        }
+        guard let first = items.first else { return nil }
+        if items.count == 1 { return NeedsYou(streakID: first.0, text: first.1, count: 1) }
+        return NeedsYou(streakID: nil, text: tr("Shared streaks: \(items.count) need you"), count: items.count)
+    }
+
+    private func needsText(_ s: SharedStreak, _ card: SharedCard) -> String {
+        let me = s.members.last { $0.memberID == model.myMemberID() && $0.leftDay == nil }
+        if me == nil || !model.todayHabits.contains(where: { $0.id == me?.habitID }) { return tr("1 shared streak needs a habit") }
+        if let pub = s.pub {
+            let owner = s.members.first { $0.userID == pub.ownerUserID }?.name ?? pub.ownerName ?? tr("the owner")
+            if pub.isOwner && !pub.requests.isEmpty {
+                return pub.requests.count == 1 ? tr("1 person wants to join \(s.goal.name)") : tr("\(String(pub.requests.count)) people want to join \(s.goal.name)")
+            }
+            switch pub.joinState {
+            case .requested: return tr("Waiting for \(owner) to say yes")
+            case .declined: return tr("\(owner) did not let you in")
+            case .removed: return tr("You were taken out of \(s.goal.name)")
+            default: break
+            }
+        }
+        return tr("Nobody has joined \(s.goal.name) yet")
+    }
+
     /// More shared streaks than the ones on Today (merged into habit cards, or ended): "See all" has them.
     var hasMoreShared: Bool { model.todaySharedStreaks.count > sharedCards.count }
 }

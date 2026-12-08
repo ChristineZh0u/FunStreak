@@ -343,4 +343,39 @@ extension TodayViewModelTests {
         f.shared = [s]
         XCTAssertEqual(vm.sharedCards.map(\.id), [s.id])
     }
+
+    // MARK: The one "needs you" banner
+
+    func testNoBannerWhenEverythingIsOnHabitCards() {
+        let h = makeHabit("Read"); f.habits = [h]; f.due = [h.id]
+        let s = linked(h)
+        f.shared = [s]
+        f.statuses[s.id] = status(s, met: [true, false, false], together: 3)
+        XCTAssertNil(vm.needsYou)
+    }
+
+    func testAnOwnerAloneGetsABannerThatOpensThatStreak() {
+        let h = makeHabit("Read"); f.habits = [h]; f.due = [h.id]
+        let s = linked(h, others: [])
+        f.shared = [s]
+        f.statuses[s.id] = SharedStreakStatus(state: .waiting(needed: 1), current: 0, best: 0, currentPeriod: nil, waitingOn: [])
+        XCTAssertEqual(vm.needsYou?.streakID, s.id)
+        XCTAssertEqual(vm.needsYou?.count, 1)
+    }
+
+    func testSeveralNeedsGiveOneCountedBannerForTheList() {
+        let h = makeHabit("Read"); f.habits = [h]; f.due = [h.id]
+        let a = linked(h, others: []), b = linked(h, others: [])
+        f.shared = [a, b]
+        for s in [a, b] { f.statuses[s.id] = SharedStreakStatus(state: .waiting(needed: 1), current: 0, best: 0, currentPeriod: nil, waitingOn: []) }
+        XCTAssertNil(vm.needsYou?.streakID, "several: the banner opens the list")
+        XCTAssertEqual(vm.needsYou?.count, 2)
+    }
+
+    func testADeletedHabitSaysTheStreakNeedsOne() {
+        let gone = makeHabit("Read")
+        f.habits = []
+        f.shared = [linked(gone)]
+        XCTAssertEqual(vm.needsYou?.text, tr("1 shared streak needs a habit"))
+    }
 }

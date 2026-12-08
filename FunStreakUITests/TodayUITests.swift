@@ -31,9 +31,33 @@ final class TodayUITests: XCTestCase {
         XCTAssertTrue(complete.waitForExistence(timeout: 5))
         complete.tap()
         XCTAssertTrue(streakText(5).waitForExistence(timeout: 5))
-        // No shared streak yet: the Shared Streaks section offers "Do it together" (no fake people, no leaderboard).
-        for _ in 0..<4 where !app.buttons["shared-empty"].isHittable { app.swipeUp() }
-        XCTAssertTrue(app.buttons["shared-empty"].waitForExistence(timeout: 5))
+        // The Shared Streaks section is gone: with nothing waiting there is no banner and no section.
+        XCTAssertFalse(app.buttons["needs-you"].exists)
+        XCTAssertFalse(app.buttons["shared-empty"].exists)
+    }
+
+    func testPlusMakesAHabitWithNoChooser() {
+        let app = launch(seed: "one")
+        XCTAssertTrue(app.staticTexts["DAY STREAK"].waitForExistence(timeout: 10))
+        let plus = app.buttons["New habit"]
+        XCTAssertTrue(plus.waitUntilHittable())
+        let name = app.textFields["Sleep before 11pm"]
+        XCTAssertTrue(plus.tapUntil { name.exists }, "+ did not open the new habit page")
+        XCTAssertFalse(app.buttons["With friends"].exists)
+    }
+
+    func testABannerShowsWhenASharedStreakNeedsYouAndOpensIt() {
+        let app = launch(seed: "needs")
+        let banner = app.buttons["needs-you"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 10))
+        XCTAssertTrue(banner.label.contains("Nobody has joined Read yet"))
+        XCTAssertTrue(banner.tapUntil { app.staticTexts["TOGETHER"].exists || app.buttons["shared-invite"].exists })
+    }
+
+    func testTheEmptyTodayExplainsInvitingAndOffersToPasteAnInvite() {
+        let app = launch(seed: "empty")
+        XCTAssertTrue(app.staticTexts["empty-invite-line"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["empty-paste-invite"].exists || app.buttons["Paste"].exists)
     }
 
     func testManyHabitsHeroPicksLongest() {
@@ -137,9 +161,8 @@ final class TodayUITests: XCTestCase {
     func testLastCardScrollsFullyAboveTheFloatingTabBar() {
         let app = launch(seed: "many")
         XCTAssertTrue(app.staticTexts["DAY STREAK"].waitForExistence(timeout: 10))
-        // Scroll to the bottom; the last card (no shared streak -> Do it together) must be fully hittable, not hidden
-        // behind the floating tab bar.
-        let last = app.buttons["shared-empty"]
+        // Scroll to the bottom; the last card (the last habit) must be fully hittable, not hidden behind the floating tab bar.
+        let last = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Water'")).firstMatch
         var tries = 0
         while !last.isHittable && tries < 8 { app.swipeUp(); tries += 1 }
         XCTAssertTrue(last.waitForExistence(timeout: 5))

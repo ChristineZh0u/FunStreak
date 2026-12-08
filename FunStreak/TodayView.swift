@@ -4,7 +4,6 @@ import SwiftUI
 enum TodayRoute: Hashable {
     case shared(UUID)
     case allShared
-    case newShared
 }
 
 /// The default screen, "campfire" style: a pixel scene header with the greeting, the date and the hero streak by the
@@ -35,7 +34,6 @@ struct TodayView: View {
                             sheet
                             let saves = vm.savesRow
                             SavesRowView(available: saves.available, cap: saves.cap)
-                            sharedSection
                         }
                         .padding(.horizontal, 12)
                         .padding(.top, -30)
@@ -68,7 +66,6 @@ struct TodayView: View {
                 switch route {
                 case .shared(let id): SharedStreakDetailView(streakID: id)
                 case .allShared: SharedStreaksListView()
-                case .newShared: HabitEditor(habit: nil, shared: true)
                 }
             }
             // An accepted invitation (also on a cold launch) opens its group here.
@@ -155,6 +152,7 @@ struct TodayView: View {
             if vm.hasNoHabits {
                 EmptyTodayView(showingNew: $showingNew)
             } else {
+                needsBanner
                 ForEach(vm.dueCards) { card in TodayHabitCard(card: card, reduceMotion: reduceMotion) }
                 let notDue = vm.notDueCards
                 if !notDue.isEmpty { notDueSection(notDue) }
@@ -192,66 +190,49 @@ struct TodayView: View {
         path.append(TodayRoute.shared(id))
     }
 
-    // MARK: Shared streaks
-
-    /// SHARED STREAKS: one card per shared streak (3, then "See all"). Below the personal hero and today's habits.
-    @ViewBuilder private var sharedSection: some View {
-        let cards = vm.sharedCards
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(tr("Shared Streaks")).font(.headline).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button { path.append(TodayRoute.newShared) } label: {
-                    Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(Theme.text)
-                        .frame(width: 32, height: 32)
-                        .background(Circle().fill(Theme.row))
+    /// One compact line for everything that needs the person (see `TodayViewModel.needsYou`). Nothing when nothing does.
+    @ViewBuilder private var needsBanner: some View {
+        if let n = vm.needsYou {
+            Button {
+                if let id = n.streakID { path.append(TodayRoute.shared(id)) } else { path.append(TodayRoute.allShared) }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "person.2.fill").foregroundStyle(Color("WarmBrown")).accessibilityHidden(true)
+                    Text(verbatim: n.text).font(.subheadline.weight(.semibold)).foregroundStyle(Color("WarmBrown"))
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color("WarmSecondary"))
+                        .accessibilityHidden(true)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(tr("New shared streak"))
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(Color("FlameOrange").opacity(0.18)))
             }
-            if cards.isEmpty && vm.hasMoreShared {
-                // Everything shared is already on a habit card: only the + and "See all" stay.
-                Button(tr("See all shared streaks")) { path.append(TodayRoute.allShared) }
-                    .font(.callout.weight(.semibold)).tint(Theme.accent)
-            } else if cards.isEmpty {
-                Button { path.append(TodayRoute.newShared) } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(tr("Do it together")).font(.headline).foregroundStyle(Theme.text)
-                        Text(tr("Invite a friend to a habit. You each keep your own streak.")).font(.subheadline)
-                            .foregroundStyle(Theme.textSecondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
-                    .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(Theme.row))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("shared-empty")
-            } else {
-                ForEach(cards.prefix(3)) { card in
-                    Button { path.append(TodayRoute.shared(card.id)) } label: {
-                        SharedStreakCardView(card: card, myHabitMissing: model.sharedStreak(card.id).map(model.isMyHabitMissing) ?? false)
-                    }
-                        .buttonStyle(.plain)
-                }
-                if cards.count > 3 || vm.hasEndedShared || vm.hasMoreShared {
-                    Button(tr("See all shared streaks")) { path.append(TodayRoute.allShared) }
-                        .font(.callout.weight(.semibold)).tint(Theme.accent)
-                }
-            }
+            .buttonStyle(PressEffectStyle())
+            .accessibilityLabel(Text(verbatim: n.text))
+            .accessibilityHint(Text(tr("Opens it")))
+            .accessibilityIdentifier("needs-you")
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.sheet).fill(Theme.card))
     }
 }
 
 /// The no-habits state: a gentle nudge to start.
 struct EmptyTodayView: View {
     @Binding var showingNew: Bool
+    @EnvironmentObject private var model: AppModel
     var body: some View {
         VStack(spacing: 16) {
             Text(tr("Start your first streak")).font(.title2.bold()).multilineTextAlignment(.center)
             Text(tr("Pick one thing you want to do consistently.")).foregroundStyle(Color("WarmSecondary")).multilineTextAlignment(.center)
             Button(tr("Add a Habit")) { showingNew = true }.buttonStyle(.borderedProminent).tint(Color("WarmGreenText"))
+            Text(tr("Make a habit, then invite friends to do it with you.")).font(.subheadline)
+                .foregroundStyle(Color("WarmSecondary")).multilineTextAlignment(.center)
+                .accessibilityIdentifier("empty-invite-line")
+            // Joining needs no habit first: paste an invite here.
+            PasteButton(payloadType: String.self) { strings in
+                guard let text = strings.first else { return }
+                Task { @MainActor in await model.openPastedInvite(text) }
+            }
+            .accessibilityIdentifier("empty-paste-invite")
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
