@@ -151,6 +151,12 @@ Overage cost: not published. Apple says it can be charged to the developer; I di
   (the add-only permission is not a collected data type and not a required-reason API). The policy draft already says the photo stays in the person's own library; add one sentence there if you want it explicit.
 - Untested by unit or UI tests: the system permission sheet and the library cannot run in the simulator tests here. Checked by build and the string tests only.
 
+## 5.2 Blur and the ··· menu (decision of 2026-12-08)
+
+- Other people's photos are **clear by default**. Settings > "Blur photos from others" (zh 模糊他人的照片, off) blurs them until tapped, in the Feed, the lists and the viewer. My own photos are never blurred.
+- Report, Hide a person and Delete (own comment) are behind a small **···** menu ("More actions" for VoiceOver) on each Feed card, each comment row and the photo viewer. Long-press stays as a second path, and the actions are also VoiceOver actions. App Review 1.2: report and hide are one step away on every post and comment.
+- Reporting hides the person at once on this phone, so there is no separate "reported photo stays blurred" state.
+
 ## 6. Decisions
 
 Made: photo target 150 KB (yes). Purge rule for photos of people who are gone: **no for now** (later option above).

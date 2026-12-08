@@ -208,6 +208,7 @@ struct FeedCard: View {
                 if let photo = item.photo, photo.showsImage {
                     PhotoThumb(streakID: item.streakID, photo: photo, size: 56, blurred: !item.isMe)
                 }
+                FeedMoreMenu(item: item)
             }
             // One element with the full sentence, and the heart as its own button (finding 19).
             .accessibilityElement(children: .combine)

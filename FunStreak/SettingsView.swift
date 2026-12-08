@@ -6,6 +6,7 @@ struct SettingsView: View {
     @AppStorage("displayName") private var displayName = ""
     @AppStorage("askForPhoto") private var askForPhoto = true
     @AppStorage("notifyLikesComments") private var notifyLikesComments = true
+    @AppStorage(PhotoBlur.key) private var blurOthers = false
     @State private var nameDraft = ""
     @State private var confirmDeleteAll = false
 
@@ -31,6 +32,7 @@ struct SettingsView: View {
                 Section {
                     Toggle(tr("Ask for a photo after check-in"), isOn: $askForPhoto).accessibilityIdentifier("ask-photo-toggle")
                     Toggle(tr("Likes and comments"), isOn: $notifyLikesComments).accessibilityIdentifier("notify-likes-comments-toggle")
+                    Toggle(tr("Blur photos from others"), isOn: $blurOthers).accessibilityIdentifier("blur-others-toggle")
                 } footer: {
                     Text(tr("Personal photos stay on this iPhone and are not in backups. Save your own photos to keep a copy.") + "\n" + tr("“Likes and comments” sends a notification when someone likes or comments on your check-in. It can arrive late; the Activity list in the Feed is always complete.")).foregroundStyle(Theme.textSecondary)
                 }

@@ -30,7 +30,7 @@ and each phone set its name in Settings > "Your name in groups".
 | # | Phone | Do | Expect | U-items |
 |---|---|---|---|---|
 | P1 | B | Check in Walk > Take photo (first time: Photo rules > I agree) | Thumbnail under "Your progress" | U-P15 |
-| P2 | A | Open Walk | B's photo is blurred in Everyone and Photos; "Tap to view" shows it | U-P13, U-P20 |
+| P2 | A | Open Walk | B's photo is shown clearly in Everyone and Photos. With Settings > "Blur photos from others" on, it is blurred and "Tap to view" shows it | U-P13, U-P20 |
 | P3 | A | Photo > Report photo > attach on > Send report | Mail opens to the support address with the record name; B's photos are hidden on A | U-P16 |
 | P4 | Developer | Console > Production > Records > delete that `p-...` record | B's photo is gone for everyone after a sync | U-P16 |
 | P5 | B | Choose photo from the library (a photo with location on) | Uploads; the photo A sees has no location (check with Photos info on a saved copy is not possible: trust the unit test) | U-P15 |
@@ -75,9 +75,9 @@ Needs two Apple IDs (A = owner, B = joiner), a TestFlight build of 0.1 on both, 
 | N7 | A: turn notifications off in Settings, ask again | The group screen shows "Notifications are off..." with Open Settings |
 | N8 | B joins on the same day A started | B's streak counts from the join day; Together does not count earlier days |
 | N9 | Both: "Check for requests" (owner) and "Check answer" (joiner) buttons, pull to refresh | Each says what it found or why not |
-| F1 | Check in with a photo on both phones | Feed shows both; photos blurred until tapped; heart, comment button and count work; a like shows on the other phone after refresh |
+| F1 | Check in with a photo on both phones | Feed shows both; photos clear (blurred until tapped only with the Settings switch on); heart, comment button and count work; a like shows on the other phone after refresh |
 | F2 | Write a comment on B, read it on A, delete it on B | Appears, then disappears. A first comment shows the group rules once |
-| F3 | Report a comment / Hide a person | Mail (or share sheet) opens with no key in the text; hidden person's likes, comments and photos disappear; Unhide in Settings brings them back |
+| F3 | Report a comment / Hide a person from the ··· (More actions) menu on a card, a comment row and the photo viewer | Mail (or share sheet) opens with no key in the text; hidden person's likes, comments and photos disappear; Unhide in Settings brings them back |
 | F4 | Open YOUR OWN photo: Save to Photos. Open another person's photo: no Save button | Permission (add only) asked once, then "Saved"; the photo is in Photos. If denied: plain message with Open Settings. Other people's photos have no Save button |
 | F5 | Take a check-in back that had a photo | The photo disappears for the other phone |
 | F6 | Settings > Send debug report | Shows the text first (no names, keys or IDs); sends only when you tap Send |
@@ -90,7 +90,7 @@ Needs two Apple IDs (A = owner, B = joiner), a TestFlight build of 0.1 on both, 
 | P1 | Check in on a habit that is in a shared streak (Today or the streak screen) | The check-in counts at once. A sheet "Add a photo or a few words?" opens |
 | P2 | Skip | Sheet closes, nothing is posted. Checking in a habit that is not in a shared streak shows no sheet |
 | P3 | Type a few words (counter stops at 140), Post. The group rules show once first | The Feed card shows the words under the name. Another phone sees them after a refresh |
-| P4 | Choose or take a photo, with or without words | Photo thumb on the card (blurred for others until tapped); words under it |
+| P4 | Choose or take a photo, with or without words | Photo thumb on the card (clear; blurred for others until tapped only with the Settings switch on); words under it |
 | P5 | Streak screen > under your progress: edit the note, Save note; add or change the photo | The card updates; an emptied note on a note-only post removes the post |
 | P6 | Take the check-in back | Photo and note disappear from the Feed |
-| P7 | Long-press (or VoiceOver actions on) someone else's note | Report note, Hide <name>. A note with a blocked word shows "Hidden note" and Show |
+| P7 | Open ··· on a card with someone else's note (or long-press, or VoiceOver actions) | Report note, Hide <name>. A note with a blocked word shows "Hidden note" and Show |

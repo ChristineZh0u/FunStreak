@@ -71,6 +71,7 @@ struct FeedCommentsSheet: View {
                 Spacer(minLength: 0)
                 if row.pending { Label(tr("Not sent yet"), systemImage: "clock").font(.caption).foregroundStyle(Theme.textSecondary) }
                 else { Text(verbatim: FeedText.ago(row.at)).font(.caption).foregroundStyle(Theme.textSecondary) }
+                MoreMenu(identifier: "comment-more") { actions(row) }
             }
             if hidden {
                 HStack {

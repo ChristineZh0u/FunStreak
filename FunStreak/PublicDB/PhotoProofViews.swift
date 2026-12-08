@@ -136,13 +136,14 @@ struct PhotoThumb: View {
     let photo: SharedPhoto
     var size: CGFloat = 44
     var blurred = true
+    @AppStorage(PhotoBlur.key) private var blurSetting = false
     @State private var open = false
 
     var body: some View {
         Button { open = true } label: {
             Group {
                 if let image = model.photoThumb(streakID, photo) {
-                    Image(uiImage: image).resizable().scaledToFill().blur(radius: blurred ? 6 : 0)
+                    Image(uiImage: image).resizable().scaledToFill().blur(radius: PhotoBlur.blurred(mine: !blurred, revealed: false, setting: blurSetting) ? 6 : 0)
                 } else {
                     Image(systemName: "photo").foregroundStyle(Theme.textSecondary)
                 }
@@ -166,6 +167,7 @@ struct PhotoViewer: View {
     @State private var image: UIImage?
     @State private var failed = false
     @State private var revealed = false
+    @AppStorage(PhotoBlur.key) private var blurSetting = false
     @State private var reporting = false
     @State private var confirmHide = false
     @State private var saved = false
@@ -183,9 +185,9 @@ struct PhotoViewer: View {
                 ZStack {
                     if let image {
                         Image(uiImage: image).resizable().scaledToFit()
-                            .blur(radius: revealed || isMine ? 0 : 30)
+                            .blur(radius: PhotoBlur.blurred(mine: isMine, revealed: revealed, setting: blurSetting) ? 30 : 0)
                             .accessibilityLabel(Text(tr("Photo of \(who)")))
-                        if !revealed && !isMine {
+                        if PhotoBlur.blurred(mine: isMine, revealed: revealed, setting: blurSetting) {
                             Button(tr("Tap to view")) { revealed = true }
                                 .buttonStyle(.campfirePrimary).fixedSize()
                                 .accessibilityIdentifier("photo-reveal")
@@ -198,7 +200,7 @@ struct PhotoViewer: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Text(verbatim: "\(who) · \(DateText.shortDay(photo.day))").font(.footnote).foregroundStyle(Theme.textSecondary)
-                if let note = photo.caption, isMine || revealed, isMine || !CommentFilter.blocks(note) {
+                if let note = photo.caption, isMine || !blurSetting || revealed, isMine || !CommentFilter.blocks(note) {
                     Text(verbatim: note).font(.body).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if image != nil && isMine {                              // my own photos only, never other people's
@@ -211,18 +213,21 @@ struct PhotoViewer: View {
                     .accessibilityIdentifier("photo-save")
                     if let saveNotice { Text(verbatim: saveNotice).font(.footnote).foregroundStyle(Theme.warn) }
                 }
-                if !isMine {
-                    HStack {
-                        Button(tr("Report photo")) { reporting = true }.buttonStyle(.campfireSecondary)
-                            .accessibilityIdentifier("photo-report")
-                        Button(tr("Hide photos from \(who)"), role: .destructive) { confirmHide = true }.buttonStyle(.campfireDestructive)
-                            .accessibilityIdentifier("photo-hide")
-                    }
-                }
             }
             .padding(Theme.Space.l)
             .background(Theme.page.ignoresSafeArea())
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } }
+                if !isMine {
+                    ToolbarItem(placement: .topBarLeading) {
+                        MoreMenu(identifier: "photo-more") {
+                            Button { reporting = true } label: { Label(tr("Report photo"), systemImage: "exclamationmark.bubble") }
+                            Button(role: .destructive) { confirmHide = true } label: { Label(tr("Hide photos from \(who)"), systemImage: "eye.slash") }
+                        }
+                    }
+                }
+            }
+            .accessibilityAction(named: Text(tr("Report photo"))) { if !isMine { reporting = true } }
             .task {
                 image = await model.fullPhoto(streakID, photo)
                 failed = image == nil

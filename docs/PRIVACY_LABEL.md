@@ -44,6 +44,8 @@ end-to-end encrypted. UNVERIFIED: whether App Review treats the opaque creator I
 "User ID, App Functionality, not linked to identity for tracking". Re-check if proof photos (P9) ship.
 
 
+Note (2026-12-08): other people's photos are shown clearly by default; an optional Settings switch blurs them. Report and Hide are in the ··· menu on every post and comment. Neither changes the label.
+
 ## Update for P9 (photo proof, user decision P9-D2)
 
 Photos people add to a shared-streak check-in are end-to-end sealed like the rest (we cannot see them), but the user
