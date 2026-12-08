@@ -11,6 +11,7 @@ struct FeedView: View {
     @State private var atTop = true
     @State private var heldAfter: Date?
     @State private var commenting: FeedItem?
+    @State private var fixing: UUID?                       // the shared streak screen opened by the banner's "Fix"
 
     private var streaks: [SharedStreak] { model.data.sharedStreaks.filter { $0.pub != nil } }
 
@@ -26,13 +27,16 @@ struct FeedView: View {
                 LazyVStack(alignment: .leading, spacing: Theme.Space.m) {
                     if streaks.count > 1 { pills }
                     if let error = model.sharingError {
-                        Text(tr("Could not refresh. Pull to try again.")).font(.footnote.weight(.semibold)).foregroundStyle(Theme.warn)
-                            .accessibilityHint(Text(verbatim: error))
-                        Text(verbatim: error).font(.caption).foregroundStyle(Theme.textSecondary)
-                        if let detail = model.sharingDetail {
-                            Text(verbatim: "\(tr("Details")): \(detail)").font(.caption2).foregroundStyle(Theme.textSecondary)
-                                .textSelection(.enabled).accessibilityIdentifier("feed-error-details")
+                        // One calm line. The cause is on the streak screen (and in Settings > Debug report), not here.
+                        HStack(spacing: Theme.Space.s) {
+                            Text(tr("Could not refresh. Pull to try again.")).font(.footnote.weight(.semibold)).foregroundStyle(Theme.warn)
+                                .accessibilityHint(Text(verbatim: error))
+                            Spacer(minLength: 0)
+                            if let id = model.sharingErrorStreak ?? streaks.first?.id {
+                                Button(tr("Fix")) { fixing = id }.font(.footnote.weight(.semibold)).accessibilityIdentifier("feed-error-fix")
+                            }
                         }
+                        .accessibilityIdentifier("feed-error")
                     }
                     if streaks.isEmpty && items.isEmpty {
                         empty(tr("No shared streaks yet"), tr("Your shared streaks' activity shows up here, and so do your own photos and notes (only you see those). Make a shared streak on Today with +."))
@@ -77,6 +81,7 @@ struct FeedView: View {
                     .accessibilityIdentifier("feed-new-posts")
                 }
             }
+            .navigationDestination(item: $fixing) { SharedStreakDetailView(streakID: $0).environmentObject(model) }
             .navigationDestination(isPresented: $showingActivity) { ActivityView().environmentObject(model) }
             .onChange(of: model.pendingOpenPost) { _, p in openPending(p) }
             .onAppear { openPending(model.pendingOpenPost) }
@@ -85,7 +90,7 @@ struct FeedView: View {
             .contentMargins(.bottom, 72, for: .scrollContent)
             .background(Theme.page.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
-            .onDisappear { model.sharingError = nil }
+            .onDisappear { if fixing == nil { model.sharingError = nil } }
             .refreshable {
                 // At most one pull per 20 s (plan 3.2).
                 guard Date().timeIntervalSince(lastPull) >= 20 else { return }

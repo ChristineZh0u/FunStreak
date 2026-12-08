@@ -37,6 +37,8 @@ final class AppModel: ObservableObject, LocalStore {
     @Published var sharingError: String?
     /// The scrubbed technical cause of `sharingError` (CloudKit code and step), shown as a small "Details" line.
     @Published var sharingDetail: String?
+    /// The shared streak whose refresh failed; the Feed banner's "Fix" opens it.
+    @Published var sharingErrorStreak: UUID?
     /// A shared streak the Today screen should open (set after a join, also on a cold launch).
     @Published var openSharedID: UUID?
     /// Join notifications: the question to show now, the one waiting for a sheet to close, and whether the system has them off.

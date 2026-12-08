@@ -92,15 +92,16 @@ extension AppModel {
     /// Reconcile every public-DB streak (called from `syncGroups`).
     @MainActor
     func syncPublicStreaks() async {
-        guard let ps = publicSync, hasPublicStreaks, remoteConfig?.syncEnabled != false else { return }
+        guard let ps = publicSync, hasPublicStreaks, remoteConfig?.syncEnabled != false, !UITestSeed.active else { return }
         let failures = await withSharingGate { await ps.reconcileAll() }
-        let real = failures.values.first { e in
+        let realEntry = failures.first { _, e in
             if Self.isCancellation(e) { return false }              // our own cancel is never a banner
             if let b = e as? BackendError { return !b.isTransient && b != .notSignedIn }
             if let s = e as? StepFailure, let b = s.error as? BackendError { return !b.isTransient && b != .notSignedIn }
             return true
         }
-        if let real { sharingError = Self.message(for: real); sharingDetail = DebugReport.describe(real) } else { sharingError = nil; sharingDetail = nil }      // a good refresh clears a stale error
+        if let (id, real) = realEntry { sharingError = Self.message(for: real); sharingDetail = DebugReport.describe(real); sharingErrorStreak = id }
+        else { sharingError = nil; sharingDetail = nil; sharingErrorStreak = nil }      // a good refresh clears a stale error
     }
 
     /// A cancelled call (a Swift cancel, or CloudKit's code 20) is not a failure the person should see.

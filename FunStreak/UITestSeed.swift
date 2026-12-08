@@ -3,6 +3,9 @@ import Foundation
 /// Deterministic state for UI tests, chosen by the `-uiTestSeed <name>` launch argument. Returns an in-memory
 /// repository so a UI test never touches (or depends on) the on-disk file. Nil in normal runs.
 enum UITestSeed {
+    /// True when a UI-test seed is running. Its fake streaks hold no keys, so a real sync would only show a false error.
+    static var active: Bool { ProcessInfo.processInfo.arguments.contains("-uiTestSeed") }
+
     static func repositoryIfRequested() -> FunStreakRepository? {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-uiTestSeed"), i + 1 < args.count else { return nil }

@@ -10,6 +10,8 @@ final class MoreMenuUITests: XCTestCase {
         let more = app.buttons.matching(identifier: "feed-more").firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 10), "no ··· menu on a card from another person")
         XCTAssertEqual(more.label, "More actions")
+        sleep(3)                                   // a sync that failed on the keyless seed would show its banner by now
+        XCTAssertFalse(app.staticTexts["Could not refresh. Pull to try again."].exists, "the seed must not show a refresh error")
         XCTAssertTrue(more.tapUntil { app.buttons["Hide Sam"].exists })
         XCTAssertFalse(app.buttons["photo-report"].exists, "no standalone Report button any more")
         if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
