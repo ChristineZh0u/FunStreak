@@ -126,6 +126,8 @@ extension AppModel {
             await run.value
             return
         }
+        let token = UUID()
+        syncToken = token
         let run = Task { @MainActor [weak self] in
             guard let self else { return }
             repeat {
@@ -135,15 +137,22 @@ extension AppModel {
                 if hasPublicStreaks { noteFeedItems(); await notifyAboutActivity() }
                 refresh()    // finished shared periods are written to the ledger
             } while syncAgain
-            syncRun = nil
+            if syncToken == token { syncRun = nil }                 // a run the watchdog already replaced must not clear the new one
         }
         syncRun = run
+        // Watchdog: a CloudKit call that never returns must not block every later sync (about 90 s, then the next call starts fresh).
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(Self.syncWatchdog))
+            guard let self, syncToken == token, syncRun != nil else { return }
+            run.cancel(); syncRun = nil; syncAgain = false
+        }
         await run.value
     }
 
     // MARK: Light polling while a sharing screen is open
 
     static let pollDelays: [Double] = [30, 120, 300]
+    static let syncWatchdog: TimeInterval = 90
     static let foregroundSyncEvery: TimeInterval = 60
 
     /// The Feed, the shared streak list and the streak screen call this when they show. One poller for all of them; it backs off
@@ -178,7 +187,7 @@ extension AppModel {
                 try? await Task.sleep(for: .seconds(delays[min(pollStep, delays.count - 1)]))
                 if Task.isCancelled { return }
                 pollStep += 1
-                if hasPublicStreaks { await refreshFeed() }
+                if hasPublicStreaks { await refreshFeed(poller: true) }
             }
         }
     }
@@ -239,7 +248,8 @@ extension AppModel {
         // A raw CloudKit error (or a partial failure with a full iCloud inside) gets the same words as the mapped one.
         if error is CKError { return message(for: CKErrorMapper.map(error)) }
         switch error {
-        case BackendError.offline, BackendError.rateLimited: return tr("You are offline. Try again when you are back online.")
+        case BackendError.rateLimited: return tr("Busy. Trying again in a moment.")
+        case BackendError.offline: return tr("You are offline. Try again when you are back online.")
         case BackendError.quota: return SharingTexts.iCloudFull
         case BackendError.schemaNotReady: return SharingTexts.schemaNotReady
         case BackendError.notInvited:

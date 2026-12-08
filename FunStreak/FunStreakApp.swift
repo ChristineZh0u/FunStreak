@@ -115,7 +115,7 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .publicStreakPush)) { note in
             Task {
-                await model.refreshFeed()                    // the sync, then likes and comments
+                await model.refreshForPush()                 // one refresh for a burst of pushes: the sync, then likes and comments
                 (note.object as? OnceCompletion)?.finish(.newData)
             }
         }

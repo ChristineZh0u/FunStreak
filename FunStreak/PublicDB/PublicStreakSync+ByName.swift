@@ -88,7 +88,7 @@ extension PublicStreakSync {
             let due = byName.lastQuery[pair].map { now().timeIntervalSince($0) > Self.staleQueryEvery } ?? true
             if !(stale && due) { return [d] }
         }
-        if derived == nil, pre != nil, kind != .member, let last = byName.lastQuery[pair], now().timeIntervalSince(last) < Self.missingQueryEvery {
+        if derived == nil, pre != nil, kind != .member, !skipMissingLimit, let last = byName.lastQuery[pair], now().timeIntervalSince(last) < Self.missingQueryEvery {
             return []                                                  // asked recently; nothing new is known
         }
         byName.lastQuery[pair] = now()

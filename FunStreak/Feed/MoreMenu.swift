@@ -28,14 +28,18 @@ enum PhotoBlur {
 /// The "···" menu on a Feed card: Report photo, Report note, Hide the person. Only for other people's posts (nothing to
 /// report on my own). Sheets belong to this view, so the card stays small.
 struct FeedMoreMenu: View {
+    /// Other people's posts only: nothing to report on my own.
+    static func applies(_ item: FeedItem) -> Bool { !item.isMe && item.kind != .personal && item.userID != nil }
+
     @EnvironmentObject private var model: AppModel
     let item: FeedItem
-    @State private var reportingPhoto = false
-    @State private var reportingNote = false
-    @State private var confirmHide = false
+    /// Owned by the card, so the card's VoiceOver actions (Report photo, Report note, Hide) open the same sheets.
+    @Binding var reportingPhoto: Bool
+    @Binding var reportingNote: Bool
+    @Binding var confirmHide: Bool
 
     var body: some View {
-        if !item.isMe, item.kind != .personal, let user = item.userID {
+        if FeedMoreMenu.applies(item), let user = item.userID {
             MoreMenu(identifier: "feed-more") {
                 if let photo = item.photo, photo.showsImage {
                     Button { reportingPhoto = true } label: { Label(tr("Report photo"), systemImage: "exclamationmark.bubble") }
@@ -45,7 +49,6 @@ struct FeedMoreMenu: View {
                 }
                 Button(role: .destructive) { confirmHide = true } label: { Label(tr("Hide \(item.name)"), systemImage: "eye.slash") }
             }
-            .accessibilityAction(named: Text(tr("Hide \(item.name)"))) { confirmHide = true }
             .sheet(isPresented: $reportingPhoto) {
                 if let photo = item.photo {
                     ReportPhotoSheet(streakID: item.streakID, photo: photo, image: model.photoThumb(item.streakID, photo)) {

@@ -46,6 +46,8 @@ final class PublicStreakSync {
     static let inviteCap = SharedStreakSharing.inviteCap
     /// Fetch-by-name bookkeeping (docs/FETCH_BY_NAME_PLAN.md). Memory only.
     var byName = ByNameState()
+    /// True while a read that a person or a push started runs: the 10-minute limit for old-build people is skipped then.
+    var skipMissingLimit = false
     static let resultsPublished = 60          // days of my own results in my record
     static let resultsPerMember = SharedStreakSharing.resultsPerMember
     static let exceptionsPerMember = SharedStreakSharing.exceptionsPerMember

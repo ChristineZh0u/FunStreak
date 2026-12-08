@@ -39,6 +39,11 @@ final class AppModel: ObservableObject, LocalStore {
     @Published var sharingDetail: String?
     /// The shared streak whose refresh failed; the Feed banner's "Fix" opens it.
     @Published var sharingErrorStreak: UUID?
+    /// True once the comments of every shared streak were read in this launch; only then are comment notifications decided.
+    var commentsReadThisLaunch = false
+    var syncToken = UUID()                                    // which sync run owns `syncRun` (see the watchdog in syncGroups)
+    var feedToken = UUID()
+    var pushRun: Task<Void, Never>?                           // a silent push waiting a few seconds to join the others
     /// A shared streak the Today screen should open (set after a join, also on a cold launch).
     @Published var openSharedID: UUID?
     /// Join notifications: the question to show now, the one waiting for a sheet to close, and whether the system has them off.

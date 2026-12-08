@@ -49,6 +49,7 @@ enum ActivityBuilder {
         var approved: [UUID: Set<UserID>]
         var hidden: Set<UserID>
         var blocks: (String) -> Bool = { CommentFilter.blocks($0) }
+        var now: Date = .distantFuture                              // events dated after this are shown as "now" (a phone with its clock ahead)
     }
 
     static let maxEvents = 100
@@ -68,7 +69,7 @@ enum ActivityBuilder {
                 for (u, likes) in input.likes[post.streakID] ?? [:] where ok(u) {
                     guard let l = likes[post.item], l.on else { continue }
                     out.append(ActivityEvent(id: "like|\(post.streakID)|\(post.item)|\(u)", kind: .like, streakID: post.streakID, item: post.item,
-                                             userID: u, name: names[u] ?? "", text: nil, at: l.at, streakName: streakName, ownerName: post.ownerName))
+                                             userID: u, name: names[u] ?? "", text: nil, at: min(l.at, input.now), streakName: streakName, ownerName: post.ownerName))
                 }
             }
             // Comments on my posts, and on posts where I also commented.
@@ -79,13 +80,16 @@ enum ActivityBuilder {
                 for (cid, c) in cs where c.item == post.item && !c.deleted {
                     guard let text = c.text, !text.isEmpty, !input.blocks(text) else { continue }
                     out.append(ActivityEvent(id: "comment|\(post.streakID)|\(post.item)|\(u)|\(cid)", kind: post.isMine ? .comment : .alsoComment,
-                                             streakID: post.streakID, item: post.item, userID: u, name: names[u] ?? "", text: text, at: c.at,
+                                             streakID: post.streakID, item: post.item, userID: u, name: names[u] ?? "", text: text, at: min(c.at, input.now),
                                              streakName: streakName, ownerName: post.ownerName))
                 }
             }
         }
         return Array(out.sorted { ($0.at, $0.id) > ($1.at, $1.id) }.prefix(maxEvents))
     }
+
+    /// First launch of the build that has the bell: what is already there is not news, so "seen" starts now.
+    static func initialSeen(stored: Date?, now: Date) -> Date { stored ?? now }
 
     static func unread(_ events: [ActivityEvent], since seen: Date?) -> Int {
         guard let seen else { return events.count }
@@ -108,27 +112,49 @@ enum ActivityNotifier {
 
     /// State kept on this phone between syncs.
     struct State: Codable, Equatable {
-        var notified: Set<String> = []
+        var notified: [String: Date] = [:]          // event id -> when it was announced or skipped; kept 35 days (the list shows 30)
         var lastPostedAt: [String: Date] = [:]      // thread -> when a notification for it was last posted
         var startedAt: Date? = nil                  // the first run only records what is already there
+
+        init() {}
+        private enum Keys: String, CodingKey { case notified, lastPostedAt, startedAt }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            if let m = try? c.decode([String: Date].self, forKey: .notified) { notified = m }
+            else if let old = try? c.decode([String].self, forKey: .notified) {          // the first build 132 format: a plain set
+                notified = Dictionary(old.map { ($0, Date()) }, uniquingKeysWith: { a, _ in a })
+            }
+            lastPostedAt = (try? c.decode([String: Date].self, forKey: .lastPostedAt)) ?? [:]
+            startedAt = try? c.decode(Date.self, forKey: .startedAt)
+        }
     }
+    static let keepIDs: TimeInterval = 35 * 86400
 
     /// Decides what to post now. Pure: the caller keeps `state`. Rules:
     ///  - the first run posts nothing (old activity is not news);
     ///  - an event is announced once; one notification per post per 2 minutes (a burst waits for the next sync and becomes one);
     ///  - several events in one post become one summary line;
     ///  - nothing when the switch is off, or while the app is in front (the Activity dot shows it): those are marked as seen.
-    static func plan(events: [ActivityEvent], state: inout State, now: Date, enabled: Bool, appActive: Bool,
-                     text: Text = .current) -> [ActivityNote] {
+    static func plan(events all: [ActivityEvent], state: inout State, now: Date, enabled: Bool, appActive: Bool,
+                     commentsRead: Bool = true, text: Text = .current) -> [ActivityNote] {
+        // Other people's comments live in memory. Until they were read in this launch, comments are not decided at all
+        // (they are not "new", they are just not loaded yet), and the first-run baseline waits for them.
+        var events = all
+        if !commentsRead {
+            guard state.startedAt != nil else { return [] }
+            events = all.filter { $0.kind == .like }
+        }
         if state.startedAt == nil {
             state.startedAt = now
-            state.notified.formUnion(events.map(\.id))
+            for e in events { state.notified[e.id] = now }
             return []
         }
-        let fresh = events.filter { !state.notified.contains($0.id) }
+        // Old ids go by age only, never because the event is missing from the list now.
+        state.notified = state.notified.filter { now.timeIntervalSince($0.value) < keepIDs }
+        let fresh = events.filter { state.notified[$0.id] == nil }
         guard !fresh.isEmpty else { return [] }
         if !enabled || appActive {
-            state.notified.formUnion(fresh.map(\.id))
+            for e in fresh { state.notified[e.id] = now }
             return []
         }
         var notes: [ActivityNote] = []
@@ -137,11 +163,9 @@ enum ActivityNotifier {
             let sorted = group.sorted { ($0.at, $0.id) < ($1.at, $1.id) }
             let note = text.note(for: sorted)
             notes.append(note)
-            state.notified.formUnion(sorted.map(\.id))
+            for e in sorted { state.notified[e.id] = now }
             state.lastPostedAt[thread] = now
         }
-        // Keep the set small: only ids that are still in the activity list matter.
-        state.notified = state.notified.intersection(Set(events.map(\.id)))
         state.lastPostedAt = state.lastPostedAt.filter { now.timeIntervalSince($0.value) < 3600 }
         return notes.sorted { $0.thread < $1.thread }
     }
@@ -207,13 +231,18 @@ extension AppModel {
             return ActivityPost(item: i.id, streakID: i.streakID, ownerID: i.userID, ownerName: i.name, isMine: i.isMe)
         }
         return ActivityBuilder.Input(me: me, posts: posts, likes: likes, comments: comments, names: names, streakNames: streakNames,
-                                     approved: approved, hidden: Set(data.hiddenPhotoCreators))
+                                     approved: approved, hidden: Set(data.hiddenPhotoCreators), now: currentTime)
     }
 
     var activityEvents: [ActivityEvent] { ActivityBuilder.events(activityInput()) }
 
     var activitySeenAt: Date? {
-        get { LanguageChoice.seeded ? seenInMemory : UserDefaults.standard.object(forKey: Self.seenKey) as? Date }
+        get {
+            if LanguageChoice.seeded { return seenInMemory }
+            let stored = UserDefaults.standard.object(forKey: Self.seenKey) as? Date
+            if stored == nil { UserDefaults.standard.set(ActivityBuilder.initialSeen(stored: nil, now: currentTime), forKey: Self.seenKey) }   // first launch: existing events are read
+            return ActivityBuilder.initialSeen(stored: stored, now: currentTime)
+        }
         set {
             if LanguageChoice.seeded { seenInMemory = newValue }          // a UI-test run never keeps state on the simulator
             else { UserDefaults.standard.set(newValue, forKey: Self.seenKey) }
@@ -232,7 +261,8 @@ extension AppModel {
         let events = activityEvents
         var state = (UserDefaults.standard.data(forKey: Self.stateKey)).flatMap { try? JSONDecoder().decode(ActivityNotifier.State.self, from: $0) } ?? .init()
         let notes = ActivityNotifier.plan(events: events, state: &state, now: currentTime, enabled: notifyLikesCommentsOn,
-                                          appActive: UIApplication.shared.applicationState == .active)
+                                          appActive: UIApplication.shared.applicationState == .active,
+                                          commentsRead: commentsReadThisLaunch)
         if let data = try? JSONEncoder().encode(state) { UserDefaults.standard.set(data, forKey: Self.stateKey) }
         guard !notes.isEmpty else { return }
         let center = UNUserNotificationCenter.current()

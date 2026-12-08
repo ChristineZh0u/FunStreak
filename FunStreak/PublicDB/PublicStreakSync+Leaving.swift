@@ -82,7 +82,7 @@ extension PublicStreakSync {
         queueDeletes(names)
         await flushDeletes()
         let left = Set(local.snapshot.recordDeletes).intersection(names)
-        if let k = try? streakKey(id, generation: pub.generation) { try? await store.unsubscribe(tag: k.tag) }
+        if let k = try? streakKey(id, generation: pub.generation) { await unsubscribeData(k) }      // member, likes, comments, photos
         await dropJoinSubscriptions(pub)
         // Keys go only once every record delete worked; otherwise flushDeletes removes them later (code review #7).
         if left.isEmpty { deleteKeys(id) } else { local.update { $0.keyCleanups[id.uuidString] = Array(left) } }
@@ -255,7 +255,7 @@ extension PublicStreakSync {
         await flushDeletes()
         guard local.snapshot.recordDeletes.isEmpty else { throw PublicSyncError.deleteIncomplete }
         for s in local.snapshot.sharedStreaks where s.pub != nil {
-            if let k = try? streakKey(s.id, generation: s.pub!.generation) { try? await store.unsubscribe(tag: k.tag) }
+            if let k = try? streakKey(s.id, generation: s.pub!.generation) { await unsubscribeData(k) }
             await dropJoinSubscriptions(s.pub!)
         }
         for account in keys.accounts(prefix: "") { keys.delete(account) }

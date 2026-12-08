@@ -47,27 +47,52 @@ extension AppModel {
 
     /// Pull to refresh, first open, back after 60 s: the normal sync, then everyone's likes (1 + N queries per streak).
     @MainActor
-    func refreshFeed() async {
+    func refreshFeed(poller: Bool = false) async {
         // Owned by the model and shared: a second pull joins the first instead of cancelling it.
         if let run = feedRun { await run.value; return }
+        let token = UUID()
+        feedToken = token
         let run = Task { @MainActor [weak self] in
             guard let self else { return }
             await syncGroups(force: true)
             if let ps = publicSync {
+                ps.skipMissingLimit = !poller                       // a pull, a push or opening the Feed asks old-build people too
+                defer { ps.skipMissingLimit = false }
                 await withSharingGate {
                     for s in data.sharedStreaks where s.pub != nil {
                         await ps.readReactions(s.id)
                         await ps.readComments(s.id)
                     }
                 }
+                commentsReadThisLaunch = true
             }
             feedRefreshedAt = currentTime
             await notifyAboutActivity()
-            feedRun = nil
+            if feedToken == token { feedRun = nil }
         }
         feedRun = run
+        Task { @MainActor [weak self] in                         // watchdog, as for the sync
+            try? await Task.sleep(for: .seconds(Self.syncWatchdog + 30))
+            guard let self, feedToken == token, feedRun != nil else { return }
+            run.cancel(); feedRun = nil
+        }
         await run.value
     }
+
+    /// A silent push: pushes that arrive within a few seconds of each other (every like and comment of a busy streak) share ONE refresh.
+    @MainActor
+    func refreshForPush() async {
+        if pushRun == nil {
+            pushRun = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(Self.pushCoalesce))
+                guard let self else { return }
+                pushRun = nil
+                await refreshFeed()
+            }
+        }
+        await pushRun?.value
+    }
+    static let pushCoalesce: TimeInterval = 5
 
     /// My heart on an item: shown at once, sent 0.5 s after the last tap (taps in between are one save).
     @MainActor

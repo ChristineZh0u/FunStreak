@@ -85,6 +85,7 @@ struct FeedView: View {
             .navigationDestination(isPresented: $showingActivity) { ActivityView().environmentObject(model) }
             .onChange(of: model.pendingOpenPost) { _, p in openPending(p) }
             .onAppear { openPending(model.pendingOpenPost) }
+            .onChange(of: model.feedRefreshedAt) { _, _ in openPending(model.pendingOpenPost, final: true) }
             .sheet(item: $commenting) { FeedCommentsSheet(item: $0).environmentObject(model) }
             .accessibilityIdentifier("feed-list")
             .contentMargins(.bottom, 72, for: .scrollContent)
@@ -114,11 +115,17 @@ struct FeedView: View {
         return items.filter { i in seen[i.id].map { $0 <= heldAfter } ?? false }
     }
 
-    private func openPending(_ p: PendingPost?) {
+    /// A tap on a notification can cold-start the app before the Feed has its items: keep the request until the post is found,
+    /// and give up after the first refresh that follows (`final`).
+    private func openPending(_ p: PendingPost?, final: Bool = false) {
         guard let p else { return }
-        model.pendingOpenPost = nil
         showingActivity = false
-        if let item = model.feedItems.first(where: { $0.streakID == p.streak && $0.id == p.item }) { commenting = item }
+        if let item = model.feedItems.first(where: { $0.streakID == p.streak && $0.id == p.item }) {
+            model.pendingOpenPost = nil
+            commenting = item
+        } else if final {
+            model.pendingOpenPost = nil
+        }
     }
 
     private var pills: some View {
@@ -183,6 +190,10 @@ struct FeedCard: View {
     @State private var showLikes = false
     @State private var showComments = false
     @State private var tip: String?
+    @State private var reportingPhoto = false
+    @State private var reportingNote = false
+    @State private var confirmHide = false
+    @State private var openingPhoto = false
 
     private var streak: SharedStreak? { model.sharedStreak(item.streakID) }
     private var highlight: Bool { item.kind != .checkin && item.kind != .joined }
@@ -213,7 +224,7 @@ struct FeedCard: View {
                 if let photo = item.photo, photo.showsImage {
                     PhotoThumb(streakID: item.streakID, photo: photo, size: 56, blurred: !item.isMe)
                 }
-                FeedMoreMenu(item: item)
+                FeedMoreMenu(item: item, reportingPhoto: $reportingPhoto, reportingNote: $reportingNote, confirmHide: $confirmHide)
             }
             // One element with the full sentence, and the heart as its own button (finding 19).
             .accessibilityElement(children: .combine)
@@ -222,12 +233,15 @@ struct FeedCard: View {
                                                                  comments: model.commentCount(item))))
             .accessibilityAction(named: Text(model.iLike(item) ? tr("Unlike") : tr("Like"))) { if model.canLike(item) { model.toggleLike(item) } }
             .accessibilityAction(named: Text(tr("Who liked it"))) { showLikes = true }
+            .modifier(CardPhotoActions(item: item, opening: $openingPhoto, reportingPhoto: $reportingPhoto,
+                                       reportingNote: $reportingNote, confirmHide: $confirmHide))
             .accessibilityIdentifier("feed-item")
             if let photo = item.photo, let note = photo.caption { CaptionView(item: item, photo: photo, text: note) }
             likeRow
             }
         }
         .sheet(isPresented: $showLikes) { FeedLikesSheet(item: item).environmentObject(model) }
+        .sheet(isPresented: $openingPhoto) { if let photo = item.photo { PhotoViewer(streakID: item.streakID, photo: photo).environmentObject(model) } }
         .sheet(isPresented: $showComments) { FeedCommentsSheet(item: item).environmentObject(model) }
     }
 
@@ -350,4 +364,24 @@ enum FeedText {
 private struct FeedTopKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// VoiceOver: the card is one element, so the photo and the ··· menu get their own actions (App Review 1.2: report on every post).
+struct CardPhotoActions: ViewModifier {
+    let item: FeedItem
+    @Binding var opening: Bool
+    @Binding var reportingPhoto: Bool
+    @Binding var reportingNote: Bool
+    @Binding var confirmHide: Bool
+
+    func body(content: Content) -> some View {
+        let hasPhoto = item.photo?.showsImage == true
+        let others = FeedMoreMenu.applies(item)
+        content.accessibilityActions {
+            if hasPhoto { Button(tr("Open photo")) { opening = true } }
+            if others, hasPhoto { Button(tr("Report photo")) { reportingPhoto = true } }
+            if others, item.photo?.caption != nil { Button(tr("Report note")) { reportingNote = true } }
+            if others { Button(tr("Hide \(item.name)")) { confirmHide = true } }
+        }
+    }
 }
