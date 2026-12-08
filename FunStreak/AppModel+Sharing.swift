@@ -132,7 +132,7 @@ extension AppModel {
                 syncAgain = false
                 if !sharingBusy { await syncPublicStreaks() }
                 lastSyncAt = currentTime
-                if hasPublicStreaks { noteFeedItems() }
+                if hasPublicStreaks { noteFeedItems(); await notifyAboutActivity() }
                 refresh()    // finished shared periods are written to the ledger
             } while syncAgain
             syncRun = nil

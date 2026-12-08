@@ -45,6 +45,9 @@ final class AppModel: ObservableObject, LocalStore {
     @Published var notificationsOff = false
     /// After a check-in on a habit linked to a shared streak: the optional "photo or a few words" sheet.
     @Published var postPrompt: PostPrompt?
+    /// A post to open in the Feed (from the Activity list or a tapped notification).
+    @Published var pendingOpenPost: PendingPost?
+    var seenInMemory: Date?
     /// The last save to disk failed (shown as one line on Today).
     @Published var saveFailed = false
     /// Personal-habit posts (local files only) and their index.

@@ -6,15 +6,23 @@ struct FeedView: View {
     @EnvironmentObject private var model: AppModel
     @State private var filter: UUID?
     @State private var lastPull: Date = .distantPast
+    @State private var showingActivity = false
+    /// Items that arrived while the person was reading further down wait behind the "New posts" pill (the list does not jump).
+    @State private var atTop = true
+    @State private var heldAfter: Date?
+    @State private var commenting: FeedItem?
 
     private var streaks: [SharedStreak] { model.data.sharedStreaks.filter { $0.pub != nil } }
 
     var body: some View {
         NavigationStack {
-            let all = model.feedItems
+            let everything = model.feedItems
+            let all = Self.visible(everything, heldAfter: heldAfter, seen: model.data.feedFirstSeen)
+            let held = everything.count - all.count
             let items = filter.map { f in all.filter { $0.streakID == f } } ?? all
             ScrollView {
-                CampfireHeader(title: tr("Feed"))                         // the same title spot as Today and Settings
+                GeometryReader { g in Color.clear.preference(key: FeedTopKey.self, value: g.frame(in: .named("feedScroll")).minY) }.frame(height: 0)
+                CampfireHeader(title: tr("Feed")) { ActivityBell { showingActivity = true } }   // the same title spot as Today and Settings
                 LazyVStack(alignment: .leading, spacing: Theme.Space.m) {
                     if streaks.count > 1 { pills }
                     if let error = model.sharingError {
@@ -46,6 +54,33 @@ struct FeedView: View {
                 .padding([.horizontal, .bottom], Theme.Space.l)
                 .padding(.top, Theme.Space.s)
             }
+            .coordinateSpace(name: "feedScroll")
+            .onPreferenceChange(FeedTopKey.self) { y in
+                let top = y > -8
+                if top != atTop { atTop = top }
+                if top, heldAfter != nil { heldAfter = nil }                  // back at the top: nothing is held any more
+            }
+            .onChange(of: everything.count) { old, new in
+                // New items while reading further down: hold them behind the pill, keep what is on screen as it is.
+                if !atTop, new > old, heldAfter == nil { heldAfter = Date(timeIntervalSinceNow: -1) }
+            }
+            .overlay(alignment: .top) {
+                if held > 0 {
+                    Button {
+                        heldAfter = nil
+                    } label: {
+                        Label(held == 1 ? tr("1 new post") : tr("\(String(held)) new posts"), systemImage: "arrow.up")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Theme.accent))
+                    }
+                    .padding(.top, 8)
+                    .accessibilityIdentifier("feed-new-posts")
+                }
+            }
+            .navigationDestination(isPresented: $showingActivity) { ActivityView().environmentObject(model) }
+            .onChange(of: model.pendingOpenPost) { _, p in openPending(p) }
+            .onAppear { openPending(model.pendingOpenPost) }
+            .sheet(item: $commenting) { FeedCommentsSheet(item: $0).environmentObject(model) }
             .accessibilityIdentifier("feed-list")
             .contentMargins(.bottom, 72, for: .scrollContent)
             .background(Theme.page.ignoresSafeArea())
@@ -66,6 +101,19 @@ struct FeedView: View {
                 model.markFeedSeen()
             }
         }
+    }
+
+    /// What the list shows: everything, except items first seen after `heldAfter` while the person is reading down the list.
+    static func visible(_ items: [FeedItem], heldAfter: Date?, seen: [String: Date]) -> [FeedItem] {
+        guard let heldAfter else { return items }
+        return items.filter { i in seen[i.id].map { $0 <= heldAfter } ?? false }
+    }
+
+    private func openPending(_ p: PendingPost?) {
+        guard let p else { return }
+        model.pendingOpenPost = nil
+        showingActivity = false
+        if let item = model.feedItems.first(where: { $0.streakID == p.streak && $0.id == p.item }) { commenting = item }
     }
 
     private var pills: some View {
@@ -291,4 +339,9 @@ enum FeedText {
         [title(i), detail(i), streak, i.photo?.showsImage == true ? tr("Photo") : nil, note(i), n > 0 ? likes(n) : nil, mine ? tr("You liked it") : nil, comments > 0 ? Self.comments(comments) : nil,
          pending ? tr("Not sent yet") : nil].compactMap { $0 }.joined(separator: ", ")
     }
+}
+
+private struct FeedTopKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }

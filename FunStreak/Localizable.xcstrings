@@ -83,6 +83,22 @@
         }
       }
     },
+    "%@ did not let you in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ did not let you in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@没有让你加入"
+          }
+        }
+      }
+    },
     "%@ did not let you in. You can remove it from this phone." : {
       "localizations" : {
         "en" : {
@@ -127,6 +143,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@加入了"
+          }
+        }
+      }
+    },
+    "%@ people want to join %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ people want to join %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 个人想加入“%@”"
           }
         }
       }
@@ -665,6 +697,22 @@
         }
       }
     },
+    "%lld months" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld months"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个月"
+          }
+        }
+      }
+    },
     "%lld months together" : {
       "localizations" : {
         "en" : {
@@ -762,6 +810,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld / %lld 个字"
+          }
+        }
+      }
+    },
+    "%lld of %lld done today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld done today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天 %lld/%lld 完成"
           }
         }
       }
@@ -1102,6 +1166,22 @@
         }
       }
     },
+    "%lld weeks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld weeks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 周"
+          }
+        }
+      }
+    },
     "%lld weeks together" : {
       "localizations" : {
         "en" : {
@@ -1166,6 +1246,22 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld years" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld years"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 年"
           }
         }
       }
@@ -1348,6 +1444,38 @@
         }
       }
     },
+    "1 person wants to join %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 person wants to join %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个人想加入“%@”"
+          }
+        }
+      }
+    },
+    "1 shared streak needs a habit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 shared streak needs a habit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个共享打卡需要选一个习惯"
+          }
+        }
+      }
+    },
     "A break can be at most 14 days." : {
       "localizations" : {
         "en" : {
@@ -1472,6 +1600,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "被保护的一天会保住连续记录，但不增加天数。"
+          }
+        }
+      }
+    },
+    "A shared streak can have up to 20 people." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A shared streak can have up to 20 people."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一个共享打卡最多 20 人。"
           }
         }
       }
@@ -2931,6 +3075,22 @@
         }
       }
     },
+    "Could not send" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not send"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能发送"
+          }
+        }
+      }
+    },
     "Could not send. It is saved and sends by itself when you are online, or tap Retry." : {
       "localizations" : {
         "en" : {
@@ -2981,6 +3141,7 @@
       }
     },
     "Create Shared Streak" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3240,6 +3401,22 @@
         }
       }
     },
+    "Details" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "详情"
+          }
+        }
+      }
+    },
     "Did you forget to tap in?" : {
       "localizations" : {
         "en" : {
@@ -3289,6 +3466,7 @@
       }
     },
     "Do it together" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3305,6 +3483,7 @@
       }
     },
     "Do this with others" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3444,6 +3623,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "编辑习惯"
+          }
+        }
+      }
+    },
+    "Edit name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit name"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改名称"
           }
         }
       }
@@ -3638,6 +3833,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有人"
+          }
+        }
+      }
+    },
+    "Everyone in this shared streak sees the new name. Your own habit keeps its name." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everyone in this shared streak sees the new name. Your own habit keeps its name."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享打卡里的所有人都会看到新名称。你自己的习惯名称不变。"
           }
         }
       }
@@ -4665,6 +4876,7 @@
       }
     },
     "Invite a friend to a habit. You each keep your own streak." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4693,6 +4905,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "邀请家人"
+          }
+        }
+      }
+    },
+    "Invite friends" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite friends"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请朋友"
+          }
+        }
+      }
+    },
+    "Invite more" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite more"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请更多人"
           }
         }
       }
@@ -5270,6 +5514,22 @@
         }
       }
     },
+    "Make a habit, then invite friends to do it with you." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make a habit, then invite friends to do it with you."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先创建一个习惯，再邀请朋友一起打卡。"
+          }
+        }
+      }
+    },
     "Make this a real group" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5481,6 +5741,23 @@
         }
       }
     },
+    "New" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建"
+          }
+        }
+      }
+    },
     "New best together" : {
       "localizations" : {
         "en" : {
@@ -5547,6 +5824,7 @@
       }
     },
     "New shared streak" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5800,6 +6078,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有，我错过了"
+          }
+        }
+      }
+    },
+    "Nobody has joined %@ yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nobody has joined %@ yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有人加入“%@”"
           }
         }
       }
@@ -6222,6 +6516,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开设置"
+          }
+        }
+      }
+    },
+    "Opens it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开"
           }
         }
       }
@@ -6728,6 +7038,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安排休息"
+          }
+        }
+      }
+    },
+    "Please update Fun Streak to keep sharing." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please update Fun Streak to keep sharing."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请更新趣味打卡以继续使用共享。"
           }
         }
       }
@@ -7379,6 +7705,7 @@
       }
     },
     "See all shared streaks" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7454,6 +7781,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "发送举报"
+          }
+        }
+      }
+    },
+    "Sending" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在发送"
           }
         }
       }
@@ -7572,6 +7915,22 @@
         }
       }
     },
+    "Shared streak name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared streak name"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享打卡名称"
+          }
+        }
+      }
+    },
     "Shared streak rules" : {
       "localizations" : {
         "en" : {
@@ -7584,6 +7943,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "共享打卡规则"
+          }
+        }
+      }
+    },
+    "Shared streaks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared streaks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享打卡"
           }
         }
       }
@@ -7605,6 +7980,7 @@
       }
     },
     "Shared streaks work with daily, weekday, every-few-days or weekly habits, not sleep habits." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7616,6 +7992,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "共享打卡适用于每天、每周几、每隔几天或每周几次的习惯，不适用于睡眠习惯。"
+          }
+        }
+      }
+    },
+    "Shared streaks: %lld need you" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared streaks: %lld need you"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享打卡：%lld 个需要你"
+          }
+        }
+      }
+    },
+    "Shared with %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared with %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已和 %@ 人共享"
+          }
+        }
+      }
+    },
+    "shared with %lld people" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "shared with %lld people"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "和 %lld 人共享"
+          }
+        }
+      }
+    },
+    "shared with 1 person" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "shared with 1 person"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "和 1 人共享"
+          }
+        }
+      }
+    },
+    "Sharing is paused for now. Your own habits keep working." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharing is paused for now. Your own habits keep working."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享暂时停用。你自己的习惯照常可用。"
           }
         }
       }
@@ -7956,7 +8412,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "某人"
+            "value" : "有人"
           }
         }
       }
@@ -8010,6 +8466,7 @@
       }
     },
     "Start" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8591,6 +9048,22 @@
         }
       }
     },
+    "This habit can't be shared." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This habit can't be shared."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个习惯不能共享。"
+          }
+        }
+      }
+    },
     "This invitation is for someone else. Ask the owner of the shared streak to invite you." : {
       "localizations" : {
         "en" : {
@@ -8716,6 +9189,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个链接已经失效了，请向对方要一个新的。"
+          }
+        }
+      }
+    },
+    "This name can't be used." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This name can't be used."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不能使用这个名称。"
           }
         }
       }
@@ -9009,6 +9498,22 @@
         }
       }
     },
+    "together %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "together %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一起 %@"
+          }
+        }
+      }
+    },
     "Together history with your partners starts fresh on the new sharing. Invite them again." : {
       "localizations" : {
         "en" : {
@@ -9021,6 +9526,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "换成新的共享方式后，和伙伴的共同记录会重新开始。请再邀请他们一次。"
+          }
+        }
+      }
+    },
+    "Together: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Together: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一起：%@"
           }
         }
       }
@@ -9085,6 +9606,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请先输入名字，其他人会看到它。"
+          }
+        }
+      }
+    },
+    "Type a name." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type a name."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入名称。"
           }
         }
       }
@@ -9424,6 +9961,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "等待 %@ 同意你加入。"
+          }
+        }
+      }
+    },
+    "Waiting for %@ to say yes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for %@ to say yes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待%@同意"
           }
         }
       }
@@ -10161,6 +10714,22 @@
         }
       }
     },
+    "You were taken out of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You were taken out of %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已被移出“%@”"
+          }
+        }
+      }
+    },
     "You were taken out of this shared streak." : {
       "localizations" : {
         "en" : {
@@ -10597,310 +11166,6 @@
         }
       }
     },
-    "Details" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Details"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "详情"
-          }
-        }
-      }
-    },
-    "Edit name" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit name"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修改名称"
-          }
-        }
-      }
-    },
-    "Shared streak name" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shared streak name"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共享打卡名称"
-          }
-        }
-      }
-    },
-    "Everyone in this shared streak sees the new name. Your own habit keeps its name." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everyone in this shared streak sees the new name. Your own habit keeps its name."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共享打卡里的所有人都会看到新名称。你自己的习惯名称不变。"
-          }
-        }
-      }
-    },
-    "Type a name." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Type a name."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请输入名称。"
-          }
-        }
-      }
-    },
-    "This name can't be used." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This name can't be used."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不能使用这个名称。"
-          }
-        }
-      }
-    },
-    "Sharing is paused for now. Your own habits keep working." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sharing is paused for now. Your own habits keep working."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共享暂时停用。你自己的习惯照常可用。"
-          }
-        }
-      }
-    },
-    "Please update Fun Streak to keep sharing." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Please update Fun Streak to keep sharing."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请更新趣味打卡以继续使用共享。"
-          }
-        }
-      }
-    },
-    "A shared streak can have up to 20 people." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A shared streak can have up to 20 people."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一个共享打卡最多 20 人。"
-          }
-        }
-      }
-    },
-    "Sending" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sending"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在发送"
-          }
-        }
-      }
-    },
-    "Could not send" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Could not send"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没能发送"
-          }
-        }
-      }
-    },
-    "Together: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Together: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一起：%@"
-          }
-        }
-      }
-    },
-    "%lld weeks" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld weeks"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 周"
-          }
-        }
-      }
-    },
-    "%lld months" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld months"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 个月"
-          }
-        }
-      }
-    },
-    "%lld years" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld years"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 年"
-          }
-        }
-      }
-    },
-    "%lld of %lld done today" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld of %lld done today"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天 %lld/%lld 完成"
-          }
-        }
-      }
-    },
-    "shared with 1 person" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "shared with 1 person"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "和 1 人共享"
-          }
-        }
-      }
-    },
-    "shared with %lld people" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "shared with %lld people"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "和 %lld 人共享"
-          }
-        }
-      }
-    },
-    "together %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "together %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一起 %@"
-          }
-        }
-      }
-    },
     "Your streak" : {
       "localizations" : {
         "en" : {
@@ -10917,258 +11182,274 @@
         }
       }
     },
-    "New" : {
+    "Activity" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New"
+            "value" : "Activity"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新建"
+            "value" : "消息"
           }
         }
       }
     },
-    "Shared streaks" : {
+    "%@ new" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shared streaks"
+            "value" : "%@ new"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享打卡"
+            "value" : "%@ 条新消息"
           }
         }
       }
     },
-    "Opens it" : {
+    "Likes and comments on your check-ins show up here." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opens it"
+            "value" : "Likes and comments on your check-ins show up here."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开"
+            "value" : "别人对你打卡的点赞和评论会显示在这里。"
           }
         }
       }
     },
-    "Shared streaks: %lld need you" : {
+    "%@ liked your check-in for %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shared streaks: %lld need you"
+            "value" : "%@ liked your check-in for %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享打卡：%lld 个需要你"
+            "value" : "%@ 赞了你的“%@”打卡"
           }
         }
       }
     },
-    "1 shared streak needs a habit" : {
+    "%@ commented: “%@”" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 shared streak needs a habit"
+            "value" : "%@ commented: “%@”"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 个共享打卡需要选一个习惯"
+            "value" : "%@ 评论了：“%@”"
           }
         }
       }
     },
-    "1 person wants to join %@" : {
+    "%@ also commented on %@'s post: “%@”" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 person wants to join %@"
+            "value" : "%@ also commented on %@'s post: “%@”"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 个人想加入“%@”"
+            "value" : "%@ 也评论了 %@ 的打卡：“%@”"
           }
         }
       }
     },
-    "Waiting for %@ to say yes" : {
+    "new" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waiting for %@ to say yes"
+            "value" : "new"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "等待%@同意"
+            "value" : "新"
           }
         }
       }
     },
-    "%@ did not let you in" : {
+    "Opens the post" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ did not let you in"
+            "value" : "Opens the post"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@没有让你加入"
+            "value" : "打开这条打卡"
           }
         }
       }
     },
-    "You were taken out of %@" : {
+    "%@ and %@ others" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You were taken out of %@"
+            "value" : "%@ and %@ others"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你已被移出“%@”"
+            "value" : "%@ 等 %@ 人"
           }
         }
       }
     },
-    "Nobody has joined %@ yet" : {
+    "%@ commented on your post: %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nobody has joined %@ yet"
+            "value" : "%@ commented on your post: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "还没有人加入“%@”"
+            "value" : "%@ 评论了你的打卡：%@"
           }
         }
       }
     },
-    "%@ people want to join %@" : {
+    "%@ also commented on %@'s post: %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ people want to join %@"
+            "value" : "%@ also commented on %@'s post: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 个人想加入“%@”"
+            "value" : "%@ 也评论了 %@ 的打卡：%@"
           }
         }
       }
     },
-    "Invite friends" : {
+    "%@ liked your check-in" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Invite friends"
+            "value" : "%@ liked your check-in"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "邀请朋友"
+            "value" : "%@ 赞了你的打卡"
           }
         }
       }
     },
-    "Invite more" : {
+    "1 new post" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Invite more"
+            "value" : "1 new post"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "邀请更多人"
+            "value" : "1 条新动态"
           }
         }
       }
     },
-    "Shared with %@" : {
+    "%@ new posts" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shared with %@"
+            "value" : "%@ new posts"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已和 %@ 人共享"
+            "value" : "%@ 条新动态"
           }
         }
       }
     },
-    "This habit can't be shared." : {
+    "Likes and comments" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This habit can't be shared."
+            "value" : "Likes and comments"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个习惯不能共享。"
+            "value" : "点赞和评论"
           }
         }
       }
     },
-    "Make a habit, then invite friends to do it with you." : {
+    "“Likes and comments” sends a notification when someone likes or comments on your check-in. It can arrive late; the Activity list in the Feed is always complete." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Make a habit, then invite friends to do it with you."
+            "value" : "“Likes and comments” sends a notification when someone likes or comments on your check-in. It can arrive late; the Activity list in the Feed is always complete."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "先创建一个习惯，再邀请朋友一起打卡。"
+            "value" : "“点赞和评论”会在有人赞或评论你的打卡时通知你。通知可能延迟；“动态”页里的消息列表总是完整的。"
+          }
+        }
+      }
+    },
+    "%@ and 1 other" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ and 1 other"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 等 2 人"
           }
         }
       }

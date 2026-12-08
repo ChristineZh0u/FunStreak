@@ -19,7 +19,8 @@ extension AppModel {
         }
         return FeedBuilder.items(.init(streaks: data.sharedStreaks, results: data.results, myMarks: myMarks, photos: photos,
                                        hidden: Set(data.hiddenPhotoCreators), today: todayKey, meName: tr("You"), rules: sharedRules,
-                                       personal: personalIndex.filter { p in habit(p.habitID) != nil }))
+                                       personal: personalIndex.filter { p in habit(p.habitID) != nil },
+                                       seen: data.feedFirstSeen))
     }
 
     /// After a sync: note when each item was first seen here (old keys go). The very first time, nothing counts as new.
@@ -61,6 +62,7 @@ extension AppModel {
                 }
             }
             feedRefreshedAt = currentTime
+            await notifyAboutActivity()
             feedRun = nil
         }
         feedRun = run

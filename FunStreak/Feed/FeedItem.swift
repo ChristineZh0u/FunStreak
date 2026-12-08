@@ -108,6 +108,8 @@ enum FeedBuilder {
         var meName: String
         var rules: SharedStreakRules
         var personal: [PersonalPost] = []        // my posts on habits that are not in a shared streak (this iPhone only)
+        /// When this phone first saw each item (`feedFirstSeen`): the post time of items that carry no time of their own.
+        var seen: [String: Date] = [:]
     }
 
     static func items(_ input: Input) -> [FeedItem] {
@@ -161,9 +163,18 @@ enum FeedBuilder {
         return Array(unique.sorted { a, b in
             let da = min(a.day, input.today), db = min(b.day, input.today)       // a day ahead shows under Today (v2 #7)
             if da != db { return da > db }
+            // Newest first inside a day, by when it was posted (a photo post has its own time, the rest the time this phone first
+            // saw it). Likes and comments never move an item. Equal or unknown times fall back to the old kind order.
+            let ta = postTime(a, input.seen), tb = postTime(b, input.seen)
+            if ta != tb { return ta > tb }
             if a.rank != b.rank { return a.rank < b.rank }
             return a.id < b.id
         }.prefix(maxItems))
+    }
+
+    /// When an item was posted: the photo's own time, else when this phone first saw it, else unknown.
+    static func postTime(_ i: FeedItem, _ seen: [String: Date]) -> Date {
+        i.photo?.createdAt ?? seen[i.id] ?? .distantPast
     }
 
     /// Successes in a row over the ledger (paused and waiting neither add nor break, like `SharedStreakRules.fold`).

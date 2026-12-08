@@ -127,6 +127,7 @@ struct HeroScene: View {
         }
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
+        .onChange(of: phase) { _, p in if p == .active { onScreen = true } }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
@@ -148,17 +149,17 @@ struct HeroScene: View {
     }
 
     @ViewBuilder private func fire(scale: CGFloat) -> some View {
-        // Still in Low Power Mode and with Reduce Motion; paused when the app is inactive or Today is not on screen.
-        let paused = reduceMotion || lowPower || phase != .active || !onScreen
-        let still = reduceMotion || lowPower
+        let play = FirePlayback.decide(reduceMotion: reduceMotion, lowPower: lowPower, appActive: phase == .active, onScreen: onScreen)
+        let paused = play == .paused || play == .still
+        let still = play == .still
         switch mode {
         case .empty: Color.clear
         case .live:
-            FireLoop(set: "live", frames: Array(0..<16), fps: 9, still: 5, paused: paused, reduceMotion: still).transition(.opacity)
+            FireLoop(set: "live", frames: Array(0..<16), fps: play.fps(normal: 9), still: 5, paused: paused, reduceMotion: still).transition(.opacity)
         case .magic:
-            FireLoop(set: "magic", frames: Array(0..<16), fps: 9, still: 5, paused: paused, reduceMotion: still).transition(.opacity)
+            FireLoop(set: "magic", frames: Array(0..<16), fps: play.fps(normal: 9), still: 5, paused: paused, reduceMotion: still).transition(.opacity)
         case .smolder:
-            FireLoop(set: "dying", frames: [12, 13, 14, 15, 14, 13], fps: 2.5, still: 15, paused: paused, reduceMotion: still).transition(.opacity)
+            FireLoop(set: "dying", frames: [12, 13, 14, 15, 14, 13], fps: play.fps(normal: 2.5), still: 15, paused: paused, reduceMotion: still).transition(.opacity)
         case .dying where still:
             FireFrame(name: FireSprites.name("dying", 15))
         case .dying(let start):

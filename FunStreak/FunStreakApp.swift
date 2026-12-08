@@ -16,8 +16,16 @@ struct FunStreakApp: App {
     private static func makeModel() -> AppModel {
         if let repo = UITestSeed.repositoryIfRequested() {
             // The Feed seed gets a local fake public database, so a like can be tapped (it stays "Not sent yet").
-            if ProcessInfo.processInfo.arguments.contains("feed") {
-                return AppModel(repository: repo, backend: nil, publicStore: InMemoryPublicDB().store(for: "_me"), keyStore: InMemoryKeyStore())
+            if ProcessInfo.processInfo.arguments.contains("feed") || ProcessInfo.processInfo.arguments.contains("activity") {
+                let m = AppModel(repository: repo, backend: nil, publicStore: InMemoryPublicDB().store(for: "_me"), keyStore: InMemoryKeyStore())
+                if ProcessInfo.processInfo.arguments.contains("activity"), let s = m.data.sharedStreaks.first {
+                    // Sam's comment on my check-in, as if it had been synced (comments live in memory, not in the data file).
+                    let day = m.todayKey.adding(-1)
+                    let key = FeedKey.make(s.id, .checkin, user: "_me", stint: 0, day: day, n: 0, unit: .day)
+                    m.publicSync?.commentCache[s.id] = ["_sam": ["c1": FeedComment(item: key, text: "Well done, keep going!",
+                                                                                   at: Date().addingTimeInterval(-1800), itemDay: day)]]
+                }
+                return m
             }
             return AppModel(repository: repo, backend: nil)
         }
@@ -35,6 +43,8 @@ struct FunStreakApp: App {
 struct RootView: View {
     @AppStorage(L10n.storageKey) private var languageRaw = AppLanguage.system.rawValue
     @AppStorage("selectedTab") private var tab = 0
+    @AppStorage(LanguageChoice.flagKey) private var languageChosen = false
+    @State private var languagePicked = false
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var model: AppModel
     /// The missed-day rows for this open; non-empty means the "did you forget?" sheet is showing.
@@ -87,6 +97,22 @@ struct RootView: View {
             else if url.scheme == "https", url.host?.hasSuffix("icloud.com") == true { Task { await model.acceptInvite(url: url) } }
         }
         .environment(\.locale, (AppLanguage(rawValue: languageRaw) ?? .system).locale)
+        // A fresh install starts with the language choice, above everything else.
+        .overlay {
+            if LanguageChoice.shouldShow(chosen: languageChosen || languagePicked, hasData: !model.data.habits.isEmpty || !model.data.sharedStreaks.isEmpty,
+                                         forced: LanguageChoice.forced && !languagePicked, seeded: LanguageChoice.seeded) {
+                LanguageChoiceView { lang in
+                    languageRaw = lang.rawValue                  // the same setting as Settings > Language
+                    languageChosen = true
+                    languagePicked = true
+                }
+                .transition(.opacity)
+            }
+        }
+        .task {
+            // Someone who already has data never sees it, and never will (even after deleting everything).
+            if !languageChosen, !model.data.habits.isEmpty || !model.data.sharedStreaks.isEmpty { languageChosen = true }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .publicStreakPush)) { note in
             Task {
                 await model.refreshFeed()                    // the sync, then likes and comments

@@ -108,7 +108,7 @@ enum UITestSeed {
             data.saveBalance = 1
             data.savesInitialized = true
             return data
-        case "feed":
+        case "feed", "activity":
             // Feed (1.1): a public-DB shared streak with a placeholder friend, Sam, who checked in on 3 days and reached 7.
             let read = Habit(name: "Read", emoji: "📖")
             let tz = cal.timeZone.identifier
@@ -131,6 +131,14 @@ enum UITestSeed {
             var r = results(read.id, days: 3).filter { $0.day < today }
             r += (0...2).map { DayResult(memberID: sam.memberID, habitID: sam.habitID, day: today.adding(-$0), status: .done,
                                          updatedAt: Date(), timeZoneID: tz) }
+            if name == "activity" {
+                // Sam liked my check-in of yesterday and of the day before; his comment is added in `FunStreakApp.makeModel`.
+                for back in [1, 2] {
+                    let day = today.adding(-back)
+                    let key = FeedKey.make(s.id, .checkin, user: "_me", stint: 0, day: day, n: 0, unit: .day)
+                    s.reactions["_sam", default: [:]][key] = FeedLike(on: true, v: back, at: Date().addingTimeInterval(-Double(back) * 3600), itemDay: day)
+                }
+            }
             var data = AppData(habits: [read], groups: [], results: r)
             data.sharedStreaks = [s]
             data.savesInitialized = true

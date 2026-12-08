@@ -49,6 +49,11 @@ extension AppModel {
     /// A tapped push: open the group whose subscription it came from.
     @MainActor
     func openFromNotification() {
+        if let p = NotifyRouter.shared.tappedPost {
+            NotifyRouter.shared.tappedPost = nil
+            openPost(streak: p.streak, item: p.item)
+            return
+        }
         guard let sid = NotifyRouter.shared.tappedSubscriptionID else { return }
         NotifyRouter.shared.tappedSubscriptionID = nil
         for s in data.sharedStreaks {

@@ -50,6 +50,8 @@ final class NotifyRouter {
     static let shared = NotifyRouter()
     /// The CloudKit subscription ID of the tapped push.
     var tappedSubscriptionID: String?
+    /// The post of a tapped likes-and-comments notification.
+    var tappedPost: PendingPost?
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -107,7 +109,11 @@ extension AppDelegate {
     /// A tap on a join push: remember which subscription it came from; the app opens that group.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        if let sid = CKNotification(fromRemoteNotificationDictionary: response.notification.request.content.userInfo)?.subscriptionID {
+        let info = response.notification.request.content.userInfo
+        if let s = info["activityStreak"] as? String, let id = UUID(uuidString: s), let item = info["activityItem"] as? String {
+            NotifyRouter.shared.tappedPost = PendingPost(streak: id, item: item)
+            NotificationCenter.default.post(name: .notifyTapped, object: nil)
+        } else if let sid = CKNotification(fromRemoteNotificationDictionary: info)?.subscriptionID {
             NotifyRouter.shared.tappedSubscriptionID = sid
             NotificationCenter.default.post(name: .notifyTapped, object: nil)
         }
