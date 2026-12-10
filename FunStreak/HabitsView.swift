@@ -232,7 +232,7 @@ struct HabitEditor: View {
             }
             .campfireRow()
             #if !NO_SCREEN_TIME
-            SleepSection(draft: draft)          // TestFlight / App Store (NO_SCREEN_TIME): no sleep habits, no section
+            SleepSection(draft: draft)          // Screen Time is optional: the section only asks for access when the person turns a sleep habit on
             #endif
             if let problem = draft.problem {
                 Section { Text(problem).foregroundStyle(Theme.warn) }

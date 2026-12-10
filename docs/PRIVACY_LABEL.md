@@ -101,6 +101,10 @@ Version 0.1 ships Shared Streaks, photos, the Feed (likes, comments), Save to Ph
 | Diagnostics > **Other Diagnostic Data** | App Functionality | Settings > Send debug report (text the person reads and sends) |
 | User Content > **Customer Support** | App Functionality | Settings > Send feedback: an e-mail the person writes and sends; only what they type, plus app version, iOS version, phone model and language if they turn that switch on. No habit names, member names, ids or photos. Not linked, not tracking. Same caution as the debug report: declare it (the user confirms in App Store Connect). |
 
+- **Screen Time (Family Controls) does not change the label.** The sleep check uses Apple's DeviceActivity on the phone.
+  The app and its extension only learn "phone used past the limit" and "night ended" for a habit; Apple's picker gives
+  opaque tokens, so the app never sees which apps, sites or how long. Nothing is sent anywhere (not to iCloud, not to us).
+  Not collected. The extension's `PrivacyInfo.xcprivacy` declares no collected data and UserDefaults reason 1C8F.1 (App Group).
 - **Does not change the label:** likes (not text), Save to Photos for your own photos only (the photo goes to the person's own library; add-only permission), join notifications (the alert text is fixed and carries nothing from the record; Apple holds the device token, the app never sees it), photo retention.
 - `PrivacyInfo.xcprivacy` now declares the same three types (`NSPrivacyCollectedDataTypePhotosorVideos`, `NSPrivacyCollectedDataTypeOtherUserContent`, `NSPrivacyCollectedDataTypeOtherDiagnosticData`), not linked, no tracking, App Functionality.
 - Age rating: answer **Yes** to user-generated content. Keep the app out of the Kids category.

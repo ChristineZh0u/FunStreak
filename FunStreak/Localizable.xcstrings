@@ -8303,23 +8303,6 @@
         }
       }
     },
-    "Sleep habits and the Screen Time check are not available in this build." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sleep habits and the Screen Time check are not available in this build."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个版本暂不支持睡眠习惯和屏幕使用时间检查。"
-          }
-        }
-      }
-    },
     "Sleep on time" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -11706,6 +11689,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这部 iPhone 还没有设置邮件。可以复制反馈或分享出去。"
+          }
+        }
+      }
+    },
+    "Why we ask" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why we ask"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为什么需要"
+          }
+        }
+      }
+    },
+    "Screen Time is used only for a sleep habit, and we ask only now, because you are setting one up. If you say no, the habit still works: your bedtime tap counts and the phone check is left out. You can change this any time in the Settings app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time is used only for a sleep habit, and we ask only now, because you are setting one up. If you say no, the habit still works: your bedtime tap counts and the phone check is left out. You can change this any time in the Settings app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“屏幕使用时间”只用于睡眠习惯，而且只在你设置睡眠习惯时才询问。如果你不允许，习惯照样可用：你的睡前打卡仍然有效，只是不做手机使用检查。你随时可以在“设置”App 里更改。"
+          }
+        }
+      }
+    },
+    "Screen Time access is off for Fun Streak. Turn it on in the Settings app to use the phone check." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time access is off for Fun Streak. Turn it on in the Settings app to use the phone check."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "趣味打卡的“屏幕使用时间”权限已关闭。请在“设置”App 里打开，才能使用手机使用检查。"
+          }
+        }
+      }
+    },
+    "Screen Time access is off, so the phone check is not running. Your bedtime tap still counts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time access is off, so the phone check is not running. Your bedtime tap still counts."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“屏幕使用时间”权限已关闭，所以手机使用检查没有运行。你的睡前打卡仍然有效。"
           }
         }
       }

@@ -8,8 +8,11 @@ Rough time: 1 to 2 hours of your hands, plus waiting (build processing 10 to 30 
 
 - Scheme **FunStreak-TestFlight** (target `FunStreak-TestFlight`). Same bundle id `com.christinezhou.funstreak`, version **0.1**.
 - The build number is the git commit count, set at build time. **Commit before every new upload**, or the upload is refused as a duplicate.
-- **Left out:** Family Controls and the Screen Time monitor extension (Apple has not approved them for distribution).
-  Sleep habits show "not available in this build" in English and Chinese.
+- **Screen Time is included (build 135 and later).** Family Controls (Distribution) is on for both App IDs
+  (`com.christinezhou.funstreak` and `com.christinezhou.funstreak.monitor`). The app embeds the `FunStreakMonitor`
+  extension, both have `com.apple.developer.family-controls` and the App Group `group.com.christinezhou.funstreak`.
+  Sleep habits and the phone check are back. Screen Time is optional: access is asked only when someone turns on a
+  sleep habit and taps "Allow Screen Time access"; with no or a later revoke, the habit still works (bedtime tap only).
 - **On:** iCloud (CloudKit) and push. The scheme builds **Release** for Run and Archive, so the Developer section
   (CloudKit spike) is **not** in this build; it is only in the Debug `FunStreak` scheme.
 - Export compliance answer is built in (`ITSAppUsesNonExemptEncryption = NO`), so App Store Connect should not ask.
@@ -30,7 +33,7 @@ There is also a free "Christine Zhou (Personal Team)" `LCHJ78Z78R`. **A free Per
 1. Open [App Store Connect](https://appstoreconnect.apple.com) > **Apps** > **+** > **New App**.
 2. Platform **iOS**. Name `Fun Streak` (if taken, use `Fun Streak Family`; the name can change later). Language English (U.S.).
 3. Bundle ID: pick `com.christinezhou.funstreak` from the list. If it is not in the list, first register it at
-   developer.apple.com > Certificates, IDs & Profiles > Identifiers > **+** > App IDs > App, with the capabilities **iCloud (CloudKit)** and **Push Notifications**. Do **not** tick Family Controls.
+   developer.apple.com > Certificates, IDs & Profiles > Identifiers > **+** > App IDs > App, with the capabilities **iCloud (CloudKit)**, **Push Notifications**, **App Groups** and **Family Controls**.
 4. SKU: any text, for example `funstreak01`. Save.
 5. You do not need to fill in the App Store page, screenshots or privacy answers for TestFlight testing with internal testers.
 
@@ -41,7 +44,10 @@ There is also a free "Christine Zhou (Personal Team)" `LCHJ78Z78R`. **A free Per
 3. Check Signing & Capabilities for the `FunStreak-TestFlight` target: Team `8GJMM3BB96`, **Automatically manage signing** on.
    Xcode may offer to create the iCloud container `iCloud.com.christinezhou.funstreak`. Say yes.
 4. **Product > Archive**. Wait for the Organizer window.
-5. Do **not** archive or run the normal `FunStreak` scheme on a device with this team. It asks for Family Controls and can mark your App ID so that App Store Connect later complains.
+5. Signing & Capabilities for the **FunStreakMonitor** target too: same Team, automatic signing. Both targets list
+   Family Controls, App Groups (`group.com.christinezhou.funstreak`); the app also iCloud and Push.
+   The first archive after the portal change may say "Provisioning profile doesn't include the Family Controls entitlement":
+   Xcode > Settings > Accounts > your team > **Download Manual Profiles**, then archive again.
 
 Build check (2026-12-04, commit eaebe9a, unsigned Release archive of **FunStreak-TestFlight**, version 1.0, build 88):
 archive succeeded. The app links no FamilyControls / DeviceActivity / ManagedSettings and has no Monitor extension. Entitlements
@@ -146,9 +152,14 @@ each step ticks off. If an invite fails with "iCloud setup is not finished", ste
 ## Things to know
 
 - Builds expire after 90 days. A new build needs a higher build number, so commit first, then archive again.
-- This build has no Screen Time check and no sleep habits. That is on purpose until Apple approves Family Controls (Distribution).
-- Request that approval now; it can take weeks.
+- Screen Time works only on a real iPhone (the Simulator never grants it). The extension runs at night and writes only
+  "limit reached" and "night ended" for a habit into the App Group; nothing leaves the phone.
 - Shared-streak data lives in the CloudKit public database, sealed on the phone, so a full personal iCloud does not
   block it. Settings > Delete all my shared data removes everything this person wrote.
 
 - 0.1 (122): same code as 121, re-uploaded with App Store Connect distribution so it can go to external TestFlight testers.
+
+- 0.1 (135): Screen Time back in the TestFlight build. Signed archive check (2026-12-10): `xcodebuild archive
+  -allowProvisioningUpdates` of FunStreak-TestFlight succeeded with automatic signing; the app holds
+  `FunStreakMonitor.appex` (bundle id `com.christinezhou.funstreak.monitor`, same version and build), both signed with
+  `com.apple.developer.family-controls` and the App Group; the extension has its own `PrivacyInfo.xcprivacy`.

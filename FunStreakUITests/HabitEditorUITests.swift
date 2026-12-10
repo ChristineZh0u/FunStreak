@@ -127,6 +127,9 @@ final class HabitEditorUITests: XCTestCase {
         XCTAssertTrue(setupBar.exists)
         // Any late system prompt is out of the way before Back (the interruption monitor also handles one).
         springboard.alerts.firstMatch.waitUntilGone(timeout: 5)
+        // Coming back from Apple's prompt makes the app active again, and on a store with old sleep nights
+        // "Did you forget to tap in?" can open on top. It is not part of this flow: close it.
+        if app.buttons["Not now"].waitForExistence(timeout: 2) { app.buttons["Not now"].tap() }
         // Back to the editor with the real back button. A busy simulator can drop a tap, so tap until the editor shows.
         let editorBar = app.navigationBars["New habit"]
         let back = app.backButton(in: setupBar)

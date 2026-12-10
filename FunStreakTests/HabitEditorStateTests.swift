@@ -12,6 +12,14 @@ private struct FailingScreenTime: ScreenTimeMonitoring {
     func stopMonitoring(habitID: Habit.ID) {}
 }
 
+private struct DeniedScreenTime: ScreenTimeMonitoring {
+    var isAuthorized: Bool { false }
+    var isDenied: Bool { true }
+    func requestAuthorization() async throws { throw FailingScreenTime.Denied() }
+    func startMonitoring(habitID: Habit.ID, settings: SleepSettings, selection: FamilyActivitySelection) throws {}
+    func stopMonitoring(habitID: Habit.ID) {}
+}
+
 private struct GrantingScreenTime: ScreenTimeMonitoring {
     var isAuthorized: Bool { true }
     func requestAuthorization() async throws {}
@@ -110,5 +118,17 @@ final class HabitEditorStateTests: XCTestCase {
         let draft = filledDraft()
         _ = await draft.requestAccess(using: FailingScreenTime())
         XCTAssertEqual(draft.problem, "没有获得屏幕使用时间权限。这需要真实的 iPhone，你可以在“设置”App 中更改。")
+    }
+
+    /// Screen Time is optional: with access denied (or taken away later) the sleep habit is still saved and still counts.
+    func testADeniedScreenTimeStillSavesTheSleepHabit() {
+        let model = AppModel(repository: InMemoryRepository(), nightStore: InMemoryNightStore(), screenTime: DeniedScreenTime())
+        XCTAssertTrue(model.screenTime.isDenied)
+        XCTAssertFalse(NoScreenTime().isDenied, "the default is not denied")
+        let draft = filledDraft()
+        XCTAssertFalse(draft.save(into: model), "the page tells the person the phone check is off")
+        XCTAssertEqual(draft.problem, tr("Screen Time access is off, so the phone check is not running."))
+        XCTAssertEqual(model.data.habits.map(\.name), ["Early bird"], "the habit itself is saved")
+        XCTAssertNotNil(model.data.habits.first?.sleep)
     }
 }

@@ -5,7 +5,7 @@ import FamilyControls
 #endif
 
 #if NO_SCREEN_TIME
-/// TestFlight build: Apple has not approved Family Controls for distribution, so the real framework is left out.
+/// Only for a build compiled with NO_SCREEN_TIME (no target uses it now; Family Controls is on in the TestFlight / App Store build).
 /// This stand-in has the same name and shape, so the rest of the app compiles unchanged and finds nothing selected.
 struct FamilyActivitySelection: Codable, Equatable {
     var applicationTokens = Set<Int>()
@@ -17,6 +17,8 @@ struct FamilyActivitySelection: Codable, Equatable {
 /// The app side of Screen Time. Kept behind a protocol so tests and the Simulator need no entitlement.
 protocol ScreenTimeMonitoring {
     var isAuthorized: Bool { get }
+    /// The person said no (or turned it off in the Settings app later): iOS will not ask again, so the app points to Settings.
+    var isDenied: Bool { get }
     func requestAuthorization() async throws
     func startMonitoring(habitID: Habit.ID, settings: SleepSettings, selection: FamilyActivitySelection) throws
     func stopMonitoring(habitID: Habit.ID)
@@ -33,6 +35,7 @@ struct DeviceActivityScreenTime: ScreenTimeMonitoring {
 #else
 struct DeviceActivityScreenTime: ScreenTimeMonitoring {
     var isAuthorized: Bool { AuthorizationCenter.shared.authorizationStatus == .approved }
+    var isDenied: Bool { AuthorizationCenter.shared.authorizationStatus == .denied }
 
     func requestAuthorization() async throws {
         try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
@@ -60,6 +63,8 @@ struct DeviceActivityScreenTime: ScreenTimeMonitoring {
 }
 
 #endif
+
+extension ScreenTimeMonitoring { var isDenied: Bool { false } }
 
 /// Does nothing. Used by tests.
 struct NoScreenTime: ScreenTimeMonitoring {
