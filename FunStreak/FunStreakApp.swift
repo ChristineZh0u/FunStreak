@@ -6,6 +6,7 @@ struct FunStreakApp: App {
     @StateObject private var model = FunStreakApp.makeModel()
 
     init() {
+        NotifySwitches.migrate()                                  // the old "Likes and comments" switch becomes Likes + Comments
         // Navigation titles in the campfire text color on every screen (SwiftUI has no title color of its own).
         let text = UIColor(named: "WarmBrown") ?? .label
         UINavigationBar.appearance().largeTitleTextAttributes = [.foregroundColor: text]

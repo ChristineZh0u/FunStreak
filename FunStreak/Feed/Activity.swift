@@ -13,6 +13,7 @@ struct ActivityEvent: Identifiable, Hashable {
         case like               // someone liked my post
         case comment            // someone commented on my post
         case alsoComment        // someone commented on a post (not mine) that I commented on
+        case post               // someone checked in (only for notifications: the Activity list does not show these)
     }
     var id: String              // kind|streak|item|user|comment, equal on every build of the same data
     var kind: Kind
@@ -26,7 +27,7 @@ struct ActivityEvent: Identifiable, Hashable {
     var ownerName: String       // whose post (for alsoComment)
 
     /// The thread: all events about one post.
-    var threadID: String { "post-\(streakID.uuidString.lowercased())-\(item)" }
+    var threadID: String { kind == .post ? "posts-\(streakID.uuidString.lowercased())" : "post-\(streakID.uuidString.lowercased())-\(item)" }
 }
 
 /// What the builder needs to know about one post in the Feed.
@@ -53,6 +54,23 @@ enum ActivityBuilder {
     }
 
     static let maxEvents = 100
+
+    /// New check-ins from other people, for notifications only (the Activity list stays as it is). Never my own, never hidden
+    /// or no longer approved people, never a note the word filter blocks, and only today's and yesterday's (a late sync of an
+    /// old day is not news).
+    static func postEvents(_ items: [FeedItem], approved: [UUID: Set<UserID>], streakNames: [UUID: String], hidden: Set<UserID>,
+                           seen: [String: Date], today: LocalDay, now: Date,
+                           blocks: (String) -> Bool = { CommentFilter.blocks($0) }) -> [ActivityEvent] {
+        items.compactMap { i in
+            guard i.kind == .checkin, !i.isMe, let u = i.userID, approved[i.streakID]?.contains(u) == true, !hidden.contains(u),
+                  i.day >= today.adding(-1) else { return nil }
+            var note = i.photo?.caption
+            if let t = note { if blocks(t) { return nil }; if t.isEmpty { note = nil } }
+            let t = FeedBuilder.postTime(i, seen)
+            return ActivityEvent(id: "post|\(i.streakID)|\(i.id)", kind: .post, streakID: i.streakID, item: i.id, userID: u, name: i.name,
+                                 text: note, at: t == .distantPast ? now : min(t, now), streakName: streakNames[i.streakID] ?? "", ownerName: i.name)
+        }
+    }
 
     /// Newest first. Never my own actions, never hidden or no longer approved people, never text the word filter blocks,
     /// never a deleted comment or a like that was taken back.
@@ -97,6 +115,35 @@ enum ActivityBuilder {
     }
 }
 
+/// The three notification switches (all on by default). The old single "Likes and comments" value moves into Likes and Comments.
+struct NotifySwitches: Equatable {
+    var posts = true, likes = true, comments = true
+
+    static let postsKey = "notifyNewPosts", likesKey = "notifyLikes", commentsKey = "notifyComments", oldKey = "notifyLikesComments"
+
+    func allows(_ kind: ActivityEvent.Kind) -> Bool {
+        switch kind {
+        case .post: posts
+        case .like: likes
+        case .comment, .alsoComment: comments
+        }
+    }
+
+    /// Run once before the switches are read: copies the old value into the new keys (only when they were never set), then drops it.
+    static func migrate(_ d: UserDefaults = .standard) {
+        guard let old = d.object(forKey: oldKey) as? Bool else { return }
+        if d.object(forKey: likesKey) == nil { d.set(old, forKey: likesKey) }
+        if d.object(forKey: commentsKey) == nil { d.set(old, forKey: commentsKey) }
+        d.removeObject(forKey: oldKey)
+    }
+
+    static func read(_ d: UserDefaults = .standard) -> NotifySwitches {
+        migrate(d)
+        return NotifySwitches(posts: d.object(forKey: postsKey) as? Bool ?? true, likes: d.object(forKey: likesKey) as? Bool ?? true,
+                              comments: d.object(forKey: commentsKey) as? Bool ?? true)
+    }
+}
+
 /// A local notification to post.
 struct ActivityNote: Equatable {
     var thread: String
@@ -115,9 +162,10 @@ enum ActivityNotifier {
         var notified: [String: Date] = [:]          // event id -> when it was announced or skipped; kept 35 days (the list shows 30)
         var lastPostedAt: [String: Date] = [:]      // thread -> when a notification for it was last posted
         var startedAt: Date? = nil                  // the first run only records what is already there
+        var postsStarted: Date? = nil               // the same for new-post alerts (a build that had none starts with a quiet baseline)
 
         init() {}
-        private enum Keys: String, CodingKey { case notified, lastPostedAt, startedAt }
+        private enum Keys: String, CodingKey { case notified, lastPostedAt, startedAt, postsStarted }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
             if let m = try? c.decode([String: Date].self, forKey: .notified) { notified = m }
@@ -126,6 +174,7 @@ enum ActivityNotifier {
             }
             lastPostedAt = (try? c.decode([String: Date].self, forKey: .lastPostedAt)) ?? [:]
             startedAt = try? c.decode(Date.self, forKey: .startedAt)
+            postsStarted = try? c.decode(Date.self, forKey: .postsStarted)
         }
     }
     static let keepIDs: TimeInterval = 35 * 86400
@@ -136,27 +185,36 @@ enum ActivityNotifier {
     ///  - several events in one post become one summary line;
     ///  - nothing when the switch is off, or while the app is in front (the Activity dot shows it): those are marked as seen.
     static func plan(events all: [ActivityEvent], state: inout State, now: Date, enabled: Bool, appActive: Bool,
-                     commentsRead: Bool = true, text: Text = .current) -> [ActivityNote] {
+                     commentsRead: Bool = true, switches: NotifySwitches = NotifySwitches(), text: Text = .current) -> [ActivityNote] {
         // Other people's comments live in memory. Until they were read in this launch, comments are not decided at all
         // (they are not "new", they are just not loaded yet), and the first-run baseline waits for them.
         var events = all
         if !commentsRead {
             guard state.startedAt != nil else { return [] }
-            events = all.filter { $0.kind == .like }
+            events = all.filter { $0.kind != .comment && $0.kind != .alsoComment }
         }
         if state.startedAt == nil {
             state.startedAt = now
+            state.postsStarted = now
             for e in events { state.notified[e.id] = now }
             return []
         }
+        if state.postsStarted == nil {                  // first run of the build with new-post alerts: what is there is not news
+            state.postsStarted = now
+            for e in events where e.kind == .post { state.notified[e.id] = now }
+        }
         // Old ids go by age only, never because the event is missing from the list now.
         state.notified = state.notified.filter { now.timeIntervalSince($0.value) < keepIDs }
-        let fresh = events.filter { state.notified[$0.id] == nil }
+        var fresh = events.filter { state.notified[$0.id] == nil }
         guard !fresh.isEmpty else { return [] }
         if !enabled || appActive {
             for e in fresh { state.notified[e.id] = now }
             return []
         }
+        // A kind whose switch is off is skipped for good (turning it on later does not announce the old ones).
+        for e in fresh where !switches.allows(e.kind) { state.notified[e.id] = now }
+        fresh = fresh.filter { switches.allows($0.kind) }
+        guard !fresh.isEmpty else { return [] }
         var notes: [ActivityNote] = []
         for (thread, group) in Dictionary(grouping: fresh, by: \.threadID) {
             if let last = state.lastPostedAt[thread], now.timeIntervalSince(last) < burstWindow { continue }   // wait: a burst is one note
@@ -177,8 +235,21 @@ enum ActivityNotifier {
 
         func name(_ e: ActivityEvent) -> String { e.name.isEmpty ? tr("Someone") : e.name }
 
+        /// "Mia", "Mia and 1 other", "Mia and 2 others": the newest person first, each person once.
+        func people(_ events: [ActivityEvent]) -> String {
+            let c = events.last!, others = Set(events.map(\.userID)).count - 1
+            return others == 0 ? name(c) : (others == 1 ? tr("\(name(c)) and 1 other") : tr("\(name(c)) and \(String(others)) others"))
+        }
+
         func note(for events: [ActivityEvent]) -> ActivityNote {
             let first = events[0]
+            if first.kind == .post {
+                let c = events.last!
+                var body = tr("\(people(events)) checked in")
+                if Set(events.map(\.userID)).count == 1, let t = c.text, !t.isEmpty { body = tr("\(people(events)) checked in: \("“" + t + "”")") }
+                return ActivityNote(thread: first.threadID, streakID: first.streakID, item: c.item,
+                                    title: first.streakName.isEmpty ? "Fun Streak" : first.streakName, body: body, ids: events.map(\.id))
+            }
             let likes = events.filter { $0.kind == .like }, comments = events.filter { $0.kind != .like }
             var parts: [String] = []
             var title = "Fun Streak"
@@ -205,10 +276,18 @@ enum ActivityNotifier {
 // MARK: - The app side
 
 extension AppModel {
-    private static let seenKey = "activitySeenAt", stateKey = "activityNotifyState", switchKey = "notifyLikesComments"
+    private static let seenKey = "activitySeenAt", stateKey = "activityNotifyState"
 
-    var notifyLikesCommentsOn: Bool {
-        UserDefaults.standard.object(forKey: Self.switchKey) as? Bool ?? true
+    /// Check-ins by other people, for notifications only (see `ActivityBuilder.postEvents`).
+    func newPostEvents() -> [ActivityEvent] {
+        var approved: [UUID: Set<UserID>] = [:], names: [UUID: String] = [:]
+        for s in data.sharedStreaks {
+            guard let pub = s.pub, pub.joinState == .joined || pub.joinState == .ended else { continue }
+            approved[s.id] = Set(pub.roster.filter { $0.state == .approved }.map(\.userID))
+            names[s.id] = s.goal.name
+        }
+        return ActivityBuilder.postEvents(feedItems.filter { $0.kind == .checkin }, approved: approved, streakNames: names,
+                                          hidden: Set(data.hiddenPhotoCreators), seen: data.feedFirstSeen, today: todayKey, now: currentTime)
     }
 
     func activityInput() -> ActivityBuilder.Input {
@@ -258,11 +337,11 @@ extension AppModel {
     @MainActor
     func notifyAboutActivity() async {
         guard hasPublicStreaks else { return }
-        let events = activityEvents
+        let events = activityEvents + newPostEvents()
         var state = (UserDefaults.standard.data(forKey: Self.stateKey)).flatMap { try? JSONDecoder().decode(ActivityNotifier.State.self, from: $0) } ?? .init()
-        let notes = ActivityNotifier.plan(events: events, state: &state, now: currentTime, enabled: notifyLikesCommentsOn,
+        let notes = ActivityNotifier.plan(events: events, state: &state, now: currentTime, enabled: true,
                                           appActive: UIApplication.shared.applicationState == .active,
-                                          commentsRead: commentsReadThisLaunch)
+                                          commentsRead: commentsReadThisLaunch, switches: NotifySwitches.read())
         if let data = try? JSONEncoder().encode(state) { UserDefaults.standard.set(data, forKey: Self.stateKey) }
         guard !notes.isEmpty else { return }
         let center = UNUserNotificationCenter.current()
@@ -359,6 +438,7 @@ struct ActivityView: View {
         case .like: tr("\(who) liked your check-in for \(e.streakName)")
         case .comment: tr("\(who) commented: “\(said)”")
         case .alsoComment: tr("\(who) also commented on \(e.ownerName)'s post: “\(said)”")
+        case .post: tr("\(who) checked in")                       // never listed here; the notification only
         }
         return HStack(alignment: .top, spacing: Theme.Space.m) {
             Text(verbatim: String(who.prefix(1)).uppercased()).font(.headline).foregroundStyle(Theme.text)

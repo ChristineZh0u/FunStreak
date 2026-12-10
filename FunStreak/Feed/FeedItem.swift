@@ -18,6 +18,8 @@ struct FeedItem: Identifiable, Hashable {
     var photo: SharedPhoto? = nil
     /// A personal post (a check-in note or photo kept on this iPhone only; `streakID` then holds the habit's ID).
     var personal: PersonalPost? = nil
+    /// The real time of the event when the data carries one (a join: the roster's `joinedAt`). Never changes after the fact.
+    var at: Date? = nil
 
     /// Order inside one day (finding 20): milestones and bests, then joins, then check-ins with a photo, then the rest.
     var rank: Int {
@@ -120,10 +122,10 @@ enum FeedBuilder {
             if pub.joinState == .ended, let end = s.endedDay, end.adding(window) < input.today { continue }
             let unit = TodayViewModel.Unit(s.goal.schedule.period)
             let photos = input.photos[s.id] ?? []
-            func add(_ kind: FeedItem.Kind, user: UserID?, stint: Int, day: LocalDay, n: Int, name: String, isMe: Bool) {
+            func add(_ kind: FeedItem.Kind, user: UserID?, stint: Int, day: LocalDay, n: Int, name: String, isMe: Bool, at: Date? = nil) {
                 guard day >= from, day <= to, user.map({ !input.hidden.contains($0) }) ?? true else { return }
                 var item = FeedItem(id: FeedKey.make(s.id, kind, user: user, stint: stint, day: day, n: n, unit: unit), kind: kind,
-                                    streakID: s.id, userID: user, name: name, day: day, n: n, unit: unit, isMe: isMe)
+                                    streakID: s.id, userID: user, name: name, day: day, n: n, unit: unit, isMe: isMe, at: at)
                 if kind == .checkin, let user { item.photo = photos.last { $0.userID == user && $0.day == day } }
                 out.append(item)
             }
@@ -145,7 +147,7 @@ enum FeedBuilder {
             }
             // Joins (not mine).
             for e in pub.roster where e.userID != pub.myUserID && e.state != .pending && e.state != .declined {
-                add(.joined, user: e.userID, stint: e.stint, day: e.joinDay, n: 0, name: Limits.clean(e.name, max: 40), isMe: false)
+                add(.joined, user: e.userID, stint: e.stint, day: e.joinDay, n: 0, name: Limits.clean(e.name, max: 40), isMe: false, at: e.joinedAt)
             }
             // Together milestones and bests from the owner's ledger, final periods only.
             for t in together(s, rules: input.rules, today: input.today) {
@@ -172,9 +174,9 @@ enum FeedBuilder {
         }.prefix(maxItems))
     }
 
-    /// When an item was posted: the photo's own time, else when this phone first saw it, else unknown.
+    /// When an item was posted: its own time (a join's roster time, a photo's time), else when this phone first saw it, else unknown.
     static func postTime(_ i: FeedItem, _ seen: [String: Date]) -> Date {
-        i.photo?.createdAt ?? seen[i.id] ?? .distantPast
+        i.at ?? i.photo?.createdAt ?? seen[i.id] ?? .distantPast
     }
 
     /// Successes in a row over the ledger (paused and waiting neither add nor break, like `SharedStreakRules.fold`).

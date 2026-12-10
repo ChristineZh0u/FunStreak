@@ -11390,38 +11390,6 @@
         }
       }
     },
-    "Likes and comments" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Likes and comments"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点赞和评论"
-          }
-        }
-      }
-    },
-    "“Likes and comments” sends a notification when someone likes or comments on your check-in. It can arrive late; the Activity list in the Feed is always complete." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“Likes and comments” sends a notification when someone likes or comments on your check-in. It can arrive late; the Activity list in the Feed is always complete."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“点赞和评论”会在有人赞或评论你的打卡时通知你。通知可能延迟；“动态”页里的消息列表总是完整的。"
-          }
-        }
-      }
-    },
     "%@ and 1 other" : {
       "localizations" : {
         "en" : {
@@ -11530,6 +11498,214 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "服务器有点忙，稍后会自动再试。"
+          }
+        }
+      }
+    },
+    "New posts from others" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New posts from others"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他人的新动态"
+          }
+        }
+      }
+    },
+    "Comments on my posts and threads I joined" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comments on my posts and threads I joined"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的帖子和我参与的讨论下的评论"
+          }
+        }
+      }
+    },
+    "Notifications can arrive late. The Activity list in the Feed is always complete." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications can arrive late. The Activity list in the Feed is always complete."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知可能会晚一点到。动态页里的“活动”列表始终是完整的。"
+          }
+        }
+      }
+    },
+    "%@ checked in: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ checked in: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 打卡了：%@"
+          }
+        }
+      }
+    },
+    "Send feedback" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send feedback"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送反馈"
+          }
+        }
+      }
+    },
+    "Idea" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idea"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想法"
+          }
+        }
+      }
+    },
+    "Problem" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problem"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "问题"
+          }
+        }
+      }
+    },
+    "Type" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "类型"
+          }
+        }
+      }
+    },
+    "Your feedback" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your feedback"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的反馈"
+          }
+        }
+      }
+    },
+    "%@ of %@ characters" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@ characters"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ / %@ 个字符"
+          }
+        }
+      }
+    },
+    "Include app version and phone model" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Include app version and phone model"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含应用版本和手机型号"
+          }
+        }
+      }
+    },
+    "Nothing is sent until you tap Send. The email has only what you type, plus app version and phone model if you turn this on." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is sent until you tap Send. The email has only what you type, plus app version and phone model if you turn this on."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点“发送”之前不会发出任何内容。邮件只包含你输入的文字，打开此开关时还会加上应用版本和手机型号。"
+          }
+        }
+      }
+    },
+    "Mail is not set up on this iPhone. Copy your feedback or share it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mail is not set up on this iPhone. Copy your feedback or share it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这部 iPhone 还没有设置邮件。可以复制反馈或分享出去。"
           }
         }
       }

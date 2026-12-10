@@ -99,6 +99,7 @@ Version 0.1 ships Shared Streaks, photos, the Feed (likes, comments), Save to Ph
 | User Content > **Photos or Videos** | App Functionality | photos on a check-in (sealed; we cannot read them) |
 | User Content > **Other User Content** | App Functionality | comments (sealed; we cannot read them) |
 | Diagnostics > **Other Diagnostic Data** | App Functionality | Settings > Send debug report (text the person reads and sends) |
+| User Content > **Customer Support** | App Functionality | Settings > Send feedback: an e-mail the person writes and sends; only what they type, plus app version, iOS version, phone model and language if they turn that switch on. No habit names, member names, ids or photos. Not linked, not tracking. Same caution as the debug report: declare it (the user confirms in App Store Connect). |
 
 - **Does not change the label:** likes (not text), Save to Photos for your own photos only (the photo goes to the person's own library; add-only permission), join notifications (the alert text is fixed and carries nothing from the record; Apple holds the device token, the app never sees it), photo retention.
 - `PrivacyInfo.xcprivacy` now declares the same three types (`NSPrivacyCollectedDataTypePhotosorVideos`, `NSPrivacyCollectedDataTypeOtherUserContent`, `NSPrivacyCollectedDataTypeOtherDiagnosticData`), not linked, no tracking, App Functionality.

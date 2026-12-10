@@ -5,10 +5,14 @@ struct SettingsView: View {
     @AppStorage(L10n.storageKey) private var languageRaw = AppLanguage.system.rawValue
     @AppStorage("displayName") private var displayName = ""
     @AppStorage("askForPhoto") private var askForPhoto = true
-    @AppStorage("notifyLikesComments") private var notifyLikesComments = true
+    @AppStorage(NotifySwitches.postsKey) private var notifyPosts = true
+    @AppStorage(NotifySwitches.likesKey) private var notifyLikes = true
+    @AppStorage(NotifySwitches.commentsKey) private var notifyComments = true
     @AppStorage(PhotoBlur.key) private var blurOthers = false
     @State private var nameDraft = ""
     @State private var confirmDeleteAll = false
+
+    init() { NotifySwitches.migrate() }
 
     var body: some View {
         NavigationStack {
@@ -31,10 +35,12 @@ struct SettingsView: View {
 
                 Section {
                     Toggle(tr("Ask for a photo after check-in"), isOn: $askForPhoto).accessibilityIdentifier("ask-photo-toggle")
-                    Toggle(tr("Likes and comments"), isOn: $notifyLikesComments).accessibilityIdentifier("notify-likes-comments-toggle")
+                    Toggle(tr("New posts from others"), isOn: $notifyPosts).accessibilityIdentifier("notify-posts-toggle")
+                    Toggle(tr("Likes"), isOn: $notifyLikes).accessibilityIdentifier("notify-likes-toggle")
+                    Toggle(tr("Comments on my posts and threads I joined"), isOn: $notifyComments).accessibilityIdentifier("notify-comments-toggle")
                     Toggle(tr("Blur photos from others"), isOn: $blurOthers).accessibilityIdentifier("blur-others-toggle")
                 } footer: {
-                    Text(tr("Personal photos stay on this iPhone and are not in backups. Save your own photos to keep a copy.") + "\n" + tr("“Likes and comments” sends a notification when someone likes or comments on your check-in. It can arrive late; the Activity list in the Feed is always complete.")).foregroundStyle(Theme.textSecondary)
+                    Text(tr("Personal photos stay on this iPhone and are not in backups. Save your own photos to keep a copy.") + "\n" + tr("Notifications can arrive late. The Activity list in the Feed is always complete.")).foregroundStyle(Theme.textSecondary)
                 }
                 .campfireRow()
 
@@ -76,6 +82,7 @@ struct SettingsView: View {
                 PasteInviteSection()
                 HiddenPeopleSection()
                 AboutSection()
+                FeedbackRow()
                 DebugReportRow()
 
                 // The old people-groups: the saved copy, and a note while leaving them waits (review M5a #5, #18).

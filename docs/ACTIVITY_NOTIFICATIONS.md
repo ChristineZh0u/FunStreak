@@ -30,7 +30,8 @@ Runs after every sync and after every Feed refresh (a silent push calls the Feed
 - An event is announced once (`notified` ids, kept only while the event still exists).
 - One notification per post per 2 minutes. Events that arrive inside that window wait for the next sync and go out as one line ("Zed and 1 other liked your check-in", "Kai and 2 others ...").
 - `threadIdentifier` is one per post, so iOS groups them. The tap opens that post's comments in the Feed.
-- Settings > "Likes and comments" (default on) turns it off. While it is off, or while the app is in front, events are marked as announced, so turning it on later does not replay old ones.
+- Three Settings switches, all default on: "New posts from others", "Likes", "Comments on my posts and threads I joined". The old single "Likes and comments" value moved into Likes + Comments once. A switch that is off (or the app in front) marks its events as announced, so turning it on later does not replay old ones. Turning New posts off leaves comments alone.
+- New posts (build 134): a check-in by another approved person, today or yesterday, never mine, never hidden people, never a note the word filter blocks. One thread per streak; a burst becomes "Mia and 2 others checked in"; one person with a note shows "Mia checked in: “note”". These events are for notifications only and are not listed in Activity. The first run of the build that has them marks the existing posts as announced.
 - Needs notification permission (asked with the join alerts). Without it nothing is posted.
 
 ## Limits

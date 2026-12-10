@@ -85,6 +85,9 @@ struct PersonalFeedCard: View {
                         Text(verbatim: FeedText.title(item)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                         if let h = habit { Text(verbatim: "\(h.emoji) \(h.name)").font(.caption).foregroundStyle(Theme.textSecondary) }
                         Label(tr("Only you"), systemImage: "lock.fill").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                        if let t = FeedText.time(item, seen: model.data.feedFirstSeen) {
+                            Text(verbatim: t).font(.caption2).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("feed-time")
+                        }
                     }
                     Spacer(minLength: 0)
                     if let post, post.hasImage {

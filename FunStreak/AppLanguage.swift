@@ -71,8 +71,10 @@ enum DateText {
 
 extension DateText {
     /// "11:05 PM" / "23:05" in the app language.
-    static func shortTime(_ date: Date, language: AppLanguage = L10n.current) -> String {
-        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(language.locale))
+    static func shortTime(_ date: Date, language: AppLanguage = L10n.current, timeZone: TimeZone = .current) -> String {
+        var style = Date.FormatStyle(date: .omitted, time: .shortened).locale(language.locale)
+        style.timeZone = timeZone
+        return date.formatted(style)
     }
 }
 

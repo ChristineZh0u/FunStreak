@@ -196,6 +196,7 @@ struct FeedCard: View {
     @State private var openingPhoto = false
 
     private var streak: SharedStreak? { model.sharedStreak(item.streakID) }
+    private var time: String? { FeedText.time(item, seen: model.data.feedFirstSeen) }
     private var highlight: Bool { item.kind != .checkin && item.kind != .joined }
 
     var body: some View {
@@ -218,6 +219,7 @@ struct FeedCard: View {
                     if let s = streak {
                         Text(verbatim: "\(s.goal.emoji) \(s.goal.name)").font(.caption).foregroundStyle(Theme.textSecondary)
                     }
+                    if let time { Text(verbatim: time).font(.caption2).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("feed-time") }
                 }
                 Spacer(minLength: 0)
                 if highlight { FlameImage(state: .done, size: 36).accessibilityHidden(true) }
@@ -228,7 +230,7 @@ struct FeedCard: View {
             }
             // One element with the full sentence, and the heart as its own button (finding 19).
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text(verbatim: FeedText.sentence(item, streak: streak?.goal.name, likes: model.likers(item).count,
+            .accessibilityLabel(Text(verbatim: FeedText.sentence(item, streak: streak?.goal.name, time: time, likes: model.likers(item).count,
                                                                  mine: model.iLike(item), pending: model.likePending(item),
                                                                  comments: model.commentCount(item))))
             .accessibilityAction(named: Text(model.iLike(item) ? tr("Unlike") : tr("Like"))) { if model.canLike(item) { model.toggleLike(item) } }
@@ -355,8 +357,14 @@ enum FeedText {
     }
     static func comments(_ n: Int) -> String { n == 1 ? tr("1 comment") : tr("\(n) comments") }
 
-    static func sentence(_ i: FeedItem, streak: String?, likes n: Int = 0, mine: Bool = false, pending: Bool = false, comments: Int = 0) -> String {
-        [title(i), detail(i), streak, i.photo?.showsImage == true ? tr("Photo") : nil, note(i), n > 0 ? likes(n) : nil, mine ? tr("You liked it") : nil, comments > 0 ? Self.comments(comments) : nil,
+    /// "9:41 AM" under a post: the item's own time, else when this phone first saw it; nil when neither is known.
+    static func time(_ i: FeedItem, seen: [String: Date], language: AppLanguage = L10n.current, timeZone: TimeZone = .current) -> String? {
+        let t = FeedBuilder.postTime(i, seen)
+        return t == .distantPast ? nil : DateText.shortTime(t, language: language, timeZone: timeZone)
+    }
+
+    static func sentence(_ i: FeedItem, streak: String?, time: String? = nil, likes n: Int = 0, mine: Bool = false, pending: Bool = false, comments: Int = 0) -> String {
+        [title(i), detail(i), streak, time, i.photo?.showsImage == true ? tr("Photo") : nil, note(i), n > 0 ? likes(n) : nil, mine ? tr("You liked it") : nil, comments > 0 ? Self.comments(comments) : nil,
          pending ? tr("Not sent yet") : nil].compactMap { $0 }.joined(separator: ", ")
     }
 }
