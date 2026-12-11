@@ -116,8 +116,25 @@ final class SharedStreakModelTests: XCTestCase {
         let draft = HabitEditorState(habit: m.habit(read.id))
         draft.sleepOn = true
         draft.sleep = SleepSettings(bedtimeMinutes: 22 * 60 + 30, wakeMinutes: 6 * 60, thresholdMinutes: 10)
-        _ = draft.save(into: m)
+        XCTAssertTrue(draft.save(into: m), "no Screen Time access and no apps chosen: the editor still closes")
         XCTAssertEqual(m.habit(read.id)?.sleep?.bedtimeMinutes, 22 * 60 + 30, "my own bedtime")
+        // Build 137 bug: editing the bedtime of a shared sleep habit again must save and close too.
+        let again = HabitEditorState(habit: m.habit(read.id))
+        again.sleep.bedtimeMinutes = 23 * 60
+        again.sleep.wakeMinutes = 7 * 60 + 15
+        XCTAssertTrue(again.save(into: m))
+        XCTAssertEqual(m.habit(read.id)?.sleep?.bedtimeMinutes, 23 * 60)
+        XCTAssertEqual(m.habit(read.id)?.sleep?.wakeMinutes, 7 * 60 + 15)
+        // A link whose schedule never matched exactly (an older join) does not lock the bedtime either.
+        m.commit { d in
+            if let i = d.sharedStreaks.firstIndex(where: { $0.members.contains { $0.habitID == read.id } }) {
+                d.sharedStreaks[i].goal.schedule = .weekdays([2, 3, 4, 5, 6])
+            }
+        }
+        let odd = HabitEditorState(habit: m.habit(read.id))
+        odd.sleep.bedtimeMinutes = 22 * 60
+        XCTAssertTrue(odd.save(into: m))
+        XCTAssertEqual(m.habit(read.id)?.sleep?.bedtimeMinutes, 22 * 60)
         XCTAssertNotNil(m.sharedStreak(linkedTo: read.id), "still linked")
         let limit = HabitEditorState(habit: m.habit(read.id))
         limit.limitOn = true

@@ -82,10 +82,10 @@ final class HabitEditorStateTests: XCTestCase {
     func testSavingTwiceAfterScreenTimeFailureAddsOneHabit() {
         let model = AppModel(repository: InMemoryRepository(), nightStore: InMemoryNightStore(), screenTime: FailingScreenTime())
         let draft = filledDraft()
-        XCTAssertFalse(draft.save(into: model))   // phone check cannot start, page stays open
-        XCTAssertNotNil(draft.problem)
+        XCTAssertTrue(draft.save(into: model))    // the phone check is optional for sleep: the editor closes
+        XCTAssertNil(draft.problem)
         draft.name = "Early bird 2"
-        XCTAssertFalse(draft.save(into: model))   // second Save
+        XCTAssertTrue(draft.save(into: model))    // second Save
         XCTAssertEqual(model.data.habits.count, 1)
         XCTAssertEqual(model.data.habits.first?.id, draft.habitID)
         XCTAssertEqual(model.data.habits.first?.name, "Early bird 2")
@@ -126,8 +126,8 @@ final class HabitEditorStateTests: XCTestCase {
         XCTAssertTrue(model.screenTime.isDenied)
         XCTAssertFalse(NoScreenTime().isDenied, "the default is not denied")
         let draft = filledDraft()
-        XCTAssertFalse(draft.save(into: model), "the page tells the person the phone check is off")
-        XCTAssertEqual(draft.problem, tr("Screen Time access is off, so the phone check is not running."))
+        XCTAssertTrue(draft.save(into: model), "the bedtime is saved and the editor closes; the section says the check is off")
+        XCTAssertNil(draft.problem)
         XCTAssertEqual(model.data.habits.map(\.name), ["Early bird"], "the habit itself is saved")
         XCTAssertNotNil(model.data.habits.first?.sleep)
     }

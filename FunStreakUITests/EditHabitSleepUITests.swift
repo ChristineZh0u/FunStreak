@@ -28,5 +28,8 @@ final class EditHabitSleepUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: sleepSwitch)], timeout: 5),
                        .completed)
         XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5) || app.staticTexts["Bedtime"].exists, "bedtime shows")
+        // Build 137 bug: Save must close the editor even without Screen Time access or chosen apps (the simulator has none).
+        let save = app.navigationBars["Edit habit"].buttons["Save"]
+        XCTAssertTrue(save.tapUntil { !editorBar.exists }, "Save did not close the editor of a sleep habit")
     }
 }
