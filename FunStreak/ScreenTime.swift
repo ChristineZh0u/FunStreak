@@ -22,6 +22,11 @@ protocol ScreenTimeMonitoring {
     func requestAuthorization() async throws
     func startMonitoring(habitID: Habit.ID, settings: SleepSettings, selection: FamilyActivitySelection) throws
     func stopMonitoring(habitID: Habit.ID)
+    /// A Screen Time limit habit: one daily interval 04:00-03:59:59 and one event at the limit. `countPastUse`: today's
+    /// earlier use counts (iOS 17.4+). Returns false when it could not count past use (the caller marks today paused).
+    func startLimitMonitoring(habitID: Habit.ID, limitMinutes: Int, selection: FamilyActivitySelection, countPastUse: Bool) throws -> Bool
+    /// Whether iOS can count use from before the monitor started (iOS 17.4+).
+    var countsPastUse: Bool { get }
 }
 
 #if NO_SCREEN_TIME
@@ -58,13 +63,55 @@ struct DeviceActivityScreenTime: ScreenTimeMonitoring {
     }
 
     func stopMonitoring(habitID: Habit.ID) {
-        DeviceActivityCenter().stopMonitoring([name(habitID)])
+        DeviceActivityCenter().stopMonitoring([name(habitID), limitName(habitID)])     // either kind; a switch of kind leaves nothing behind
+    }
+
+    private func limitName(_ id: Habit.ID) -> DeviceActivityName { DeviceActivityName("limit.\(id.uuidString)") }
+
+    var countsPastUse: Bool { if #available(iOS 17.4, *) { return true } else { return false } }
+
+    func startLimitMonitoring(habitID: Habit.ID, limitMinutes: Int, selection: FamilyActivitySelection, countPastUse: Bool) throws -> Bool {
+        // The app's day: 04:00 to 03:59:59 the next morning, every day (an interval may span midnight, like the sleep one).
+        let schedule = DeviceActivitySchedule(intervalStart: DateComponents(hour: DayClock.startHour, minute: 0, second: 0),
+                                              intervalEnd: DateComponents(hour: DayClock.startHour - 1, minute: 59, second: 59),
+                                              repeats: true)
+        // shortcut: the threshold is the limit plus one second, so exactly the limit still passes; iOS may only sample by
+        // the minute (unverified), then "over 15" means "16 or more".
+        let threshold = DateComponents(minute: limitMinutes, second: 1)
+        let event: DeviceActivityEvent
+        var counted = false
+        if #available(iOS 17.4, *) {
+            event = DeviceActivityEvent(applications: selection.applicationTokens, categories: selection.categoryTokens,
+                                        webDomains: selection.webDomainTokens, threshold: threshold, includesPastActivity: countPastUse)
+            counted = countPastUse
+        } else {
+            event = DeviceActivityEvent(applications: selection.applicationTokens, categories: selection.categoryTokens,
+                                        webDomains: selection.webDomainTokens, threshold: threshold)
+        }
+        try DeviceActivityCenter().startMonitoring(limitName(habitID), during: schedule, events: [DeviceActivityEvent.Name("over"): event])
+        return counted || !countPastUse
+    }
+
+    /// Stops activities of habits that no longer exist (each app has a small cap on monitored activities).
+    func pruneOrphans(keep: Set<Habit.ID>) {
+        let names = DeviceActivityCenter().activities.filter { a in
+            let raw = a.rawValue
+            for prefix in ["sleep.", "limit."] where raw.hasPrefix(prefix) {
+                if let id = UUID(uuidString: String(raw.dropFirst(prefix.count))) { return !keep.contains(id) }
+            }
+            return false
+        }
+        if !names.isEmpty { DeviceActivityCenter().stopMonitoring(names) }
     }
 }
 
 #endif
 
-extension ScreenTimeMonitoring { var isDenied: Bool { false } }
+extension ScreenTimeMonitoring {
+    var isDenied: Bool { false }
+    var countsPastUse: Bool { true }
+    func startLimitMonitoring(habitID: Habit.ID, limitMinutes: Int, selection: FamilyActivitySelection, countPastUse: Bool) throws -> Bool { true }
+}
 
 /// Does nothing. Used by tests.
 struct NoScreenTime: ScreenTimeMonitoring {
@@ -80,7 +127,7 @@ enum SelectionStore {
 
     static func load(_ id: Habit.ID) -> FamilyActivitySelection {
         UserDefaults.standard.data(forKey: key(id))
-            .flatMap { try? JSONDecoder().decode(FamilyActivitySelection.self, from: $0) } ?? FamilyActivitySelection()
+            .flatMap { try? JSONDecoder().decode(FamilyActivitySelection.self, from: $0) } ?? FamilyActivitySelection(includeEntireCategory: true)
     }
 
     static func save(_ selection: FamilyActivitySelection, for id: Habit.ID) {

@@ -3,6 +3,7 @@ import XCTest
 
 /// A fake model so the Today presenter can be tested without iCloud, files or real streak maths.
 private final class FakeToday: TodayModeling {
+    var todayStartHour: Int = 0
     var habits: [Habit] = []
     var currents: [Habit.ID: Int] = [:]
     var bests: [Habit.ID: Int] = [:]

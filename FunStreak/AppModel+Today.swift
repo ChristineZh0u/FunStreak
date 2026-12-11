@@ -13,6 +13,7 @@ extension AppModel: TodayModeling {
     func myMemberID() -> UUID { AppData.meID }
     var todayNow: Date { currentTime }
     var todayCalendar: Calendar { calendar }
+    var todayStartHour: Int { dayStartHour }
     var todayDisplayName: String? { hasChosenName ? displayName : nil }
     var todaySharedStreaks: [SharedStreak] { data.sharedStreaks.filter { $0.pub?.joinState != .leaving } }   // a leaver waits out of sight
 
@@ -28,6 +29,11 @@ extension AppModel: TodayModeling {
     }
 
     func sleepOutcome(habit: Habit.ID) -> SleepOutcome? { sleepStatus(habit: habit) }
+
+    func limitToday(habit id: Habit.ID) -> ScreenLimitVerdict? {
+        guard let h = habit(id), h.screenLimit != nil else { return nil }
+        return limitVerdict(habit: h, day: limitToday)
+    }
 
     /// A one-word tag for today: an approved excuse covering today, or a pending exception for it.
     func exceptionTag(habit: Habit.ID) -> TodayViewModel.ExceptionTag? {

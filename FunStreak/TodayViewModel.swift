@@ -2,6 +2,10 @@ import Foundation
 
 /// The read surface the Today screen needs. `AppModel` conforms; tests inject a fake. The view model never computes
 /// streaks itself — it asks the model, which owns StreakCalculator / GroupStreakRules.
+extension TodayModeling {
+    func limitToday(habit: Habit.ID) -> ScreenLimitVerdict? { nil }
+}
+
 protocol TodayModeling {
     var todayHabits: [Habit] { get }
 
@@ -16,6 +20,8 @@ protocol TodayModeling {
     func periodProgress(habit: Habit.ID) -> (done: Int, target: Int, period: Period)?
     /// The sleep outcome for a sleep habit tonight/last night, else nil for a non-sleep habit.
     func sleepOutcome(habit: Habit.ID) -> SleepOutcome?
+    /// Today's verdict for a Screen Time limit habit, else nil.
+    func limitToday(habit: Habit.ID) -> ScreenLimitVerdict?
     /// A one-word exception tag for today ("excused" / "pending"), else nil.
     func exceptionTag(habit: Habit.ID) -> TodayViewModel.ExceptionTag?
 
@@ -27,6 +33,8 @@ protocol TodayModeling {
     /// The local clock the presenter reads (named to avoid clashing with AppModel's private `now` closure).
     var todayNow: Date { get }
     var todayCalendar: Calendar { get }
+    /// The hour the app's day starts (0 or 4, docs/DAY_START_PLAN.md).
+    var todayStartHour: Int { get }
     /// The name the person typed for the greeting, or nil when they have not chosen one.
     var todayDisplayName: String? { get }
 
@@ -68,6 +76,10 @@ struct TodayViewModel {
         case complete            // done today (or period target met)
         case sleepPending        // sleep: went to bed, settles in the morning
         case sleepFailed         // sleep: Screen Time said the night failed
+        case limitUnder          // Screen Time limit: under the limit so far
+        case limitOver           // Screen Time limit: over today, the streak is lost
+        case limitPaused         // Screen Time limit: cannot judge today (no access)
+        case limitNotStarted     // Screen Time limit: tracking starts tomorrow
     }
 
     struct HabitCard: Identifiable, Equatable {
@@ -149,11 +161,12 @@ struct TodayViewModel {
         let isSleep = habit.sleep != nil
         let progress = model.periodProgress(habit: habit.id)
         let completion = completion(habit, due: due, isSleep: isSleep, progress: progress)
-        let completed = completion == .complete
+        let completed = completion != .incomplete             // a limit habit has nothing to do, so it is never "at risk"
         let excused = model.exceptionTag(habit: habit.id) == .excused
         // An excused day is never at risk: the break keeps the streak safe.
         let atRisk = !excused && AtRiskPolicy.isAtRisk(due: due, completedToday: completed, currentStreak: streak,
-                                                       now: model.todayNow, calendar: model.todayCalendar)
+                                                       now: model.todayNow, calendar: model.todayCalendar,
+                                                       dayStartHour: model.todayStartHour)
         return HabitCard(id: habit.id, emoji: habit.emoji, name: habit.name, streak: streak,
                          best: model.best(habit: habit.id), unit: Unit(model.streakPeriod(habit: habit.id)), completion: completion,
                          dueToday: due, atRisk: atRisk, isSleep: isSleep,
@@ -191,6 +204,14 @@ struct TodayViewModel {
 
     private func completion(_ habit: Habit, due: Bool, isSleep: Bool,
                             progress: (done: Int, target: Int, period: Period)?) -> Completion {
+        if let v = model.limitToday(habit: habit.id) {
+            switch v {
+            case .failed: return .limitOver
+            case .paused: return .limitPaused
+            case .notTracked: return .limitNotStarted
+            case .pending, .passed: return .limitUnder
+            }
+        }
         if isSleep {
             switch model.sleepOutcome(habit: habit.id) {
             case .failed: return .sleepFailed

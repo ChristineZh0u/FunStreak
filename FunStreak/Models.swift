@@ -6,12 +6,15 @@ struct Habit: Identifiable, Codable, Hashable {
     var name: String
     var emoji: String
     var sleep: SleepSettings?   // set for a Sleep habit.
+    /// Set for a Screen Time limit habit (docs/SCREEN_LIMIT_PLAN.md). Never together with `sleep`.
+    var screenLimit: ScreenLimitSettings? = nil
     /// How often the habit is due. Absent in data written before schedules; decodes as `.daily` (migration).
     var schedule: Schedule = .daily
 
-    enum CodingKeys: String, CodingKey { case id, name, emoji, sleep, schedule }
-    init(id: UUID = UUID(), name: String, emoji: String, sleep: SleepSettings? = nil, schedule: Schedule = .daily) {
-        self.id = id; self.name = name; self.emoji = emoji; self.sleep = sleep; self.schedule = schedule
+    enum CodingKeys: String, CodingKey { case id, name, emoji, sleep, schedule, screenLimit }
+    init(id: UUID = UUID(), name: String, emoji: String, sleep: SleepSettings? = nil, schedule: Schedule = .daily,
+         screenLimit: ScreenLimitSettings? = nil) {
+        self.id = id; self.name = name; self.emoji = emoji; self.sleep = sleep; self.schedule = schedule; self.screenLimit = screenLimit
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -20,6 +23,7 @@ struct Habit: Identifiable, Codable, Hashable {
         emoji = try c.decode(String.self, forKey: .emoji)
         sleep = try c.decodeIfPresent(SleepSettings.self, forKey: .sleep)
         schedule = (try? c.decodeIfPresent(Schedule.self, forKey: .schedule)) ?? .daily
+        screenLimit = try? c.decodeIfPresent(ScreenLimitSettings.self, forKey: .screenLimit)
     }
 }
 
@@ -243,6 +247,11 @@ struct AppData: Codable, Equatable {
     /// was last looked at.
     var feedFirstSeen: [String: Date] = [:]
     var feedSeenAt: Date? = nil
+    /// When this phone switched to the 4 AM day (`DayClock.switchMoment`). Nil: not yet (midnight days).
+    var dayStartFrom: Date? = nil
+    /// Screen Time limit habits: the first tracked day, and days we could not judge (no access, monitor did not run), per habit.
+    var screenLimitFrom: [String: LocalDay] = [:]
+    var screenLimitPaused: [String: [LocalDay]] = [:]
 
     /// The device owner. A fixed id so the owner is the same person in every group.
     static let meID = UUID(uuidString: "00000000-0000-0000-0000-00000000000E")!

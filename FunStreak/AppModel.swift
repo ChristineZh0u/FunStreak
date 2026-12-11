@@ -10,6 +10,7 @@ final class AppModel: ObservableObject, LocalStore {
     private let repository: FunStreakRepository
     private let calculator: StreakCalculator
     private let nightStore: SleepNightStore
+    let limitStore: ScreenLimitStore
     let screenTime: ScreenTimeMonitoring
     /// The 36 h grace after a day ends, for "did you forget?" backfills (same constant shared streaks use).
     private let finalGrace = ResultIndex.finalGrace
@@ -83,6 +84,7 @@ final class AppModel: ObservableObject, LocalStore {
          calculator: StreakCalculator = StreakCalculator(),
          nightStore: SleepNightStore = AppGroupNightStore(),
          screenTime: ScreenTimeMonitoring = DeviceActivityScreenTime(),
+         limitStore: ScreenLimitStore = AppGroupScreenLimitStore(),
          now: @escaping () -> Date = Date.init,
          backend: SharingBackend? = nil,
          publicStore: PublicStore? = nil,
@@ -94,6 +96,7 @@ final class AppModel: ObservableObject, LocalStore {
         self.calculator = calculator
         self.nightStore = nightStore
         self.screenTime = screenTime
+        self.limitStore = limitStore
         self.now = now
         // If the file cannot be read (I/O error, or file protection while the phone is locked), do NOT start from an
         // empty AppData and overwrite the real file. Stay read-only until a later load works (review point 31).
@@ -103,6 +106,7 @@ final class AppModel: ObservableObject, LocalStore {
             self.data = AppData()
             self.loadFailed = true
         }
+        stampDayStart()
         dataMirror.set(data)
         refresh()
         startSharing()
@@ -139,13 +143,31 @@ final class AppModel: ObservableObject, LocalStore {
         guard loadFailed, let reloaded = try? repository.load() else { return }
         data = reloaded
         loadFailed = false
+        stampDayStart()
         refresh()
     }
 
     var timeZone: TimeZone { calculator.calendar.timeZone }
     var calendar: Calendar { calculator.calendar }
-    var today: Date { calculator.calendar.startOfDay(for: now()) }
-    var todayKey: LocalDay { LocalDay(now(), in: timeZone) }
+    var today: Date { DayClock.start(of: todayKey, in: timeZone, startHour: dayStartHour) }
+    /// The start hour in force now (0 until the 4 AM switch moment of the update, then 4).
+    var dayStartHour: Int { DayClock.effectiveHour(now(), from: dayStartFromCache) }
+    /// A copy of `data.dayStartFrom` outside `data`: "today" is read inside `commit` closures, where `data` is being written
+    /// and must not be read (Swift exclusive access). Set with the stamp and after every load.
+    private(set) var dayStartFromCache: Date?
+    var todayKey: LocalDay { DayClock.day(for: now(), in: timeZone, startHour: dayStartHour) }
+
+    /// The day a date picker's date means (see `DayClock.picked`).
+    func pickedDay(_ date: Date) -> LocalDay { DayClock.picked(date, now: now(), in: timeZone, startHour: dayStartHour) }
+
+    /// The first launch of the build with the 4 AM day stamps when it takes effect (never re-stamped, never re-buckets data).
+    private func stampDayStart() {
+        if data.dayStartFrom == nil, !loadFailed {
+            let at = DayClock.switchMoment(firstLaunch: now(), in: timeZone)
+            commit { $0.dayStartFrom = at }
+        }
+        dayStartFromCache = data.dayStartFrom
+    }
     var currentTime: Date { now() }
 
     /// Daily habits use today's date; sleep habits use tonight's night key (a tap at 00:20 is still last night).
@@ -161,6 +183,7 @@ final class AppModel: ObservableObject, LocalStore {
             for (i, r) in d.results.enumerated() where !r.settled {
                 if let settled = settledSleepResult(r, in: d) { d.results[i] = settled }
             }
+            settleScreenLimits(&d)
         }
         // Streak saves: mark pre-feature streaks as earned once (no backfill), then settle each habit's ledger.
         initializeSavesIfNeeded()
@@ -241,7 +264,7 @@ final class AppModel: ObservableObject, LocalStore {
 
     /// Days that count toward the streak. Sleep counts only nights settled as passed.
     func successDays(habit: Habit.ID, member: UUID = AppData.meID, sleep: Bool? = nil) -> Set<LocalDay> {
-        let isSleep = sleep ?? (self.habit(habit)?.sleep != nil)
+        let isSleep = sleep ?? (self.habit(habit)?.isPhoneJudged == true)
         return Set(effectiveResults.filter { r in
             r.habitID == habit && r.memberID == member && (isSleep ? r.status == .passed : r.isSuccess)
         }.map(\.day))
@@ -255,6 +278,7 @@ final class AppModel: ObservableObject, LocalStore {
         if member == AppData.meID {
             skipped.formUnion(ExceptionRules.excusedDays(data.exceptions, habit: habit))
             skipped.formUnion(savedDaysSet(habit))
+            skipped.formUnion(pausedLimitDays(habit))         // a Screen Time day we could not judge neither counts nor breaks
         }
         return skipped
     }
@@ -270,7 +294,12 @@ final class AppModel: ObservableObject, LocalStore {
     var firstWeekday: Int { calculator.calendar.firstWeekday }
 
     func current(habit: Habit.ID, member: UUID = AppData.meID, sleep: Bool? = nil) -> Int {
-        current(habit: habit, member: member, sleep: sleep, schedule: schedule(of: habit))
+        // Over the limit today: the streak is already lost (it would only show at 04:00 otherwise).
+        if member == AppData.meID, let h = self.habit(habit), h.screenLimit != nil,
+           data.results.contains(where: { $0.habitID == habit && $0.memberID == member && $0.day == limitToday && $0.status == .failed }) {
+            return 0
+        }
+        return current(habit: habit, member: member, sleep: sleep, schedule: schedule(of: habit))
     }
 
     func best(habit: Habit.ID, member: UUID = AppData.meID, sleep: Bool? = nil) -> Int {
@@ -390,6 +419,7 @@ final class AppModel: ObservableObject, LocalStore {
 
     /// Starts or stops the nightly Screen Time check for a habit. Returns a message when it could not start.
     func syncMonitoring(for habit: Habit, selection: FamilyActivitySelection) -> String? {
+        if let limit = habit.screenLimit { return syncLimitMonitoring(habit, limit: limit, selection: selection) }
         guard let sleep = habit.sleep else {
             screenTime.stopMonitoring(habitID: habit.id)
             return nil
@@ -402,10 +432,34 @@ final class AppModel: ObservableObject, LocalStore {
         catch { return tr("Screen Time could not start. Try again on a real iPhone.") }
     }
 
+    /// A Screen Time limit habit: arm (or re-arm) its daily check. The first save sets the first tracked day.
+    private func syncLimitMonitoring(_ habit: Habit, limit: ScreenLimitSettings, selection: FamilyActivitySelection) -> String? {
+        SelectionStore.save(selection, for: habit.id)
+        guard screenTime.isAuthorized else { return tr("Screen Time access is off, so the phone check is not running.") }
+        guard !selection.applicationTokens.isEmpty || !selection.categoryTokens.isEmpty || !selection.webDomainTokens.isEmpty
+        else { return tr("Choose the apps that count to turn the limit on.") }
+        let key = habit.id.uuidString
+        let first = data.screenLimitFrom[key] == nil
+        do {
+            let counted = try screenTime.startLimitMonitoring(habitID: habit.id, limitMinutes: limit.limitMinutes, selection: selection,
+                                                              countPastUse: true)
+            let today = limitToday
+            commit { d in
+                if first {
+                    d.screenLimitFrom[key] = ScreenLimitVerdict.trackingFrom(now: now(), in: timeZone, countsPastUse: counted)
+                } else if !counted, !(d.screenLimitPaused[key] ?? []).contains(today) {
+                    d.screenLimitPaused[key, default: []].append(today)    // re-armed without today's earlier use: cannot judge today
+                }
+            }
+            return nil
+        } catch { return tr("Screen Time could not start. Try again on a real iPhone.") }
+    }
+
     /// Check in for today (tonight for sleep), or undo it. An undo is stored as `none` so it wins a later merge.
     func toggleToday(habit: Habit.ID, member: UUID = AppData.meID) {
         // Only my own check-ins are made here; other people check in on their own phones.
         guard member == AppData.meID else { return }
+        if self.habit(habit)?.screenLimit != nil { return }        // the phone judges a Screen Time limit day; there is no tap
         let day = dayKey(for: habit)
         let stamp = now()
         let tz = timeZone.identifier
@@ -548,8 +602,9 @@ final class AppModel: ObservableObject, LocalStore {
     /// of today), not a sleep night the phone failed, not an honest miss, not already excused/saved, not a non-due day,
     /// and not a day already final in a group.
     func canUseSaveForDay(habit: Habit.ID, day: LocalDay) -> Bool {
-        let isSleep = self.habit(habit)?.sleep != nil
+        let isSleep = self.habit(habit)?.isPhoneJudged == true
         guard schedule(of: habit).isDue(day) else { return false }                 // non-due day
+        guard !pausedLimitDays(habit).contains(day) else { return false }          // already skipped
         guard !savedDaysSet(habit).contains(day) else { return false }             // already saved
         guard !ExceptionRules.excusedDays(data.exceptions, habit: habit).contains(day) else { return false }  // already excused
         // A sleep night the phone settled as a miss stays a miss (accountability).
@@ -615,6 +670,7 @@ final class AppModel: ObservableObject, LocalStore {
     func missedPrompts() -> [MissedPrompt] {
         var rows: [MissedPrompt] = []
         for habit in data.habits {
+            if habit.screenLimit != nil { continue }          // the phone judges every day: never "did you forget?"
             let isSleep = habit.sleep != nil
             let todayK = dayKey(for: habit.id, sleep: isSleep)
             let sch = habit.schedule

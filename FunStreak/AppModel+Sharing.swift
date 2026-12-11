@@ -60,6 +60,7 @@ extension AppModel {
                                           timeZone: TimeZone.autoupdatingCurrent, displayName: { [weak self] in self?.sendName ?? "Someone" })
             publicSync?.feedMarks = { [weak self] habit in self?.feedMarks(habit: habit) }
             publicSync?.nameReady = { [weak self] in self?.nameReady ?? false }
+            publicSync?.dayStartFrom = { [weak self] in self?.dayStartFromCache }
             // Only with the real public store (never in tests or -noCloud runs).
             if publicStore is CloudKitPublicStore { startHiddenPhotosSync(HiddenPhotosSync(store: NSUbiquitousKeyValueStore.default)) }
         }
@@ -72,6 +73,8 @@ extension AppModel {
     @MainActor
     func onBecameActive() async {
         retryLoadIfNeeded()
+        notePausedScreenLimits()                 // access revoked: today of each limit habit is paused, never passed
+        (screenTime as? DeviceActivityScreenTime)?.pruneOrphans(keep: Set(data.habits.filter(\.isPhoneJudged).map(\.id)))
         refresh()
         prepareGroupsMigration()
         await resumeGroupsMigration()

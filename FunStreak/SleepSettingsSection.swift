@@ -18,6 +18,7 @@ struct SleepSection: View {
         #else
         Section {
             Toggle(tr("Sleep habit"), isOn: $draft.sleepOn)
+                .onChange(of: draft.sleepOn) { _, on in if on { draft.limitOn = false } }
             if draft.sleepOn {
                 DatePicker(tr("Bedtime"), selection: time($draft.sleep.bedtimeMinutes), displayedComponents: .hourAndMinute)
                 DatePicker(tr("Wake time"), selection: time($draft.sleep.wakeMinutes), displayedComponents: .hourAndMinute)
@@ -54,12 +55,51 @@ struct SleepSection: View {
     }
 }
 
+/// Form section for a Screen Time limit habit: picked apps together may be used up to the limit each day (4 AM to 4 AM).
+struct ScreenLimitSection: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var draft: HabitEditorState
+
+    private var chosenCount: Int {
+        draft.selection.applicationTokens.count + draft.selection.categoryTokens.count + draft.selection.webDomainTokens.count
+    }
+
+    var body: some View {
+        Section {
+            Toggle(tr("Screen Time limit"), isOn: $draft.limitOn)
+                .onChange(of: draft.limitOn) { _, on in if on { draft.sleepOn = false } }
+                .accessibilityIdentifier("screen-limit-toggle")
+            if draft.limitOn {
+                Picker(tr("Daily limit"), selection: $draft.limit.limitMinutes) {
+                    ForEach(ScreenLimitSettings.choices, id: \.self) { Text(tr("\($0) min")).tag($0) }
+                }
+                NavigationLink(tr("Choose apps that count")) { ScreenTimeSetupView(draft: draft, mode: .limit) }
+                Text(chosenCount == 0 ? tr("No apps chosen yet") : tr("Chosen: \(chosenCount)"))
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
+                if !model.screenTime.isAuthorized {
+                    Text(tr("Screen Time access is off, so the limit is paused. Days are not counted until it is on."))
+                        .font(.caption).foregroundStyle(Theme.warn)
+                }
+            }
+        } header: {
+            Text(tr("Screen Time"))
+        } footer: {
+            if draft.limitOn {
+                Text(tr("Over your limit in a day (4 AM to 4 AM), the day does not count. At or under it, it counts by itself. No tap needed."))
+            }
+        }
+        .campfireRow()
+    }
+}
+
 #if !NO_SCREEN_TIME
 /// Explains what Screen Time is used for, asks for access, then opens Apple's app picker.
 /// It is a pushed page, so Apple's access prompt and picker have nothing to tear down.
 struct ScreenTimeSetupView: View {
+    enum Mode { case sleep, limit }
     @EnvironmentObject private var model: AppModel
     @ObservedObject var draft: HabitEditorState
+    var mode: Mode = .sleep
     @Environment(\.scenePhase) private var scenePhase
     @State private var authorized = false
     @State private var denied = false
@@ -69,19 +109,23 @@ struct ScreenTimeSetupView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(verbatim: "📱🌙").font(.system(size: 60))
-                Text(tr("Did you really put the phone down?")).font(.title2.bold())
-                Text(tr("Fun Streak can check whether you used your phone after bedtime. If you did, the night does not count."))
+                Text(verbatim: mode == .sleep ? "📱🌙" : "📱⏳").font(.system(size: 60))
+                Text(mode == .sleep ? tr("Did you really put the phone down?") : tr("Keep screen time under your limit")).font(.title2.bold())
+                Text(mode == .sleep ? tr("Fun Streak can check whether you used your phone after bedtime. If you did, the night does not count.")
+                                    : tr("Fun Streak can check whether the apps you pick were used for more than your daily limit. If they were, the day does not count."))
                 Label(tr("Fun Streak only learns that your phone was used past your limit. It never sees which apps, websites or messages."),
                       systemImage: "lock.shield")
                 Label(tr("Nothing leaves your iPhone."), systemImage: "iphone")
                 Text(tr("Why we ask")).font(.headline)
-                Text(tr("Screen Time is used only for a sleep habit, and we ask only now, because you are setting one up. If you say no, the habit still works: your bedtime tap counts and the phone check is left out. You can change this any time in the Settings app."))
+                Text(mode == .sleep
+                     ? tr("Screen Time is used only for a sleep habit, and we ask only now, because you are setting one up. If you say no, the habit still works: your bedtime tap counts and the phone check is left out. You can change this any time in the Settings app.")
+                     : tr("Screen Time is used only for this limit, and we ask only now, because you are setting it up. Without access the habit is paused: days are not counted, and nothing breaks. You can change this any time in the Settings app."))
                     .font(.callout).foregroundStyle(Theme.textSecondary)
                 if authorized {
-                    Text(tr("To count every app, choose All Apps & Websites.")).font(.callout)
+                    Text(mode == .sleep ? tr("To count every app, choose All Apps & Websites.")
+                                        : tr("Tick what counts. To leave an app out, open its category and untick it.")).font(.callout)
                     Button { showPicker = true } label: {
-                        Text(tr("Choose apps to watch")).frame(maxWidth: .infinity)
+                        Text(mode == .sleep ? tr("Choose apps to watch") : tr("Choose apps that count")).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                 } else if denied {
@@ -119,7 +163,7 @@ struct ScreenTimeSetupView: View {
         .campfireScreen()
         .navigationTitle(tr("Screen Time check"))
         .navigationBarTitleDisplayMode(.inline)
-        .familyActivityPicker(isPresented: $showPicker, selection: $draft.selection)
+        .modifier(PickerFor(mode: mode, isPresented: $showPicker, selection: $draft.selection))
         .onAppear { refresh() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { refresh() } }      // back from the Settings app
     }
@@ -127,6 +171,25 @@ struct ScreenTimeSetupView: View {
     private func refresh() {
         authorized = model.screenTime.isAuthorized
         denied = model.screenTime.isDenied
+    }
+}
+
+/// Apple's app picker. For a limit habit it says what to tick (Apple has no "all apps except" choice, so leaving an app out
+/// means unticking it inside a ticked category).
+private struct PickerFor: ViewModifier {
+    let mode: ScreenTimeSetupView.Mode
+    @Binding var isPresented: Bool
+    @Binding var selection: FamilyActivitySelection
+
+    func body(content: Content) -> some View {
+        switch mode {
+        case .sleep:
+            content.familyActivityPicker(isPresented: $isPresented, selection: $selection)
+        case .limit:
+            content.familyActivityPicker(headerText: tr("Tick what counts. To leave an app out, open its category and untick it."),
+                                         footerText: tr("Fun Streak never learns which apps you pick or how long you use them."),
+                                         isPresented: $isPresented, selection: $selection)
+        }
     }
 }
 #endif

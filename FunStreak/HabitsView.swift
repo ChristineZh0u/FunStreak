@@ -233,6 +233,7 @@ struct HabitEditor: View {
             .campfireRow()
             #if !NO_SCREEN_TIME
             SleepSection(draft: draft)          // Screen Time is optional: the section only asks for access when the person turns a sleep habit on
+            ScreenLimitSection(draft: draft)
             #endif
             if let problem = draft.problem {
                 Section { Text(problem).foregroundStyle(Theme.warn) }
@@ -330,7 +331,7 @@ struct PlanBreakSheet: View {
 
     private func submit() {
         let tz = model.timeZone
-        let result = model.planBreak(habit: habitID, start: LocalDay(start, in: tz), end: LocalDay(end, in: tz),
+        let result = model.planBreak(habit: habitID, start: model.pickedDay(start), end: model.pickedDay(end),
                                      reason: reason, note: note, shareNote: shareNote)
         switch result {
         case .granted, .autoApproved, .requested: dismiss()

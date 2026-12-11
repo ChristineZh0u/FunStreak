@@ -58,7 +58,10 @@ final class PublicStreakSync {
         self.photos = photos
     }
 
-    var today: LocalDay { LocalDay(now(), in: timeZone) }
+    /// When this phone switched to the 4 AM day (the model's cached copy; never read from the snapshot, which can be in the
+    /// middle of an update). Nil: midnight days.
+    var dayStartFrom: () -> Date? = { nil }
+    var today: LocalDay { DayClock.day(for: now(), in: timeZone, startHour: DayClock.effectiveHour(now(), from: dayStartFrom())) }
     func streak(_ id: UUID) -> SharedStreak? { local.snapshot.sharedStreaks.first { $0.id == id } }
     func edit(_ id: UUID, _ change: (inout SharedStreak) -> Void) {
         local.update { d in if let i = d.sharedStreaks.firstIndex(where: { $0.id == id }) { change(&d.sharedStreaks[i]) } }

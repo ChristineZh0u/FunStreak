@@ -10,8 +10,10 @@ enum AtRiskPolicy {
     /// - completedToday: already checked in (or the period target met) today.
     /// - currentStreak: the streak that would be lost (must be >= 1 to be worth warning about).
     /// - now, calendar: the local clock; `riskFromHour` is read in the calendar's time zone.
-    static func isAtRisk(due: Bool, completedToday: Bool, currentStreak: Int, now: Date, calendar: Calendar) -> Bool {
+    /// `dayStartHour`: the hour the app's day starts (0 or 4). Until then, the hours after midnight still belong to today.
+    static func isAtRisk(due: Bool, completedToday: Bool, currentStreak: Int, now: Date, calendar: Calendar, dayStartHour: Int = 0) -> Bool {
         guard due, !completedToday, currentStreak >= 1 else { return false }
-        return calendar.component(.hour, from: now) >= riskFromHour
+        let hour = calendar.component(.hour, from: now)
+        return hour >= riskFromHour || hour < dayStartHour
     }
 }

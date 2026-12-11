@@ -154,7 +154,7 @@ struct EditBreakSheet: View {
     }
 
     private func save() {
-        let r = model.editBreak(exception.id, start: LocalDay(start, in: .current), end: LocalDay(end, in: .current), reason: reason)
+        let r = model.editBreak(exception.id, start: model.pickedDay(start), end: model.pickedDay(end), reason: reason)
         if case .denied(let why) = r { message = why } else { dismiss() }
     }
 

@@ -115,7 +115,7 @@ extension AppModel {
     /// Today's post (photo, note or both) of one person in this streak, if any.
     func todayPost(_ s: SharedStreak, user: UserID?) -> SharedPhoto? {
         guard let user else { return nil }
-        let today = LocalDay(currentTime, in: timeZone)
+        let today = todayKey
         return visiblePhotos(s).last { $0.userID == user && $0.day == today }
     }
 

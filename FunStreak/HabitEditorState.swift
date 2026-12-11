@@ -13,7 +13,10 @@ final class HabitEditorState: ObservableObject {
     @Published var sleepOn = false
     @Published var sleep = SleepSettings()
     @Published var schedule: Schedule = .daily
-    @Published var selection = FamilyActivitySelection()
+    /// A Screen Time limit habit (docs/SCREEN_LIMIT_PLAN.md). Never together with a sleep habit.
+    @Published var limitOn = false
+    @Published var limit = ScreenLimitSettings()
+    @Published var selection = FamilyActivitySelection(includeEntireCategory: true)
     /// Shown inside the editor and the Screen Time page when something could not be done.
     @Published var problem: String?
     /// "Do this with others": on Save, also create a shared streak from this habit (new habits only).
@@ -21,7 +24,7 @@ final class HabitEditorState: ObservableObject {
     @Published var sharedStart = Date()
 
     /// Whether the current draft can be a shared streak (no sleep, daily / weekdays / every-N / weekly).
-    var canShare: Bool { AppModel.canShare(schedule, sleep: sleepOn) }
+    var canShare: Bool { AppModel.canShare(schedule, sleep: sleepOn || limitOn) }
 
     init(habit: Habit?) {
         habitID = habit?.id ?? UUID()
@@ -30,6 +33,8 @@ final class HabitEditorState: ObservableObject {
         emoji = habit.emoji
         sleepOn = habit.sleep != nil
         sleep = habit.sleep ?? SleepSettings()
+        limitOn = habit.screenLimit != nil
+        limit = habit.screenLimit ?? ScreenLimitSettings()
         schedule = habit.schedule
         selection = SelectionStore.load(habit.id)
     }
@@ -40,11 +45,12 @@ final class HabitEditorState: ObservableObject {
         let habit = Habit(id: habitID,
                           name: name.trimmingCharacters(in: .whitespaces),
                           emoji: emoji.isEmpty ? "⭐️" : emoji,
-                          sleep: sleepOn ? sleep : nil,
-                          schedule: schedule)
+                          sleep: sleepOn && !limitOn ? sleep : nil,
+                          schedule: limitOn ? .daily : schedule,
+                          screenLimit: limitOn ? limit : nil)
         model.upsertHabit(habit)
         if sharedOn && canShare && model.sharedStreak(linkedTo: habit.id) == nil {
-            model.createSharedStreak(habit: habit.id, startDay: LocalDay(sharedStart, in: model.timeZone))
+            model.createSharedStreak(habit: habit.id, startDay: model.pickedDay(sharedStart))
         }
         problem = model.syncMonitoring(for: habit, selection: selection)
         return problem == nil

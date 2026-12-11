@@ -11756,6 +11756,262 @@
           }
         }
       }
+    },
+    "Choose the apps that count to turn the limit on." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the apps that count to turn the limit on."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择要计入的 App，才能打开上限。"
+          }
+        }
+      }
+    },
+    "📱 Under your limit so far. The day counts at 4 AM." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 Under your limit so far. The day counts at 4 AM."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 目前还在上限以内。凌晨 4 点这一天就算完成。"
+          }
+        }
+      }
+    },
+    "📱 Over your limit today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 Over your limit today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 今天超过了上限"
+          }
+        }
+      }
+    },
+    "⏸ Paused: needs Screen Time access" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⏸ Paused: needs Screen Time access"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⏸ 已暂停：需要“屏幕使用时间”权限"
+          }
+        }
+      }
+    },
+    "📱 Tracking starts tomorrow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 Tracking starts tomorrow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 明天开始统计"
+          }
+        }
+      }
+    },
+    "Screen Time limit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time limit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕时间上限"
+          }
+        }
+      }
+    },
+    "Daily limit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily limit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天上限"
+          }
+        }
+      }
+    },
+    "Choose apps that count" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose apps that count"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择要计入的 App"
+          }
+        }
+      }
+    },
+    "Screen Time access is off, so the limit is paused. Days are not counted until it is on." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time access is off, so the limit is paused. Days are not counted until it is on."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“屏幕使用时间”权限已关闭，所以上限已暂停。打开之前，这些天不计算。"
+          }
+        }
+      }
+    },
+    "Screen Time" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕使用时间"
+          }
+        }
+      }
+    },
+    "Over your limit in a day (4 AM to 4 AM), the day does not count. At or under it, it counts by itself. No tap needed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over your limit in a day (4 AM to 4 AM), the day does not count. At or under it, it counts by itself. No tap needed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一天里（凌晨 4 点到第二天凌晨 4 点）超过上限，这一天就不算。不超过就会自动算完成，不用打卡。"
+          }
+        }
+      }
+    },
+    "Keep screen time under your limit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep screen time under your limit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把屏幕时间控制在上限以内"
+          }
+        }
+      }
+    },
+    "Fun Streak can check whether the apps you pick were used for more than your daily limit. If they were, the day does not count." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fun Streak can check whether the apps you pick were used for more than your daily limit. If they were, the day does not count."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "趣味打卡可以检查你选的 App 是否用超了每天的上限。如果超了，这一天就不算。"
+          }
+        }
+      }
+    },
+    "Screen Time is used only for this limit, and we ask only now, because you are setting it up. Without access the habit is paused: days are not counted, and nothing breaks. You can change this any time in the Settings app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time is used only for this limit, and we ask only now, because you are setting it up. Without access the habit is paused: days are not counted, and nothing breaks. You can change this any time in the Settings app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“屏幕使用时间”只用于这个上限，而且只在你设置它时才询问。没有权限时，这个习惯会暂停：这些天不计算，也不会断。你随时可以在“设置”App 里更改。"
+          }
+        }
+      }
+    },
+    "Tick what counts. To leave an app out, open its category and untick it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tick what counts. To leave an app out, open its category and untick it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "勾选要计入的内容。想排除某个 App，就打开它所在的类别，取消勾选它。"
+          }
+        }
+      }
+    },
+    "Fun Streak never learns which apps you pick or how long you use them." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fun Streak never learns which apps you pick or how long you use them."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "趣味打卡不会知道你选了哪些 App，也不会知道你用了多久。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

@@ -11,13 +11,15 @@ enum UITestSeed {
         guard let i = args.firstIndex(of: "-uiTestSeed"), i + 1 < args.count else { return nil }
         let name = args[i + 1]
         let repo = InMemoryRepository()
-        try? repo.save(data(for: name))
+        var d = data(for: name)
+        d.dayStartFrom = .distantPast
+        try? repo.save(d)
         return repo
     }
 
     private static func data(for name: String) -> AppData {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = .current
-        let today = LocalDay(Date(), in: cal.timeZone)
+        let today = DayClock.day(for: Date(), in: cal.timeZone)          // the 4 AM day (the seed stamps the switch in the past)
         func results(_ habit: Habit.ID, days: Int) -> [DayResult] {
             (0..<days).map { DayResult(memberID: AppData.meID, habitID: habit, day: today.adding(-$0),
                                        status: .done, updatedAt: Date(), timeZoneID: cal.timeZone.identifier) }

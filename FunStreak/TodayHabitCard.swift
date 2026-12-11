@@ -37,6 +37,7 @@ struct TodayHabitCard: View {
     @State private var inviteStart = false
 
     private var done: Bool { card.completion == .complete || card.completion == .sleepPending }
+    private var isLimit: Bool { [.limitUnder, .limitOver, .limitPaused, .limitNotStarted].contains(card.completion) }
     /// The square's state: for a period habit, today's tick; otherwise done today.
     private var ticked: Bool { card.periodProgress != nil ? card.doneToday : card.completion == .complete }
 
@@ -64,7 +65,7 @@ struct TodayHabitCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: a11yLabel))
             if let p = card.periodProgress { periodDots(p) }
-            if card.dueToday || card.periodProgress != nil { actionButton }
+            if (card.dueToday || card.periodProgress != nil) && !isLimit { actionButton }
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(done ? Color("DoneRow") : Color("CreamRow")))
@@ -136,6 +137,10 @@ struct TodayHabitCard: View {
         switch card.completion {
         case .sleepPending: tr("Sleeping. Your streak is settled in the morning.")
         case .sleepFailed: tr("📱 Phone used after bedtime")
+        case .limitUnder: tr("📱 Under your limit so far. The day counts at 4 AM.")
+        case .limitOver: tr("📱 Over your limit today")
+        case .limitPaused: tr("⏸ Paused: needs Screen Time access")
+        case .limitNotStarted: tr("📱 Tracking starts tomorrow")
         default: card.exceptionTag == .excused ? tr("Excused today. Your streak is safe.") : nil
         }
     }
