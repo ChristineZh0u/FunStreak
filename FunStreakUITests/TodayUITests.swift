@@ -125,8 +125,10 @@ final class TodayUITests: XCTestCase {
         XCTAssertTrue(row.tapUntil { editSave.exists })
         let endPicker = app.datePickers["edit-break-end"]
         XCTAssertTrue(endPicker.waitUntilHittable())
-        // The app's day starts at 04:00, so before 04:00 "today" is still the previous date.
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date().addingTimeInterval(-4 * 3600))!
+        // The app's day starts at 04:00: before then the break starts on the previous date, and the picker's "today" means
+        // that day too (DayClock.picked). So picking the calendar's tomorrow gives 3 days before 04:00 and 2 days after.
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        let expectedLength = Calendar.current.component(.hour, from: Date()) < 4 ? "3 days" : "2 days"
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US"); f.dateFormat = "MMMM d"
         let day = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", f.string(from: tomorrow))).firstMatch
         let nextMonth = app.buttons["Next Month"].firstMatch
@@ -147,9 +149,9 @@ final class TodayUITests: XCTestCase {
         let saved = editSave.tapUntil { !editSave.exists }
         if !saved { print("TREE-DUMP-BEGIN\n\(app.debugDescription)\nTREE-DUMP-END") }
         XCTAssertTrue(saved, "the edit sheet did not close")
-        let twoDays = app.staticTexts["2 days"].waitForExistence(timeout: 10)
-        if !twoDays { print("TREE-DUMP-BEGIN\n\(app.debugDescription)\nTREE-DUMP-END") }
-        XCTAssertTrue(twoDays, "the break is not 2 days")
+        let lengthShown = app.staticTexts[expectedLength].waitForExistence(timeout: 10)
+        if !lengthShown { print("TREE-DUMP-BEGIN\n\(app.debugDescription)\nTREE-DUMP-END") }
+        XCTAssertTrue(lengthShown, "the break is not \(expectedLength)")
 
         // Cancel it, with the confirmation.
         XCTAssertTrue(row.tapUntil { editSave.exists })
