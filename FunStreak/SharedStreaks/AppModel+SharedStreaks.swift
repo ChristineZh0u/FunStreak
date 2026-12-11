@@ -72,13 +72,40 @@ extension AppModel {
     func createSharedStreak(habit id: Habit.ID, startDay: LocalDay) -> SharedStreak? {
         guard let h = habit(id), Self.canShare(h.schedule, limit: h.screenLimit != nil), sharedStreak(linkedTo: id) == nil else { return nil }
         let today = todayKey
+        // A new group starts on the majority rule (Revision 3); the goal target is the creator's own.
         let goal = SharedStreakGoal(name: Limits.clean(h.name, max: 40), emoji: h.emoji, schedule: h.schedule.validated(),
-                                    startDay: max(startDay, today), firstWeekday: calendar.firstWeekday)
+                                    rule: .majority, startDay: max(startDay, today), firstWeekday: calendar.firstWeekday)
         let me = SharedStreakMember(memberID: AppData.meID, userID: nil, name: displayName, habitID: id, joinDay: today,
-                                    isCreator: true, timeZoneID: timeZone.identifier, heartbeatDays: [today])
+                                    isCreator: true, timeZoneID: timeZone.identifier, heartbeatDays: [today],
+                                    targets: [.init(from: today, target: MemberTargets.target(of: h.schedule))])
         let s = SharedStreak(id: UUID(), goal: goal, members: [me], createdDay: today)
         commit { $0.sharedStreaks.append(s) }
         return s
+    }
+
+    /// Each person's own current streak, for "🔥 12" after their name: mine from my habit, the others' from the
+    /// FeedMarks in their member record (absent for an older build or before their first record: no number).
+    func memberStreaks(_ s: SharedStreak) -> [UUID: Int] {
+        var out: [UUID: Int] = [:]
+        for m in s.members {
+            if m.memberID == AppData.meID { out[m.memberID] = current(habit: m.habitID) }
+            else if let u = m.userID, let f = s.feedMarks[u] { out[m.memberID] = f.cur }
+        }
+        return out
+    }
+
+    /// N3: the owner of a majority group sees one gentle line for the first friend with no check-in on the last 3 days
+    /// (a quiet friend now counts as a miss). Day goals only: a weekly goal has days without check-ins by design.
+    func quietLine(_ s: SharedStreak) -> String? {
+        guard let pub = s.pub, pub.isOwner, pub.joinState == .joined, s.endedDay == nil,
+              s.goal.rule(at: todayKey) == .majority, s.goal.schedule == .daily else { return nil }
+        let today = todayKey
+        let days = (1...ResultIndex.inactiveAfterDays).map { today.adding(-$0) }
+        let done = Set(data.results.filter(\.isSuccess).map { "\($0.memberID)|\($0.day)" })
+        let quiet = s.members.first { m in
+            m.memberID != AppData.meID && m.leftDay == nil && m.joinDay <= days.last! && days.allSatisfy { !done.contains("\(m.memberID)|\($0)") }
+        }
+        return quiet.map { tr("\($0.name) has not checked in for 3 days. Nudge or remove?") }
     }
 
     /// My own row is always "present" on my phone (my heartbeat is this app open).
@@ -88,6 +115,11 @@ extension AppModel {
         for i in copy.members.indices where copy.members[i].memberID == AppData.meID {
             let from = max(copy.members[i].joinDay.adding(-inactiveWindow), today.adding(-Limits.heartbeatDays))
             if from <= today { copy.members[i].heartbeatDays.formUnion((0...from.days(to: today)).map { from.adding($0) }) }
+            // D2: my own target follows my habit at once, before it is published.
+            if copy.members[i].leftDay == nil, let h = habit(copy.members[i].habitID) {
+                copy.members[i].targets = MemberTargets.updated(copy.members[i].targets, current: MemberTargets.target(of: h.schedule),
+                                                                joinDay: copy.members[i].joinDay, today: today)
+            }
         }
         return copy
     }

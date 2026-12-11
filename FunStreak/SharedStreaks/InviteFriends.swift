@@ -96,6 +96,7 @@ struct InviteFriendsRow: View {
 
     var body: some View {
         Group {
+            // A personal habit stays personal (group streaks start under Today > Groups); a group habit can invite more.
             if model.canInviteFriends(habit: habitID) {
                 if let n = model.sharedWithCount(habit: habitID) {
                     VStack(spacing: Theme.Space.s) {
@@ -106,9 +107,6 @@ struct InviteFriendsRow: View {
                                 .buttonStyle(.campfireSecondary).accessibilityIdentifier("invite-friends")
                         }
                     }
-                } else {
-                    Button(tr("Invite friends")) { start = true }
-                        .buttonStyle(.campfireSecondary).accessibilityIdentifier("invite-friends")
                 }
             }
         }

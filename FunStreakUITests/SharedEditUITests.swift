@@ -12,7 +12,7 @@ final class SharedEditUITests: XCTestCase {
     func testEditMyHabitFromASharedSleepStreak() {
         dismissSystemAlerts()
         let app = XCUIApplication()
-        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "demo"]
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "demo", "-todayMode", "groups"]
         app.launch()
         let card = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Bed by 11'")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))

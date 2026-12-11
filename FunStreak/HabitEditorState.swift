@@ -63,8 +63,9 @@ final class HabitEditorState: ObservableObject {
         model.upsertHabit(habit)
         // Turning sleep on for an old habit: only nights from now on are judged; its old days stay as they are.
         if habit.sleep != nil && !wasSleep { model.markSleepStart(habit.id) }
-        if sharedOn && canShare && model.sharedStreak(linkedTo: habit.id) == nil {
-            model.createSharedStreak(habit: habit.id, startDay: model.pickedDay(sharedStart))
+        if sharedOn && canShare && model.sharedStreak(linkedTo: habit.id) == nil,
+           let s = model.createSharedStreak(habit: habit.id, startDay: model.pickedDay(sharedStart)) {
+            model.openSharedID = s.id                    // Today switches to Groups and opens it, with "Invite people"
         }
         problem = model.syncMonitoring(for: habit, selection: selection)
         // A sleep habit's phone check is optional: no access or no apps chosen yet never keeps the editor open. The bedtime

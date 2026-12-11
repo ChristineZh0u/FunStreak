@@ -161,19 +161,25 @@ final class SharedStreakUITests: XCTestCase {
 
     private func card(_ name: String) -> XCUIElement {
         // The shared card (its label says "... together"), not the habit's own row with the same name.
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS[c] 'together'", name)).firstMatch
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@ AND (label CONTAINS[c] 'together' OR label CONTAINS[c] 'group streak')", name)).firstMatch
     }
 
-    /// A habit gets "Invite friends" on its screen. Without iCloud it says so instead of doing nothing.
-    func testInviteFriendsOnAHabitExplainsWhenThereIsNoICloud() throws {
+    /// docs/GROUPS_VS_PERSONAL_DESIGN.md: a personal habit stays personal (no "Invite friends" on its page); group streaks
+    /// start under Today > Groups with "New group streak".
+    func testAPersonalHabitHasNoInviteAndGroupsOffersANewGroupStreak() throws {
         let habit = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Exercise'")).firstMatch
         XCTAssertTrue(habit.waitUntilHittable())
-        let invite = app.buttons["invite-friends"]
-        XCTAssertTrue(habit.tapUntil { invite.exists }, "the habit screen did not open")
-        let alert = app.alerts["Could not invite"]
-        let nameField = app.textFields.firstMatch
-        XCTAssertTrue(invite.tapUntil { alert.exists || nameField.exists }, "tapping Invite friends did nothing")
-        XCTAssertFalse(app.switches["shared-toggle"].exists)
+        let menu = app.buttons["habit-menu"]
+        XCTAssertTrue(habit.tapUntil { menu.exists }, "the habit screen did not open")
+        XCTAssertFalse(app.buttons["invite-friends"].exists, "no Invite friends on a personal habit")
+        app.navigationBars.buttons.firstMatch.tap()
+        let groups = app.segmentedControls["today-mode"].buttons["Groups"]
+        XCTAssertTrue(groups.waitUntilHittable())
+        groups.tap()
+        let newGroup = app.buttons["new-group-streak"]
+        XCTAssertTrue(newGroup.waitForExistence(timeout: 5))
+        let bar = app.navigationBars["New group streak"]
+        XCTAssertTrue(newGroup.tapUntil { bar.exists }, "New group streak did not open the editor")
     }
 
     /// A shared streak with nobody else in it: the Today banner opens it; Delete takes it away and the banner goes.
@@ -184,7 +190,7 @@ final class SharedStreakUITests: XCTestCase {
         let banner = app.buttons["needs-you"]
         XCTAssertTrue(banner.waitForExistence(timeout: 10))
         let delete = app.buttons["Delete shared streak"]
-        XCTAssertTrue(banner.tapUntil { app.staticTexts["TOGETHER"].exists || delete.exists }, "the detail did not open")
+        XCTAssertTrue(banner.tapUntil { app.staticTexts["group-streak"].exists || delete.exists }, "the detail did not open")
         for _ in 0..<6 where !delete.isHittable { app.swipeUp() }
         let dialog = app.alerts["Delete \u{201C}Read\u{201D}?"]
         XCTAssertTrue(delete.tapUntil { dialog.exists })
@@ -192,6 +198,9 @@ final class SharedStreakUITests: XCTestCase {
         XCTAssertTrue(delete.tapUntil { dialog.exists })
         XCTAssertTrue(dialog.buttons["Yes"].tapUntil { !dialog.exists })
         XCTAssertTrue(app.buttons["needs-you"].waitUntilGone(timeout: 10))
+        // The habit is personal again: it stays, under Personal.
+        let personal = app.segmentedControls["today-mode"].buttons["Personal"]
+        if personal.waitForExistence(timeout: 5) { personal.tap() }
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Read'")).firstMatch.waitForExistence(timeout: 5), "the habit stays")
     }
 
@@ -228,12 +237,14 @@ final class SharedStreakUITests: XCTestCase {
     /// Without iCloud, "Invite people" shows why instead of doing nothing.
     func testInviteWithoutICloudShowsTheSignInAlert() throws {
         app.terminate()
-        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "shared"]
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "shared", "-todayMode", "groups"]
         app.launch()
         let row = card("Read")
         for _ in 0..<6 where !row.isHittable { app.swipeUp() }
         let invite = app.buttons["shared-invite"]
-        XCTAssertTrue(row.tapUntil { invite.exists }, "the detail did not open")
+        let opened = row.tapUntil { invite.exists }
+        if !opened { print("TREE-DUMP-BEGIN\n\(app.debugDescription)\nTREE-DUMP-END") }
+        XCTAssertTrue(opened, "the detail did not open")
         for _ in 0..<6 where !invite.isHittable { app.swipeUp() }
         let alert = app.alerts["Could not invite"]
         XCTAssertTrue(invite.tapUntil { alert.exists }, "tapping Invite did nothing")
@@ -256,7 +267,7 @@ final class SharedStreakUITests: XCTestCase {
     /// The detail screen's last button scrolls fully clear of the floating tab bar.
     func testTheLastDetailButtonClearsTheTabBar() throws {
         app.terminate()
-        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "shared"]
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "shared", "-todayMode", "groups"]
         app.launch()
         let row = card("Read")
         for _ in 0..<6 where !row.isHittable { app.swipeUp() }

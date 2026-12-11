@@ -40,18 +40,22 @@ extension PublicStreakSync {
         let k = try streakKey(id, generation: pub.generation), ident = try identity(id)
         let mine = try await store.query(tag: k.reactTag, creator: pub.myUserID)
         var merged = pub.myLikes
+        var nudges = pub.myNudges
         var names: [String] = []
         for b in mine where b.creator == pub.myUserID {
             names.append(b.recordName)
             if let p = openReactions(id, box: b.box, name: b.recordName, key: k, signer: ident.signingPublic) {
                 merged = FeedLike.merge(merged, p.likes)
+                nudges = Self.mergeNudges(nudges, p.nudges ?? [:])        // my other phone's nudges
             }
         }
         merged = Self.prune(merged, today: today)
+        nudges = Self.pruneNudges(nudges, today: today)
         let current = pub.reactGen == k.generation ? pub.reactRecordName : nil
         let pair = "\(id.uuidString)|\(pub.myUserID)|react"
         var name = byName.derivedDenied.contains(pair) ? (([current].compactMap { $0 } + names).min() ?? Self.newRecordName()) : k.reactName(pub.myUserID)
-        let payload = ReactionsPayload(streakID: id.uuidString, signingKey: ident.signingPublic, likes: merged)
+        let payload = ReactionsPayload(streakID: id.uuidString, signingKey: ident.signingPublic, likes: merged,
+                                       nudges: nudges.isEmpty ? nil : nudges)
         func put(_ name: String) async throws {
             let sealed = try Box.seal(try SharedCodec.encodeStrict(payload), key: k.encKey, context: reactContext(k, name: name),
                                       bucket: Self.reactBucket, max: Self.reactMaxSealed, maxPlain: Self.reactMaxPlain)
@@ -69,11 +73,47 @@ extension PublicStreakSync {
         queueDeletes(Array(extra))
         edit(id) { st in
             st.pub?.myLikes = merged
+            st.pub?.myNudges = nudges
             st.pub?.reactRecordName = name
             st.pub?.reactGen = k.generation
             st.pub?.reactPending = false
         }
         await flushDeletes()
+    }
+
+    // MARK: Nudges
+
+    static let maxNudges = SharedStreakSharing.inviteCap + 1
+
+    /// The later day wins per friend.
+    static func mergeNudges(_ a: [String: LocalDay], _ b: [String: LocalDay]) -> [String: LocalDay] {
+        a.merging(b) { max($0, $1) }
+    }
+
+    /// Only today's and yesterday's nudges are kept and sent, at most one per member.
+    static func pruneNudges(_ n: [String: LocalDay], today: LocalDay) -> [String: LocalDay] {
+        let kept = n.filter { $0.value >= today.adding(-1) && $0.value <= today }
+        return Dictionary(uniqueKeysWithValues: kept.sorted { ($0.value, $0.key) > ($1.value, $1.key) }.prefix(maxNudges).map { ($0.key, $0.value) })
+    }
+
+    /// Who I may nudge now: an approved member who is not me, not hidden, and not nudged by me today.
+    func canNudge(_ id: UUID, user: UserID) -> Bool {
+        guard let pub = streak(id)?.pub, pub.joinState == .joined, user != pub.myUserID else { return false }
+        guard pub.roster.contains(where: { $0.userID == user && $0.state == .approved }) else { return false }
+        guard !local.snapshot.hiddenPhotoCreators.contains(user) else { return false }
+        return pub.myNudges[user] != today
+    }
+
+    /// Marks the nudge (sent with my reactions record at the next save). False when it is not allowed.
+    @discardableResult
+    func nudge(_ id: UUID, user: UserID) -> Bool {
+        guard canNudge(id, user: user) else { return false }
+        let day = today
+        edit(id) { st in
+            st.pub?.myNudges[user] = day
+            st.pub?.reactPending = true
+        }
+        return true
     }
 
     /// Expired entries go; at most `maxLiveLikes` live likes and `maxLikeEntries` in all, oldest item first (#4).
@@ -96,6 +136,8 @@ extension PublicStreakSync {
               let k = try? streakKey(id, generation: pub.generation) else { return }
         let members = pub.roster.filter { $0.state == .approved }
         var read: [String: [String: FeedLike]] = [:]
+        var nudgedMe: [UserID: LocalDay] = [:]
+        var myOtherNudges: [String: LocalDay] = [:]
         var queried = Set<String>()
         let pre = await prefetchByName(id, key: k, users: Array(Set(members.map(\.userID).filter { $0 != pub.myUserID })), for: .react)
         for m in members {
@@ -108,10 +150,14 @@ extension PublicStreakSync {
                 guard let p = openReactions(id, box: b.box, name: b.recordName, key: k, signer: m.signingKey) else { continue }
                 likes = FeedLike.merge(likes, p.likes)
                 found = true
+                if m.userID == pub.myUserID { myOtherNudges = Self.mergeNudges(myOtherNudges, p.nudges ?? [:]) }
+                else if let d = p.nudges?[pub.myUserID], d >= today.adding(-1), d <= today { nudgedMe[m.userID] = max(nudgedMe[m.userID] ?? d, d) }
             }
             if found { read[m.userID] = Self.prune(likes, today: today) }
         }
-        let t = now(), approved = Set(members.map(\.userID))
+        let t = now(), approved = Set(members.map(\.userID)), day = today
+        // Nudges to me, from approved members only (memory only, like comments); people who left drop out.
+        nudgeCache[id] = nudgedMe.filter { approved.contains($0.key) && $0.key != pub.myUserID }
         edit(id) { st in
             for (u, likes) in read where u != pub.myUserID {
                 st.reactions[u] = likes
@@ -127,6 +173,8 @@ extension PublicStreakSync {
             if let mine = read[pub.myUserID], st.pub?.reactPending == false {
                 let local = st.pub?.myLikes ?? [:]
                 st.pub?.myLikes = FeedLike.merge(local, mine)
+                let localNudges = st.pub?.myNudges ?? [:]
+                st.pub?.myNudges = Self.pruneNudges(Self.mergeNudges(localNudges, myOtherNudges), today: day)
             }
         }
     }
@@ -136,7 +184,8 @@ extension PublicStreakSync {
               let plain = try? Box.open(outer.body, key: k.encKey, context: reactContext(k, name: name), bucket: Self.reactBucket,
                                         max: Self.reactMaxSealed, maxPlain: Self.reactMaxPlain),
               let p: ReactionsPayload = SharedCodec.decode(plain), p.streakID == id.uuidString, p.signingKey == signer else { return nil }
-        return ReactionsPayload(streakID: p.streakID, signingKey: p.signingKey, likes: Dictionary(uniqueKeysWithValues: p.likes.prefix(Self.maxLikeEntries).map { ($0.key, $0.value) }))
+        return ReactionsPayload(streakID: p.streakID, signingKey: p.signingKey, likes: Dictionary(uniqueKeysWithValues: p.likes.prefix(Self.maxLikeEntries).map { ($0.key, $0.value) }),
+                                nudges: p.nudges.map { Dictionary(uniqueKeysWithValues: $0.prefix(Self.maxNudges).map { ($0.key, $0.value) }) })
     }
 
     /// Who likes an item: approved members (and me), without hidden people.

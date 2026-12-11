@@ -1,5 +1,6 @@
 import DeviceActivity
 import Foundation
+import UserNotifications
 
 /// Runs in the background while the phone is in a sleep habit's bedtime window.
 /// It only records "limit reached" and "night ended" for that habit into the App Group. It never calls the network.
@@ -35,11 +36,34 @@ class FunStreakMonitor: DeviceActivityMonitor {
         if let id = limitHabit(activity) {
             // The day of the running interval (a callback delivered after 04:00 for use before it names the right day).
             let now = Date()
-            limits.markOver(limits.currentDay(habit: id) ?? DayClock.day(for: now.addingTimeInterval(-5 * 60)), at: now, habit: id)
+            let day = limits.currentDay(habit: id) ?? DayClock.day(for: now.addingTimeInterval(-5 * 60))
+            if event.rawValue == ScreenLimitWarnings.warnEvent {
+                warn(.warn, day: day, habit: id)
+                return
+            }
+            let wasOver = limits.overAt(habit: id)[day] != nil
+            limits.markOver(day, at: now, habit: id)
+            if !wasOver { warn(.over, day: day, habit: id) }
             return
         }
         guard let id = habitID(activity) else { return }
         store.markFailed(night(), habit: id)
+    }
+
+    /// A local notification with the texts the app wrote (in the app's language). Nothing when the switch is off, on a
+    /// break day, twice the same day, or "nearly" after the limit was already reached.
+    private func warn(_ kind: ScreenLimitWarnings.Kind, day: LocalDay, habit: UUID) {
+        let config = ScreenLimitWarnings.load(habit: habit)
+        let over = kind == .warn && limits.overAt(habit: habit)[day] != nil
+        guard ScreenLimitWarnings.shouldPost(kind, day: day, config: config, alreadyPosted: ScreenLimitWarnings.posted(habit: habit), overDay: over),
+              let c = config else { return }
+        ScreenLimitWarnings.markPosted(kind, day: day, habit: habit)
+        let content = UNMutableNotificationContent()
+        content.title = kind == .warn ? c.warnTitle : c.overTitle
+        content.body = kind == .warn ? c.warnBody : c.overBody
+        content.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "limit-\(kind.rawValue)-\(habit.uuidString)-\(day)",
+                                                                     content: content, trigger: nil))
     }
 
     override func intervalDidEnd(for activity: DeviceActivityName) {

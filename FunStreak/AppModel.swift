@@ -121,6 +121,7 @@ final class AppModel: ObservableObject, LocalStore {
         guard !loadFailed else { return }
         // A failed save (disk full, file protection) is no longer silent: one line says so, and the next change tries again.
         do { try repository.save(data); if saveFailed { saveFailed = false } } catch { if !saveFailed { saveFailed = true } }
+        scheduleReminderRefresh()            // a check-in, a break, an edited bedtime or limit: the reminders follow at once
     }
 
     /// Like `commit`, but the change only reaches memory once it is on disk; a failed save throws and changes nothing.
@@ -135,6 +136,8 @@ final class AppModel: ObservableObject, LocalStore {
 
     /// True while the migration's cloud step runs, so a second start (launch plus Yes) waits its turn (review M5a #7).
     var migrationRunning = false
+    /// The coalesced refresh of sleep reminders and Screen Time warnings after a change (AppModel+Reminders).
+    var reminderTask: Task<Void, Never>?
     /// Why the last migration step stopped (a failed save or backup), for the sheet and Settings. Nil when fine.
     @Published var groupsMigrationError: String?
 
@@ -430,6 +433,7 @@ final class AppModel: ObservableObject, LocalStore {
 
     /// Starts or stops the nightly Screen Time check for a habit. Returns a message when it could not start.
     func syncMonitoring(for habit: Habit, selection: FamilyActivitySelection) -> String? {
+        if habit.sleep != nil || habit.screenLimit != nil { Task { @MainActor in await askForReminderPermissionIfNeeded() } }
         if let limit = habit.screenLimit { return syncLimitMonitoring(habit, limit: limit, selection: selection) }
         guard let sleep = habit.sleep else {
             screenTime.stopMonitoring(habitID: habit.id)

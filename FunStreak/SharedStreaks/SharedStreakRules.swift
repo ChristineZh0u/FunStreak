@@ -120,19 +120,39 @@ struct SharedStreakRules {
     }
 
     func state(_ m: SharedStreakMember, in s: SharedStreak, period p: SharedStreakPeriod, results: Results, now: Date) -> MemberPeriodState {
-        if let left = m.leftDay, left <= p.end { return .left }
-        let activeFrom = SharedStreakPeriods.activeFrom(m, goal: s.goal)
+        let majority = s.goal.rule(at: p.start) == .majority
+        // Majority (D4): the set is frozen at the period start, so a leaver stays in the period they leave.
+        if let left = m.leftDay, majority ? left < p.start : left <= p.end { return .left }
+        let activeFrom = majority ? SharedStreakPeriods.activeFromNextPeriod(m, goal: s.goal) : SharedStreakPeriods.activeFrom(m, goal: s.goal)
         if activeFrom > p.start { return m.joinDay <= p.end ? .joining : .notMember }
         if isUnlinked(m) { return .inactive }
         if days(p).allSatisfy({ isExcused(m, $0) }) { return .excused }
-        if isQuiet(m, p, results, now: now) { return .inactive }
+        // Majority (D5): a quiet member is never left out; not checking in is a miss.
+        if !majority, isQuiet(m, p, results, now: now) { return .inactive }
         return .active
+    }
+
+    /// The member's own target for period `p` (D2, D7, N5). Before the majority rule, or for an older build that
+    /// publishes none, the goal's target. A change dated inside `p` applies to `p` only while the target in force was
+    /// not met yet by the end of the change's day; otherwise it waits for the next period (nobody un-meets or rescues a
+    /// period after the fact). A finished period is never judged again (the ledger), so no change reaches it.
+    func memberTarget(_ m: SharedStreakMember, in s: SharedStreak, period p: SharedStreakPeriod, results: Results) -> Int {
+        let goalTarget = s.goal.target(at: p.start)
+        guard s.goal.rule(at: p.start) == .majority, let list = m.targets, !list.isEmpty else { return goalTarget }
+        let maxT = MemberTargets.maxTarget(s.goal.schedule)
+        var t = list.last(where: { $0.from <= p.start })?.target ?? list[0].target
+        for c in list where c.from > p.start && c.from <= p.end {
+            let doneByThen = days(p).filter { $0 <= c.from && results[ResultIndex.Key(memberID: m.memberID, habitID: m.habitID, day: $0)]?.isSuccess == true }.count
+            if doneByThen >= min(max(t, 1), maxT) { break }
+            t = c.target
+        }
+        return min(max(t, 1), maxT)
     }
 
     func progress(_ m: SharedStreakMember, in s: SharedStreak, period p: SharedStreakPeriod, results: Results, now: Date) -> SharedStreakProgress {
         let st = state(m, in: s, period: p, results: results, now: now)
         let excusedDays = days(p).filter { isExcused(m, $0) }.count
-        let target = max(1, s.goal.target(at: p.start) - (p.start == p.end ? 0 : excusedDays))
+        let target = max(1, memberTarget(m, in: s, period: p, results: results) - (p.start == p.end ? 0 : excusedDays))
         let raw = doneCount(m, p, results)
         let met = raw >= target
         // A period's success settles only once it is over (an undo inside it is honored, §15 #5); a miss only at the
@@ -159,7 +179,7 @@ struct SharedStreakRules {
         }()
         let allSettled = !counted.isEmpty && counted.allSatisfy(\.settled)
         let isFinal = timedOut || allSettled
-        let allMet = !counted.isEmpty && Self.isMet(rule: s.goal.rule, counted: counted)
+        let allMet = !counted.isEmpty && Self.isMet(rule: s.goal.rule(at: p.start), counted: counted)
         let outcome: PeriodOutcome
         if belonging.count < SharedStreakRules.minCounted { outcome = .waiting }
         else if counted.count < SharedStreakRules.minCounted { outcome = .paused }
@@ -173,7 +193,16 @@ struct SharedStreakRules {
     static func isMet(rule: SharedStreakRule, counted: [SharedStreakProgress]) -> Bool {
         switch rule {
         case .allActive: return counted.allSatisfy(\.met)
+        case .majority: return counted.filter(\.met).count >= SharedStreakRule.minimumRequired(counted.count)
         }
+    }
+
+    /// "3 of 4 done, needs 3" for a period: met people, the set, and how many must meet (nil while fewer than 2).
+    static func tally(_ e: PeriodEvaluation, rule: SharedStreakRule) -> (done: Int, of: Int, needed: Int?) {
+        let counted = e.progress.filter { $0.state == .active }
+        let needed: Int? = counted.count < minCounted ? nil
+            : (rule == .majority ? SharedStreakRule.minimumRequired(counted.count) : counted.count)
+        return (counted.filter(\.met).count, counted.count, needed)
     }
 
     /// Delete is offered only when nobody else is in (left members do not count).
@@ -304,7 +333,10 @@ struct SharedStreakRules {
         if s.endedDay != nil { state = .ended }
         else if let e = shownPeriod, e.outcome == .waiting {
             let belonging = e.progress.filter { [.active, .excused, .inactive].contains($0.state) }.count
-            state = .waiting(needed: max(1, SharedStreakRules.minCounted - belonging))
+            let joining = e.progress.filter { $0.state == .joining }.count
+            // Majority (D10): someone who joined counts from the next period; until then the group is paused, not waiting.
+            if s.goal.rule(at: e.period.start) == .majority, belonging + joining >= SharedStreakRules.minCounted { state = .paused }
+            else { state = .waiting(needed: max(1, SharedStreakRules.minCounted - belonging)) }
         } else if let e = shownPeriod, e.outcome == .paused { state = .paused }
         else if let lost, lost > 0, runs.last?.outcome == .broken,
                 shownPeriod.map({ $0.progress.allSatisfy { $0.done == 0 } }) ?? true {

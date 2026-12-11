@@ -21,8 +21,16 @@ struct TodayView: View {
     /// Bumped every minute and when the app returns, so the time-of-day scene follows the clock.
     @State private var clockTick = 0
     @State private var lastHour = -1
+    /// Personal | Groups (empty until the person picks; then the default follows `TodayViewModel.defaultMode`).
+    @AppStorage("todayMode") private var modeRaw = ""
+    @State private var showingNewGroup = false
 
-    private var vm: TodayViewModel { TodayViewModel(model) }
+    private var mode: TodayViewModel.Mode {
+        if let m = TodayViewModel.Mode(rawValue: modeRaw) { return m }
+        let all = TodayViewModel(model)
+        return TodayViewModel.defaultMode(hasPersonal: all.hasPersonalHabits, hasGroups: all.hasGroups)
+    }
+    private var vm: TodayViewModel { TodayViewModel(model, mode: mode) }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -62,6 +70,7 @@ struct TodayView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Habit.ID.self) { HabitDetailView(habitID: $0) }
             .navigationDestination(isPresented: $showingNew) { HabitEditor(habit: nil) }
+            .navigationDestination(isPresented: $showingNewGroup) { HabitEditor(habit: nil, startShared: true) }
             .navigationDestination(for: TodayRoute.self) { route in
                 switch route {
                 case .shared(let id): SharedStreakDetailView(streakID: id)
@@ -149,13 +158,21 @@ struct TodayView: View {
                 Spacer()
                 if !vm.hasNoHabits { Text(verbatim: countsText).font(.callout).foregroundStyle(Color("WarmBrown")) }
             }
+            Picker(tr("Show"), selection: Binding(get: { mode }, set: { modeRaw = $0.rawValue })) {
+                Text(tr("Personal")).tag(TodayViewModel.Mode.personal)
+                Text(tr("Groups")).tag(TodayViewModel.Mode.groups)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("today-mode")
+            needsBanner                                             // what needs me shows in both positions
             if vm.hasNoHabits {
-                EmptyTodayView(showingNew: $showingNew)
+                if mode == .groups { EmptyGroupsView(showingNewGroup: $showingNewGroup) }
+                else { EmptyTodayView(showingNew: $showingNew, hasGroups: vm.hasGroups) }
             } else {
-                needsBanner
                 ForEach(vm.dueCards) { card in TodayHabitCard(card: card, reduceMotion: reduceMotion) }
                 let notDue = vm.notDueCards
                 if !notDue.isEmpty { notDueSection(notDue) }
+                if mode == .groups { newGroupButton }
             }
         }
         .padding(16)
@@ -181,11 +198,20 @@ struct TodayView: View {
         .padding(.top, 4)
     }
 
-    /// A shared streak I just joined (also on a cold launch) opens here.
+    private var newGroupButton: some View {
+        Button { showingNewGroup = true } label: {
+            Label(tr("New group streak"), systemImage: "person.2.badge.plus").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.campfireSecondary)
+        .accessibilityIdentifier("new-group-streak")
+    }
+
+    /// A shared streak I just joined (also on a cold launch, a push or a new group) opens here, under Groups.
     private func openPendingShared() {
         guard let id = model.openSharedID else { return }
         model.openSharedID = nil
         guard model.sharedStreak(id) != nil else { return }
+        modeRaw = TodayViewModel.Mode.groups.rawValue
         path = NavigationPath()
         path.append(TodayRoute.shared(id))
     }
@@ -194,6 +220,7 @@ struct TodayView: View {
     @ViewBuilder private var needsBanner: some View {
         if let n = vm.needsYou {
             Button {
+                modeRaw = TodayViewModel.Mode.groups.rawValue
                 if let id = n.streakID { path.append(TodayRoute.shared(id)) } else { path.append(TodayRoute.allShared) }
             } label: {
                 HStack(spacing: 8) {
@@ -218,13 +245,14 @@ struct TodayView: View {
 /// The no-habits state: a gentle nudge to start.
 struct EmptyTodayView: View {
     @Binding var showingNew: Bool
+    var hasGroups = false
     @EnvironmentObject private var model: AppModel
     var body: some View {
         VStack(spacing: 16) {
             Text(tr("Start your first streak")).font(.title2.bold()).multilineTextAlignment(.center)
             Text(tr("Pick one thing you want to do consistently.")).foregroundStyle(Color("WarmSecondary")).multilineTextAlignment(.center)
             Button(tr("Add a Habit")) { showingNew = true }.buttonStyle(.borderedProminent).tint(Color("WarmGreenText"))
-            Text(tr("Make a habit, then invite friends to do it with you.")).font(.subheadline)
+            Text(hasGroups ? tr("Your group habits are under Groups.") : tr("To do a habit with friends, start a group streak under Groups.")).font(.subheadline)
                 .foregroundStyle(Color("WarmSecondary")).multilineTextAlignment(.center)
                 .accessibilityIdentifier("empty-invite-line")
             // Joining needs no habit first: paste an invite here.
@@ -233,6 +261,28 @@ struct EmptyTodayView: View {
                 Task { @MainActor in await model.openPastedInvite(text) }
             }
             .accessibilityIdentifier("empty-paste-invite")
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+    }
+}
+
+/// Groups with nothing yet: start a group streak, or join one with an invite.
+struct EmptyGroupsView: View {
+    @Binding var showingNewGroup: Bool
+    @EnvironmentObject private var model: AppModel
+    var body: some View {
+        VStack(spacing: 16) {
+            Text(tr("No group streaks yet")).font(.title2.bold()).multilineTextAlignment(.center)
+            Text(tr("Do a habit together with friends. Each of you checks in on your own phone.")).foregroundStyle(Color("WarmSecondary"))
+                .multilineTextAlignment(.center)
+            Button(tr("New group streak")) { showingNewGroup = true }.buttonStyle(.borderedProminent).tint(Color("WarmGreenText"))
+                .accessibilityIdentifier("new-group-streak")
+            PasteButton(payloadType: String.self) { strings in
+                guard let text = strings.first else { return }
+                Task { @MainActor in await model.openPastedInvite(text) }
+            }
+            .accessibilityIdentifier("groups-paste-invite")
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)

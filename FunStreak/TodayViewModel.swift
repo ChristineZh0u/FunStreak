@@ -41,13 +41,39 @@ protocol TodayModeling {
     /// Shared streaks, and their numbers from `SharedStreakRules` (the presenter never judges a period itself).
     var todaySharedStreaks: [SharedStreak] { get }
     func sharedStatus(_ s: SharedStreak) -> SharedStreakStatus
+    /// Each person's own current streak by member ID (for the mark after their name).
+    func memberStreaks(_ s: SharedStreak) -> [UUID: Int]
 }
 
 /// Pure presenter for the Today screen. Produces plain value types the views render without any streak maths.
 struct TodayViewModel {
     let model: TodayModeling
+    /// Today's switch (docs/GROUPS_VS_PERSONAL_DESIGN.md, Option 3). Nil: every habit (older callers and tests).
+    var mode: Mode? = nil
 
-    init(_ model: TodayModeling) { self.model = model }
+    init(_ model: TodayModeling, mode: Mode? = nil) { self.model = model; self.mode = mode }
+
+    /// Personal = my own habits in no group; Groups = habits linked to a group streak I am in.
+    enum Mode: String, CaseIterable { case personal, groups }
+
+    /// Is this habit the one a running group streak of mine is linked to?
+    func inGroup(_ habit: Habit.ID) -> Bool {
+        model.todaySharedStreaks.contains { s in
+            s.endedDay == nil && s.members.contains { $0.memberID == model.myMemberID() && $0.habitID == habit && $0.leftDay == nil }
+        }
+    }
+
+    /// The habits the current switch position shows. A habit is in exactly one of the two lists.
+    var modeHabits: [Habit] {
+        guard let mode else { return model.todayHabits }
+        return model.todayHabits.filter { inGroup($0.id) == (mode == .groups) }
+    }
+
+    var hasPersonalHabits: Bool { model.todayHabits.contains { !inGroup($0.id) } }
+    var hasGroups: Bool { model.todaySharedStreaks.contains { $0.endedDay == nil } }
+
+    /// Where the switch starts when the person never chose: Groups only when they have groups and no personal habit.
+    static func defaultMode(hasPersonal: Bool, hasGroups: Bool) -> Mode { hasGroups && !hasPersonal ? .groups : .personal }
 
     // MARK: Output value types
 
@@ -68,6 +94,10 @@ struct TodayViewModel {
         var unit: Unit
         var met: Int
         var counted: Int
+        /// D8: the group's best, shown after the current number.
+        var best: Int = 0
+        /// D9: how many of `counted` must meet (nil while fewer than 2 count).
+        var needed: Int? = nil
     }
 
     /// Today's state of one habit card.
@@ -134,7 +164,7 @@ struct TodayViewModel {
     /// single number; we compare raw streak values, and on a tie keep list order.
     var hero: Hero {
         var best: (habit: Habit, value: Int)?
-        for habit in model.todayHabits where model.isActive(habit: habit.id) {
+        for habit in modeHabits where model.isActive(habit: habit.id) {
             let v = model.current(habit: habit.id)
             guard v >= 1 else { continue }
             if best == nil || v > best!.value { best = (habit, v) }     // strict >: first in order wins ties
@@ -181,11 +211,12 @@ struct TodayViewModel {
         guard let s = model.todaySharedStreaks.first(where: { s in
             s.endedDay == nil && s.members.contains { $0.memberID == model.myMemberID() && $0.habitID == habit && $0.leftDay == nil }
         }) else { return nil }
-        let card = Self.sharedCard(s, model.sharedStatus(s))
+        let card = Self.sharedCard(s, model: model)
         guard !needsSection(s, card) else { return nil }
         let active = card.lines.filter { if case .progress = $0.kind { true } else { false } }
         return SharedBadge(streakID: s.id, people: card.lines.count, together: card.current, unit: card.unit,
-                           met: active.filter(\.met).count, counted: active.count)
+                           met: card.tally?.done ?? active.filter(\.met).count, counted: card.tally?.of ?? active.count,
+                           best: card.best, needed: card.tally?.needed)
     }
 
     /// A shared streak keeps its own card on Today only when it needs something no habit card can show: an answer is
@@ -226,7 +257,7 @@ struct TodayViewModel {
 
     /// Cards due today (or a period habit not yet met), shown in the main TODAY list.
     var dueCards: [HabitCard] {
-        model.todayHabits.map(card).filter { c in
+        modeHabits.map(card).filter { c in
             if c.periodProgress != nil { return true }   // period habits stay in the main list until met (and then as complete)
             return c.dueToday
         }
@@ -234,10 +265,10 @@ struct TodayViewModel {
 
     /// Cards not due today (weekday / every-N off days), shown in a collapsed "Not due today" section.
     var notDueCards: [HabitCard] {
-        model.todayHabits.map(card).filter { c in c.periodProgress == nil && !c.dueToday }
+        modeHabits.map(card).filter { c in c.periodProgress == nil && !c.dueToday }
     }
 
-    var hasNoHabits: Bool { model.todayHabits.isEmpty }
+    var hasNoHabits: Bool { modeHabits.isEmpty }
 
     // MARK: Header and sheet title
 
@@ -295,6 +326,12 @@ struct TodayViewModel {
         var isMe: Bool
         var kind: Kind
         var met: Bool
+        /// The mark after the name (🔥 / 💯 / ⌛ / none) and the person's own current streak for "🔥 12".
+        var mark: StreakMark = .none
+        var streak: Int = 0
+
+        /// "2/3" only when the person's target is more than 1 per period; for 1 the mark says it.
+        var showsCount: Bool { if case .progress(_, let t) = kind { return t > 1 }; return true }
     }
 
     struct SharedCard: Identifiable, Equatable {
@@ -310,15 +347,21 @@ struct TodayViewModel {
         var lines: [SharedLine]
         /// The group total for times-per-period goals ("5 / 6"), clamped per person. Nil for day goals.
         var total: (done: Int, target: Int)?
+        /// "2 of 3 done, needs 2" for the current period (nil while fewer than 2 count).
+        var tally: Tally? = nil
+
+        struct Tally: Equatable { var done: Int; var of: Int; var needed: Int }
 
         static func == (a: SharedCard, b: SharedCard) -> Bool {
             a.id == b.id && a.emoji == b.emoji && a.name == b.name && a.current == b.current && a.best == b.best
                 && a.unit == b.unit && a.state == b.state && a.metTogether == b.metTogether && a.lines == b.lines
-                && a.total?.done == b.total?.done && a.total?.target == b.total?.target
+                && a.total?.done == b.total?.done && a.total?.target == b.total?.target && a.tally == b.tally
         }
     }
 
-    static func sharedCard(_ s: SharedStreak, _ st: SharedStreakStatus) -> SharedCard {
+    /// - streaks: each person's own current streak by member ID (mine from my habit, others' from their published
+    ///   FeedMarks), for the mark after their name.
+    static func sharedCard(_ s: SharedStreak, _ st: SharedStreakStatus, streaks: [UUID: Int] = [:], now: Date = Date()) -> SharedCard {
         let rows = st.currentPeriod?.progress ?? []
         // A rejoin is a new row: show each person once (the newest row for the same user).
         var seen = Set<String>()
@@ -334,7 +377,13 @@ struct TodayViewModel {
             case .inactive: .away
             default: .progress(done: r.done, target: r.target)
             }
-            return SharedLine(id: r.memberID, name: r.name, isMe: r.memberID == AppData.meID, kind: kind, met: r.met)
+            let streak = streaks[r.memberID] ?? 0
+            var mark = StreakMark.none
+            if let p = st.currentPeriod?.period, r.state == .active || r.met {
+                let zone = s.members.first { $0.memberID == r.memberID }.flatMap { TimeZone(identifier: $0.timeZoneID) } ?? .current
+                mark = StreakMark.mark(checkedIn: r.met, streak: streak, now: now, deadline: p.end.end(in: zone))
+            }
+            return SharedLine(id: r.memberID, name: r.name, isMe: r.memberID == AppData.meID, kind: kind, met: r.met, mark: mark, streak: streak)
         }
         let ordered = lines.filter(\.isMe) + lines.filter { !$0.isMe }
         var total: (Int, Int)?
@@ -342,22 +391,31 @@ struct TodayViewModel {
             let counted = unique.filter { $0.state == .active }
             total = (counted.reduce(0) { $0 + $1.done }, counted.reduce(0) { $0 + $1.target })
         }
+        let tally: SharedCard.Tally? = st.currentPeriod.flatMap { e in
+            let t = SharedStreakRules.tally(e, rule: s.goal.rule(at: e.period.start))
+            return t.needed.map { SharedCard.Tally(done: t.done, of: t.of, needed: $0) }
+        }
         return SharedCard(id: s.id, emoji: s.goal.emoji, name: s.goal.name, current: st.current, best: st.best,
                           unit: Unit(s.goal.schedule.period), state: st.state,
                           metTogether: st.currentPeriod.map { $0.allMet && ($0.outcome == .open || $0.outcome == .succeeded) } ?? false,
-                          lines: ordered, total: total)
+                          lines: ordered, total: total, tally: tally)
+    }
+
+    /// The card as the app shows it: with each person's streak and the clock, for the marks after the names.
+    static func sharedCard(_ s: SharedStreak, model: any TodayModeling) -> SharedCard {
+        sharedCard(s, model.sharedStatus(s), streaks: model.memberStreaks(s), now: model.todayNow)
     }
 
     /// Every shared streak, as cards in the user's order (the caller shows 3 and "See all").
     /// Including ended ones (read-only history), for the "See all" list.
-    var allSharedCards: [SharedCard] { model.todaySharedStreaks.map { Self.sharedCard($0, model.sharedStatus($0)) } }
+    var allSharedCards: [SharedCard] { model.todaySharedStreaks.map { Self.sharedCard($0, model: model) } }
 
     var hasEndedShared: Bool { model.todaySharedStreaks.contains { $0.endedDay != nil } }
 
     /// The shared streaks that keep a card of their own on Today (see `needsSection`).
     var sharedCards: [SharedCard] {
         model.todaySharedStreaks.filter { $0.endedDay == nil }.compactMap { s in
-            let card = Self.sharedCard(s, model.sharedStatus(s))
+            let card = Self.sharedCard(s, model: model)
             return needsSection(s, card) ? card : nil
         }
     }
@@ -372,7 +430,7 @@ struct TodayViewModel {
 
     var needsYou: NeedsYou? {
         let items = model.todaySharedStreaks.filter { $0.endedDay == nil }.compactMap { s -> (UUID, String)? in
-            let card = Self.sharedCard(s, model.sharedStatus(s))
+            let card = Self.sharedCard(s, model: model)
             guard needsSection(s, card) else { return nil }
             return (s.id, needsText(s, card))
         }
@@ -401,4 +459,8 @@ struct TodayViewModel {
 
     /// More shared streaks than the ones on Today (merged into habit cards, or ended): "See all" has them.
     var hasMoreShared: Bool { model.todaySharedStreaks.count > sharedCards.count }
+}
+
+extension TodayModeling {
+    func memberStreaks(_ s: SharedStreak) -> [UUID: Int] { [:] }
 }

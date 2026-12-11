@@ -51,7 +51,7 @@ final class TodayUITests: XCTestCase {
         let banner = app.buttons["needs-you"]
         XCTAssertTrue(banner.waitForExistence(timeout: 10))
         XCTAssertTrue(banner.label.contains("Nobody has joined Read yet"))
-        XCTAssertTrue(banner.tapUntil { app.staticTexts["TOGETHER"].exists || app.buttons["shared-invite"].exists })
+        XCTAssertTrue(banner.tapUntil { app.staticTexts["group-streak"].exists || app.buttons["shared-invite"].exists })
     }
 
     func testTheEmptyTodayExplainsInvitingAndOffersToPasteAnInvite() {
@@ -125,7 +125,8 @@ final class TodayUITests: XCTestCase {
         XCTAssertTrue(row.tapUntil { editSave.exists })
         let endPicker = app.datePickers["edit-break-end"]
         XCTAssertTrue(endPicker.waitUntilHittable())
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        // The app's day starts at 04:00, so before 04:00 "today" is still the previous date.
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date().addingTimeInterval(-4 * 3600))!
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US"); f.dateFormat = "MMMM d"
         let day = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", f.string(from: tomorrow))).firstMatch
         let nextMonth = app.buttons["Next Month"].firstMatch
@@ -146,7 +147,9 @@ final class TodayUITests: XCTestCase {
         let saved = editSave.tapUntil { !editSave.exists }
         if !saved { print("TREE-DUMP-BEGIN\n\(app.debugDescription)\nTREE-DUMP-END") }
         XCTAssertTrue(saved, "the edit sheet did not close")
-        XCTAssertTrue(app.staticTexts["2 days"].waitForExistence(timeout: 10))
+        let twoDays = app.staticTexts["2 days"].waitForExistence(timeout: 10)
+        if !twoDays { print("TREE-DUMP-BEGIN\n\(app.debugDescription)\nTREE-DUMP-END") }
+        XCTAssertTrue(twoDays, "the break is not 2 days")
 
         // Cancel it, with the confirmation.
         XCTAssertTrue(row.tapUntil { editSave.exists })
@@ -155,7 +158,9 @@ final class TodayUITests: XCTestCase {
         let dialogButton = app.sheets["Cancel this break?"].buttons["Cancel break"]
         XCTAssertTrue(cancel.tapUntil { dialogButton.exists })
         XCTAssertTrue(dialogButton.tapUntil { !editSave.exists }, "the break was not cancelled")
-        XCTAssertTrue(row.waitUntilGone(timeout: 10))
+        let gone = row.waitUntilGone(timeout: 10)
+        if !gone { print("TREE-DUMP-BEGIN\n\(app.debugDescription)\nTREE-DUMP-END") }
+        XCTAssertTrue(gone, "the cancelled break is still listed")
     }
 
     func testLastCardScrollsFullyAboveTheFloatingTabBar() {

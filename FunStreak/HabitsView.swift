@@ -210,9 +210,11 @@ struct HabitEditor: View {
     /// Owned by this page, created once, so going to the Screen Time page and back keeps the draft.
     @StateObject private var draft: HabitEditorState
 
-    init(habit: Habit?) {
+    /// `startShared`: Today > Groups > New group streak. Save makes the habit and its group streak, then opens the group.
+    init(habit: Habit?, startShared: Bool = false) {
         self.habit = habit
         let state = HabitEditorState(habit: habit)
+        if habit == nil && startShared { state.sharedOn = true }
         _draft = StateObject(wrappedValue: state)
     }
 
@@ -247,11 +249,21 @@ struct HabitEditor: View {
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("repeat-row")
+                    // D7: in a majority group each person picks their own count; it applies at once (D2).
+                    if let g = linked?.goal, g.usesMajority, case .timesPerPeriod(let per, let n) = draft.schedule {
+                        Stepper(value: Binding(get: { n }, set: { draft.schedule = .timesPerPeriod(per, $0) }), in: 1...Schedule.maxTimes(per)) {
+                            Text(tr("My target: \(String(n)) per \(per == .week ? tr("week") : tr("period"))"))
+                        }
+                        .accessibilityIdentifier("my-target")
+                    }
                 }
             } footer: {
                 if linked != nil {
                     Text(tr("Days are shared with friends, so they can't change here.")).foregroundStyle(Theme.textSecondary)
                         .accessibilityIdentifier("repeat-locked-note")
+                    if linked?.goal.usesMajority == true, case .timesPerPeriod = draft.schedule {
+                        Text(tr("Your target is yours. A change counts from now, unless you already met this week's target.")).foregroundStyle(Theme.textSecondary)
+                    }
                 }
             }
             .campfireRow()
@@ -265,7 +277,7 @@ struct HabitEditor: View {
             }
         }
         .campfireScreen()
-        .navigationTitle(habit == nil ? tr("New habit") : tr("Edit habit"))
+        .navigationTitle(habit == nil ? (draft.sharedOn ? tr("New group streak") : tr("New habit")) : tr("Edit habit"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         .toolbar {

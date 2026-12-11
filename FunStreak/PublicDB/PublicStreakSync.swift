@@ -15,6 +15,7 @@ enum PublicSyncError: Error, Equatable {
     case nameRequired       // a name (1 to 30 characters) is needed before asking to join or sharing
     case otherAccount       // this shared streak was made with a different iCloud account than the one signed in now
     case queued             // the post is saved on this phone and is sent by the next sync
+    case successorOutdated  // the person who would take over a majority group still runs a build that cannot judge it
 }
 
 /// Plan B P3 (docs/PUBLIC_DB_PLAN.md V2): shared streaks over the CloudKit public database.
@@ -39,6 +40,8 @@ final class PublicStreakSync {
     var nameReady: () -> Bool = { true }
     /// Feed comments of the other people, per streak and person. In memory only (the file is rewritten on every edit).
     var commentCache: [UUID: [UserID: [String: FeedComment]]] = [:]
+    /// Nudges to me per streak: who nudged me and on which day. In memory only (rebuilt from their records on each read).
+    var nudgeCache: [UUID: [UserID: LocalDay]] = [:]
     /// The lowest comments record name seen per person (what a report names so the developer can delete it).
     var commentRecordNames: [UUID: [UserID: String]] = [:]
     static let floodBackoff: TimeInterval = 600
@@ -388,6 +391,9 @@ final class PublicStreakSync {
         let leavers = try await importOthers(id)
         if streak(id)?.pub?.isOwner == true {
             if !leavers.isEmpty { try await recordLeavers(id, leavers) }
+            // D1: my groups switch to the majority rule from the next period (and the written rule flips on that day).
+            let day = today
+            if let g = streak(id)?.goal.migrated(today: day) { edit(id) { $0.goal = g } }
             try await publishHubIfChanged(id)
             await pruneHubs(id)
         }
@@ -581,6 +587,13 @@ final class PublicStreakSync {
                 st.goal.name = goal.goal.name
                 st.goal.emoji = goal.goal.emoji
                 st.goal.targetChanges = goal.goal.targetChanges
+                // D1: the rule and its switches come from the owner too (they used to stay as this phone first saw them).
+                // The owner keeps its own: a lagging read of its older hub must never undo a switch it already made.
+                if st.pub?.isOwner != true {
+                    st.goal.rule = goal.goal.rule
+                    st.goal.ruleRaw = goal.goal.ruleRaw
+                    st.goal.ruleChanges = goal.goal.ruleChanges
+                }
                 st.endedDay = goal.endedDay
                 if let c = goal.creatorUserID { st.creatorUserID = c }
             }
@@ -684,13 +697,20 @@ final class PublicStreakSync {
             .map { ExceptionPayload(id: $0.id, habitID: $0.habitID, startDay: $0.startDay, endDay: $0.endDay,
                                     reason: $0.reason.rawValue, state: $0.state.rawValue, note: $0.shareNote ? $0.note : nil) }
         let heartbeat = (0..<Limits.heartbeatDays).map { today.adding(-$0) }.filter { $0 >= me.joinDay.adding(-3) }.sorted()
+        // D2: my own target from my habit, dated today when it changed. Kept on my row so this phone judges me the same.
+        let myTarget = d.habits.first { $0.id == me.habitID }.map { MemberTargets.target(of: $0.schedule) } ?? s.goal.target(at: today)
+        let myTargets = MemberTargets.updated(me.targets, current: myTarget, joinDay: me.joinDay, today: today)
+        if myTargets != me.targets {
+            let mine = me.memberID
+            edit(id) { st in if let i = st.members.lastIndex(where: { $0.memberID == mine && $0.leftDay == nil }) { st.members[i].targets = myTargets } }
+        }
         let payload = MemberPayload(streakID: id.uuidString, signingKey: ident.signingPublic,
                                     link: StreakLinkPayload(streakID: id.uuidString, habitID: me.habitID, name: displayName(),
                                                             joinDay: me.joinDay, timeZoneID: timeZone.identifier),
                                     heartbeat: heartbeat, results: results, exceptions: breaks, leftDay: leftDay,
                                     photos: Array(pub.myPhotos.filter { $0.day >= today.adding(-Self.photoListDays) }
                                         .sorted { $0.day > $1.day }.prefix(Self.photoListMax)).map(\.published),
-                                    feed: feedMarks?(me.habitID))
+                                    feed: feedMarks?(me.habitID), target: myTargets)
         let plain = try SharedCodec.encodeStrict(payload)
         let digest = SHA256.hash(data: plain + Data(k.tag.utf8)).map { String(format: "%02x", $0) }.joined()
         let pair = "\(id.uuidString)|\(pub.myUserID)|member"
@@ -763,6 +783,7 @@ final class PublicStreakSync {
             var habitID = known?.habitID ?? SharedStreakSharing.noHabit
             var heartbeats: Set<LocalDay> = known?.heartbeatDays.union([e.joinDay]) ?? [e.joinDay]
             var tz = known?.timeZoneID ?? e.timeZoneID
+            var targets = known?.targets
             if e.state == .approved {
                 let boxes = await self.boxes(id, key: k, user: e.userID, kind: .member, pre: pre) ?? []
                 let newest = boxes.filter { $0.creator == e.userID }.sorted { $0.modifiedAt > $1.modifiedAt }
@@ -776,6 +797,7 @@ final class PublicStreakSync {
                     readIDs.insert(mid)
                     listedPhotos[e.userID] = p.photos ?? []
                     feeds[e.userID] = p.feed
+                    targets = MemberTargets.cleaned(p.target, schedule: s.goal.schedule, today: today)
                     if let left = p.leftDay, left >= e.joinDay, left <= today.adding(1) { leavers[e.userID] = left }   // their tombstone
                     if p.link.streakID == id.uuidString, p.link.joinDay >= s.createdDay.adding(-1), p.link.joinDay <= today.adding(1) {
                         habitID = p.link.habitID
@@ -800,7 +822,7 @@ final class PublicStreakSync {
             let name = Limits.clean(e.name, max: 40)
             members.append(SharedStreakMember(memberID: mid, userID: e.userID, name: name.isEmpty ? tr("Friend") : name, habitID: habitID,
                                               joinDay: e.joinDay, isCreator: e.userID == s.creatorUserID && e.stint == 0,
-                                              leftDay: left, timeZoneID: tz, heartbeatDays: heartbeats))
+                                              leftDay: left, timeZoneID: tz, heartbeatDays: heartbeats, targets: targets))
         }
         local.update { d in
             guard let i = d.sharedStreaks.firstIndex(where: { $0.id == id }) else { return }

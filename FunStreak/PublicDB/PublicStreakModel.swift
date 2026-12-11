@@ -98,6 +98,8 @@ struct PublicShare: Codable, Hashable {
     var reactRecordName: String? = nil
     var reactGen: Int? = nil
     var reactPending = false
+    /// The nudges I sent (friend -> day), today and yesterday only. Sent in my reactions record.
+    var myNudges: [String: LocalDay] = [:]
     /// Join notifications (docs/NOTIFY_JOIN_PLAN.md): owner: the tag join requests are saved under (kept, because a link reset
     /// changes it and the keys may be gone at clean-up) and the names of the answer records I wrote; joiner: my two answer tags.
     var requestTag: String? = nil
@@ -132,7 +134,7 @@ struct PublicShare: Codable, Hashable {
              requests, declined, myRecordName, hubRecordName, inviteRecordName, requestRecordName, publishedDigest,
              hubNames, hubClosedAt, nextHubName, generationMovedAt, myPhotos, leftAt, endedAt,
              hubMissingSince, replacedCheckedAt, requestsFlooded, requestedAt, inviteMissingSince, requestCheck,
-             myLikes, reactRecordName, reactGen, reactPending, myComments, commentRecordName, commentGen, commentPending,
+             myLikes, reactRecordName, reactGen, reactPending, myNudges, myComments, commentRecordName, commentGen, commentPending,
              requestTag, answerRecords, answerTags, pendingRequest
     }
 
@@ -173,6 +175,7 @@ struct PublicShare: Codable, Hashable {
         reactRecordName = try? c.decodeIfPresent(String.self, forKey: .reactRecordName)
         reactGen = try? c.decodeIfPresent(Int.self, forKey: .reactGen)
         reactPending = (try? c.decodeIfPresent(Bool.self, forKey: .reactPending)) ?? false
+        myNudges = (try? c.decodeIfPresent([String: LocalDay].self, forKey: .myNudges)) ?? [:]
         myComments = (try? c.decodeIfPresent([String: FeedComment].self, forKey: .myComments)) ?? [:]
         commentRecordName = try? c.decodeIfPresent(String.self, forKey: .commentRecordName)
         commentGen = try? c.decodeIfPresent(Int.self, forKey: .commentGen)
@@ -284,6 +287,9 @@ struct MemberPayload: Codable, Equatable {
     var photos: [PhotoRef]? = nil
     /// Feed F1: my milestone facts (optional; older builds ignore it).
     var feed: FeedMarks? = nil
+    /// D2/D7: my own target, each change from my local day of the change (optional; build 141 on). Its presence also
+    /// tells the owner this member runs a build that knows the majority rule (hand-off guard).
+    var target: [SharedStreakGoal.TargetChange]? = nil
 }
 
 /// Feed F3: one like. `v` decides between versions (higher wins, an unlike wins a tie); `at` is for display only, so a
@@ -324,4 +330,7 @@ struct ReactionsPayload: Codable, Equatable {
     var streakID: String
     var signingKey: Data
     var likes: [String: FeedLike]
+    /// Nudges I sent: the friend's user ID and the day (docs/GROUPS_VS_PERSONAL_DESIGN.md 13). Optional, so older builds
+    /// read and write the record without it (they simply never show a nudge).
+    var nudges: [String: LocalDay]? = nil
 }

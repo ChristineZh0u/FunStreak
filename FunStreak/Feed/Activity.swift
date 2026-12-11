@@ -14,6 +14,7 @@ struct ActivityEvent: Identifiable, Hashable {
         case comment            // someone commented on my post
         case alsoComment        // someone commented on a post (not mine) that I commented on
         case post               // someone checked in (only for notifications: the Activity list does not show these)
+        case nudge              // someone in my group reminded me to check in (notifications only)
     }
     var id: String              // kind|streak|item|user|comment, equal on every build of the same data
     var kind: Kind
@@ -27,7 +28,13 @@ struct ActivityEvent: Identifiable, Hashable {
     var ownerName: String       // whose post (for alsoComment)
 
     /// The thread: all events about one post.
-    var threadID: String { kind == .post ? "posts-\(streakID.uuidString.lowercased())" : "post-\(streakID.uuidString.lowercased())-\(item)" }
+    var threadID: String {
+        switch kind {
+        case .post: "posts-\(streakID.uuidString.lowercased())"
+        case .nudge: "nudge-\(streakID.uuidString.lowercased())"
+        default: "post-\(streakID.uuidString.lowercased())-\(item)"
+        }
+    }
 }
 
 /// What the builder needs to know about one post in the Feed.
@@ -117,15 +124,17 @@ enum ActivityBuilder {
 
 /// The three notification switches (all on by default). The old single "Likes and comments" value moves into Likes and Comments.
 struct NotifySwitches: Equatable {
-    var posts = true, likes = true, comments = true
+    var posts = true, likes = true, comments = true, nudges = true
 
     static let postsKey = "notifyNewPosts", likesKey = "notifyLikes", commentsKey = "notifyComments", oldKey = "notifyLikesComments"
+    static let nudgesKey = "notifyNudges"
 
     func allows(_ kind: ActivityEvent.Kind) -> Bool {
         switch kind {
         case .post: posts
         case .like: likes
         case .comment, .alsoComment: comments
+        case .nudge: nudges
         }
     }
 
@@ -140,7 +149,7 @@ struct NotifySwitches: Equatable {
     static func read(_ d: UserDefaults = .standard) -> NotifySwitches {
         migrate(d)
         return NotifySwitches(posts: d.object(forKey: postsKey) as? Bool ?? true, likes: d.object(forKey: likesKey) as? Bool ?? true,
-                              comments: d.object(forKey: commentsKey) as? Bool ?? true)
+                              comments: d.object(forKey: commentsKey) as? Bool ?? true, nudges: d.object(forKey: nudgesKey) as? Bool ?? true)
     }
 }
 
@@ -191,7 +200,7 @@ enum ActivityNotifier {
         var events = all
         if !commentsRead {
             guard state.startedAt != nil else { return [] }
-            events = all.filter { $0.kind != .comment && $0.kind != .alsoComment }
+            events = all.filter { $0.kind != .comment && $0.kind != .alsoComment && $0.kind != .nudge }   // read with the comments
         }
         if state.startedAt == nil {
             state.startedAt = now
@@ -243,6 +252,12 @@ enum ActivityNotifier {
 
         func note(for events: [ActivityEvent]) -> ActivityNote {
             let first = events[0]
+            if first.kind == .nudge {
+                let c = events.last!
+                return ActivityNote(thread: first.threadID, streakID: first.streakID, item: c.item,
+                                    title: first.streakName.isEmpty ? "Fun Streak" : first.streakName,
+                                    body: tr("\(people(events)) nudged you to check in"), ids: events.map(\.id))
+            }
             if first.kind == .post {
                 let c = events.last!
                 var body = tr("\(people(events)) checked in")
@@ -277,6 +292,25 @@ enum ActivityNotifier {
 
 extension AppModel {
     private static let seenKey = "activitySeenAt", stateKey = "activityNotifyState"
+
+    /// Nudges to me today, for notifications only: from approved, not hidden members, and only while I have not checked in.
+    func nudgeEvents() -> [ActivityEvent] {
+        guard let cache = publicSync?.nudgeCache else { return [] }
+        let hidden = Set(data.hiddenPhotoCreators)
+        var out: [ActivityEvent] = []
+        for s in data.sharedStreaks {
+            guard let pub = s.pub, pub.joinState == .joined, let nudges = cache[s.id] else { continue }
+            let me = s.members.last { $0.memberID == AppData.meID && $0.leftDay == nil }
+            if let me, isCheckedInToday(habit: me.habitID, member: AppData.meID) { continue }
+            for (u, day) in nudges where day == todayKey && !hidden.contains(u) {
+                guard let m = pub.roster.last(where: { $0.userID == u && $0.state == .approved }) else { continue }
+                out.append(ActivityEvent(id: "nudge|\(s.id)|\(u)|\(day)", kind: .nudge, streakID: s.id, item: "nudge", userID: u,
+                                         name: Limits.clean(m.name, max: 40), text: nil, at: currentTime, streakName: s.goal.name,
+                                         ownerName: ""))
+            }
+        }
+        return out
+    }
 
     /// Check-ins by other people, for notifications only (see `ActivityBuilder.postEvents`).
     func newPostEvents() -> [ActivityEvent] {
@@ -337,7 +371,7 @@ extension AppModel {
     @MainActor
     func notifyAboutActivity() async {
         guard hasPublicStreaks else { return }
-        let events = activityEvents + newPostEvents()
+        let events = activityEvents + newPostEvents() + nudgeEvents()
         var state = (UserDefaults.standard.data(forKey: Self.stateKey)).flatMap { try? JSONDecoder().decode(ActivityNotifier.State.self, from: $0) } ?? .init()
         let notes = ActivityNotifier.plan(events: events, state: &state, now: currentTime, enabled: true,
                                           appActive: UIApplication.shared.applicationState == .active,
@@ -439,6 +473,7 @@ struct ActivityView: View {
         case .comment: tr("\(who) commented: “\(said)”")
         case .alsoComment: tr("\(who) also commented on \(e.ownerName)'s post: “\(said)”")
         case .post: tr("\(who) checked in")                       // never listed here; the notification only
+        case .nudge: tr("\(who) nudged you to check in")
         }
         return HStack(alignment: .top, spacing: Theme.Space.m) {
             Text(verbatim: String(who.prefix(1)).uppercased()).font(.headline).foregroundStyle(Theme.text)

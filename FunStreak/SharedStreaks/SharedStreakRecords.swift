@@ -39,6 +39,8 @@ struct SharedGoalPayload: Codable, Equatable {
     var endedDay: LocalDay?
     /// The creator (kept through hand-offs). Absent in records from before M4b.
     var creatorUserID: String?
+    /// D1: rule switches (absent before build 141; older builds ignore it and read only `rule`).
+    var ruleChanges: [SharedStreakGoal.RuleChange]? = nil
 }
 
 struct PeriodRunsPayload: Codable, Equatable {
@@ -66,6 +68,7 @@ enum SharedRecordRules {
     /// The schema this build writes and understands. A higher one is shown as "Update the app" and not judged.
     static let schemaVersion = 2
     static let maxTargetChanges = 50
+    static let maxRuleChanges = 20
     static let maxRuns = 2000
     static let maxRunLength = 20_000
 
@@ -107,9 +110,12 @@ enum SharedRecordRules {
         let goal = SharedStreakGoal(name: cleanName.isEmpty ? tr("Shared streak") : cleanName, emoji: Limits.emoji(p.emoji, fallback: "🔥"),
                                     schedule: schedule, rule: rule ?? .allActive, startDay: p.startDay,
                                     firstWeekday: min(max(p.firstWeekday, 1), 7), targetChanges: Array(changes))
+        let ruleChanges = (p.ruleChanges ?? []).prefix(maxRuleChanges).sorted { $0.from < $1.from }
+        let unknownChange = ruleChanges.contains { SharedStreakRule.decode($0.rule) == nil }
         var g = Goal(streakID: id, goal: goal, createdDay: p.createdDay, endedDay: p.endedDay,
-                     unsupported: rule == nil || p.schemaVersion > schemaVersion, creatorUserID: p.creatorUserID)
+                     unsupported: rule == nil || unknownChange || p.schemaVersion > schemaVersion, creatorUserID: p.creatorUserID)
         if rule == nil { g.goal.ruleRaw = p.rule }                         // keep a newer rule as written
+        g.goal.ruleChanges = ruleChanges
         return g
     }
 
@@ -147,9 +153,10 @@ enum SharedRecordRules {
 
     static func payload(_ s: SharedStreak, owner: UserID) -> SharedGoalPayload {
         SharedGoalPayload(schemaVersion: schemaVersion, streakID: s.id.uuidString, name: s.goal.name, emoji: s.goal.emoji,
-                          schedule: s.goal.schedule, rule: s.goal.rule.rawValue, startDay: s.goal.startDay,
+                          schedule: s.goal.schedule, rule: s.goal.ruleRaw ?? s.goal.rule.rawValue, startDay: s.goal.startDay,
                           firstWeekday: s.goal.firstWeekday, targetChanges: s.goal.targetChanges, createdDay: s.createdDay,
-                          ownerUserID: owner, endedDay: s.endedDay, creatorUserID: s.creatorUserID)
+                          ownerUserID: owner, endedDay: s.endedDay, creatorUserID: s.creatorUserID,
+                          ruleChanges: s.goal.ruleChanges.isEmpty ? nil : s.goal.ruleChanges)
     }
 
     /// shortcut: keeps only the newest `maxRuns` runs (years of alternating outcomes); upgrade by folding older runs into

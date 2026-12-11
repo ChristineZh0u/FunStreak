@@ -118,33 +118,11 @@ struct SharedStreakDetailView: View {
     }
 
     private func fullContent(_ s: SharedStreak, _ st: SharedStreakStatus) -> some View {
-        let card = TodayViewModel.sharedCard(s, st)
+        let card = TodayViewModel.sharedCard(s, st, streaks: model.memberStreaks(s), now: model.currentTime)
         let mine = s.members.last { $0.memberID == AppData.meID && $0.leftDay == nil }
         let myRow = st.currentPeriod?.progress.first { $0.memberID == AppData.meID }
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                block(tr("Together")) {
-                    Text(verbatim: "\(s.goal.emoji) \(togetherPhrase(st.current, card.unit))")
-                        .font(.system(size: heroSize, weight: .heavy, design: .rounded))
-                        .minimumScaleFactor(0.6).lineLimit(2)
-                        .foregroundStyle(Theme.text)
-                    Text(tr("Best together: \(st.best)")).font(.subheadline).foregroundStyle(Theme.textSecondary)
-                    Text(tr("Goal: \(s.goal.schedule.summary)")).font(.subheadline).foregroundStyle(Theme.textSecondary)
-                    if let p = st.currentPeriod?.period, p.start != p.end {
-                        Text(verbatim: dates(p)).font(.caption).foregroundStyle(Theme.textSecondary)
-                    }
-                    if let note = model.publicStateNote(s) {
-                        Text(verbatim: note).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    }
-                    if s.pub?.isOwner == true || s.pub?.joinState == .requested { NotifyOffLine() }
-                    if s.legacyFresh == true {
-                        Text(SharingTexts.legacyFresh).font(.subheadline).foregroundStyle(Theme.textSecondary)
-                    }
-                    // Waiting for the owner's Yes: only that line (nothing else is true yet).
-                    if s.pub?.joinState != .requested, let note = stateNote(st.state) {
-                        Text(verbatim: note).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    }
-                }
                 if model.isMyHabitMissing(s) {
                     block(tr("Your habit")) {
                         Text(tr("Your habit for this was deleted. Link another one or leave.")).foregroundStyle(Theme.warn)
@@ -155,16 +133,22 @@ struct SharedStreakDetailView: View {
                     }
                 } else if let mine {
                     // One block, one streak with two numbers: mine and the one we have together.
-                    block(tr("Your streak")) {
-                        Text(verbatim: streakPhrase(model.current(habit: mine.habitID), card.unit)).font(.headline)
-                        Text(verbatim: tr("Together: \(togetherDuration(st.current, card.unit))")).font(.subheadline)
+                    block(tr("My progress")) {
+                        // D8: my streak is the biggest number on the page.
+                        Text(verbatim: "\(s.goal.emoji) \(streakPhrase(model.current(habit: mine.habitID), card.unit))")
+                            .font(.system(size: heroSize, weight: .heavy, design: .rounded))
+                            .minimumScaleFactor(0.6).lineLimit(2)
                             .foregroundStyle(Theme.text)
+                            .accessibilityIdentifier("my-streak")
                         Text(verbatim: bestPhrase(model.best(habit: mine.habitID), card.unit)).font(.subheadline)
                             .foregroundStyle(Theme.textSecondary)
                         HStack {
                             if let myRow {
-                                Text(verbatim: myRow.state == .joining ? startsText(mine, s.goal) : "\(myRow.done)/\(myRow.target)")
-                                    .font(.title3.monospacedDigit().weight(.semibold))
+                                // "2/3" only for a target above 1 per period; for 1 the Completed button says it.
+                                if myRow.state == .joining || myRow.target > 1 {
+                                    Text(verbatim: myRow.state == .joining ? startsText(mine, s.goal) : "\(myRow.done)/\(myRow.target)")
+                                        .font(.title3.monospacedDigit().weight(.semibold))
+                                }
                             }
                             Spacer()
                             let doneToday = model.isCheckedInToday(habit: mine.habitID, member: AppData.meID)
@@ -192,16 +176,62 @@ struct SharedStreakDetailView: View {
                         }
                     }
                 }
-                block(tr("Everyone")) {
+                block(tr("Group progress")) {
+                    // D8: the group streak, current first, best second (💯 on exactly 100).
+                    Text(verbatim: "\(st.current == 100 ? StreakMark.milestone(100) : s.goal.emoji) " + tr("Group streak: \(togetherDuration(st.current, card.unit))"))
+                        .font(.title2.weight(.bold)).foregroundStyle(Theme.text)
+                        .accessibilityIdentifier("group-streak")
+                    Text(tr("Best together: \(st.best)")).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    if let t = card.tally {
+                        Text(tr("\(t.done) of \(t.of) done, needs \(t.needed)")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                            .accessibilityIdentifier("group-tally")
+                    }
+                    if let myRow, myRow.state == .joining, let mine {
+                        Text(verbatim: countsFromText(mine, s.goal)).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    }
+                    if let line = model.quietLine(s) {
+                        Text(verbatim: line).font(.subheadline).foregroundStyle(Theme.warn).accessibilityIdentifier("quiet-line")
+                    }
+                    Text(tr("Goal: \(s.goal.schedule.summary)")).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    if let p = st.currentPeriod?.period, p.start != p.end {
+                        Text(verbatim: dates(p)).font(.caption).foregroundStyle(Theme.textSecondary)
+                    }
+                    if let note = model.publicStateNote(s) {
+                        Text(verbatim: note).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    }
+                    if s.pub?.isOwner == true || s.pub?.joinState == .requested { NotifyOffLine() }
+                    if s.legacyFresh == true {
+                        Text(SharingTexts.legacyFresh).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    }
+                    // Waiting for the owner's Yes: only that line (nothing else is true yet).
+                    if s.pub?.joinState != .requested, let note = stateNote(st.state) {
+                        Text(verbatim: note).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    }
+                }
+                block(tr("People")) {
                     ForEach(card.lines) { line in
                         HStack {
                         HStack {
-                            Text(verbatim: line.isMe ? model.selfLabel : line.name).foregroundStyle(Theme.text)
+                            MemberNameMark(name: line.isMe ? model.selfLabel : line.name, line: line)
                             Spacer()
-                            Text(verbatim: lineText(line.kind)).monospacedDigit()
-                                .foregroundStyle(line.met ? Theme.good : Theme.textSecondary)
+                            if line.showsCount {
+                                Text(verbatim: lineText(line.kind)).monospacedDigit()
+                                    .foregroundStyle(line.met ? Theme.good : Theme.textSecondary)
+                                    .accessibilityHidden(true)
+                            }
                         }
-                        .accessibilityElement(children: .combine)
+                        // Nudge: a friend who has not checked in yet; once a day (docs/GROUPS_VS_PERSONAL_DESIGN.md 13).
+                        if !line.isMe, let m = s.members.first(where: { $0.memberID == line.id }) {
+                            if model.canNudge(s, member: m) {
+                                Button(tr("Nudge")) { model.nudge(s, member: m) }
+                                    .font(.caption.weight(.semibold)).buttonStyle(.bordered).tint(Theme.accent)
+                                    .accessibilityLabel(Text(tr("Nudge \(line.name)")))
+                                    .accessibilityIdentifier("nudge-button")
+                            } else if model.nudgedToday(s, user: m.userID) {
+                                Text(tr("Nudged")).font(.caption).foregroundStyle(Theme.textSecondary)
+                                    .accessibilityIdentifier("nudged-label")
+                            }
+                        }
                         // P9: today's photo of this person, blurred until tapped (mine is not blurred).
                         let user = line.isMe ? s.pub?.myUserID : s.members.first(where: { $0.memberID == line.id })?.userID
                         if let photo = model.todayPhoto(s, user: user) {
@@ -451,8 +481,22 @@ struct SharedStreakDetailView: View {
 
     /// "Starts Fri, Dec 4": a joiner counts from the day they join; only a future start day or the next due day waits.
     private func startsText(_ m: SharedStreakMember, _ goal: SharedStreakGoal) -> String {
-        let startText = DateText.shortDay(SharedStreakPeriods.activeFrom(m, goal: goal))
+        let startText = DateText.shortDay(firstGroupDay(m, goal))
         return tr("Starts \(startText)")
+    }
+
+    private func firstGroupDay(_ m: SharedStreakMember, _ goal: SharedStreakGoal) -> LocalDay {
+        goal.rule(at: model.todayKey) == .majority ? SharedStreakPeriods.activeFromNextPeriod(m, goal: goal) : SharedStreakPeriods.activeFrom(m, goal: goal)
+    }
+
+    /// D10: "Counts for the group from tomorrow / next week. Today counts for your own streak."
+    private func countsFromText(_ m: SharedStreakMember, _ goal: SharedStreakGoal) -> String {
+        let first = firstGroupDay(m, goal)
+        if first == model.todayKey.adding(1) { return tr("Counts for the group from tomorrow. Until then your check-ins count for your own streak.") }
+        if case .timesPerPeriod = goal.schedule, first <= model.todayKey.adding(7) {
+            return tr("Counts for the group from next week. Until then your check-ins count for your own streak.")
+        }
+        return tr("Counts for the group from \(DateText.shortDay(first)). Until then your check-ins count for your own streak.")
     }
 
     private func stateNote(_ state: SharedStreakState) -> String? {

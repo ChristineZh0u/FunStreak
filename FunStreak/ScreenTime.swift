@@ -77,18 +77,23 @@ struct DeviceActivityScreenTime: ScreenTimeMonitoring {
                                               repeats: true)
         // shortcut: the threshold is the limit plus one second, so exactly the limit still passes; iOS may only sample by
         // the minute (unverified), then "over 15" means "16 or more".
-        let threshold = DateComponents(minute: limitMinutes, second: 1)
-        let event: DeviceActivityEvent
-        var counted = false
-        if #available(iOS 17.4, *) {
-            event = DeviceActivityEvent(applications: selection.applicationTokens, categories: selection.categoryTokens,
-                                        webDomains: selection.webDomainTokens, threshold: threshold, includesPastActivity: countPastUse)
-            counted = countPastUse
-        } else {
-            event = DeviceActivityEvent(applications: selection.applicationTokens, categories: selection.categoryTokens,
-                                        webDomains: selection.webDomainTokens, threshold: threshold)
+        func event(_ threshold: DateComponents) -> DeviceActivityEvent {
+            if #available(iOS 17.4, *) {
+                return DeviceActivityEvent(applications: selection.applicationTokens, categories: selection.categoryTokens,
+                                           webDomains: selection.webDomainTokens, threshold: threshold, includesPastActivity: countPastUse)
+            }
+            return DeviceActivityEvent(applications: selection.applicationTokens, categories: selection.categoryTokens,
+                                       webDomains: selection.webDomainTokens, threshold: threshold)
         }
-        try DeviceActivityCenter().startMonitoring(limitName(habitID), during: schedule, events: [DeviceActivityEvent.Name("over"): event])
+        var counted = false
+        if #available(iOS 17.4, *) { counted = countPastUse }
+        var events = [DeviceActivityEvent.Name(ScreenLimitWarnings.overEvent): event(DateComponents(minute: limitMinutes, second: 1))]
+        // The "nearly there" warning (12 of 15 min). Re-armed with the limit on every save, so a changed limit or app
+        // list is followed at once.
+        if let warn = ScreenLimitWarnings.warnMinutes(limitMinutes) {
+            events[DeviceActivityEvent.Name(ScreenLimitWarnings.warnEvent)] = event(DateComponents(minute: warn))
+        }
+        try DeviceActivityCenter().startMonitoring(limitName(habitID), during: schedule, events: events)
         return counted || !countPastUse
     }
 

@@ -273,6 +273,7 @@ extension AppModel {
         case PublicSyncError.otherAccount: return SharingTexts.otherAccount
         case PublicSyncError.nameRequired: return tr("Type a name first. Other people see it.")
         case PublicSyncError.alreadyAsked: return tr("You already asked to join this shared streak. Wait for the owner's answer.")
+        case PublicSyncError.successorOutdated: return tr("The person who would take over this group needs to update the app first. Ask them to update, then try again.")
         case SharingError.groupFull: return tr("A shared streak can have up to 20 people.")
         case SharingError.notOwner: return tr("Only the owner can do this.")
         case SharingError.alreadyInGroup: return tr("You are already in this shared streak.")

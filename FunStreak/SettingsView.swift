@@ -8,6 +8,9 @@ struct SettingsView: View {
     @AppStorage(NotifySwitches.postsKey) private var notifyPosts = true
     @AppStorage(NotifySwitches.likesKey) private var notifyLikes = true
     @AppStorage(NotifySwitches.commentsKey) private var notifyComments = true
+    @AppStorage(NotifySwitches.nudgesKey) private var notifyNudges = true
+    @AppStorage(ReminderSwitches.sleepKey) private var notifySleep = true
+    @AppStorage(ReminderSwitches.limitKey) private var notifyLimit = true
     @AppStorage(PhotoBlur.key) private var blurOthers = false
     @State private var nameDraft = ""
     @State private var confirmDeleteAll = false
@@ -38,6 +41,11 @@ struct SettingsView: View {
                     Toggle(tr("New posts from others"), isOn: $notifyPosts).accessibilityIdentifier("notify-posts-toggle")
                     Toggle(tr("Likes"), isOn: $notifyLikes).accessibilityIdentifier("notify-likes-toggle")
                     Toggle(tr("Comments on my posts and threads I joined"), isOn: $notifyComments).accessibilityIdentifier("notify-comments-toggle")
+                    Toggle(tr("Nudges from friends"), isOn: $notifyNudges).accessibilityIdentifier("notify-nudges-toggle")
+                    Toggle(tr("Sleep reminders"), isOn: $notifySleep).accessibilityIdentifier("notify-sleep-toggle")
+                        .onChange(of: notifySleep) { _, _ in model.scheduleReminderRefresh() }
+                    Toggle(tr("Screen Time warnings"), isOn: $notifyLimit).accessibilityIdentifier("notify-limit-toggle")
+                        .onChange(of: notifyLimit) { _, _ in model.scheduleReminderRefresh() }
                     Toggle(tr("Blur photos from others"), isOn: $blurOthers).accessibilityIdentifier("blur-others-toggle")
                 } footer: {
                     Text(tr("Personal photos stay on this iPhone and are not in backups. Save your own photos to keep a copy.") + "\n" + tr("Notifications can arrive late. The Activity list in the Feed is always complete.")).foregroundStyle(Theme.textSecondary)

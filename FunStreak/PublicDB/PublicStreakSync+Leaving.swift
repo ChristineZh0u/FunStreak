@@ -20,6 +20,9 @@ extension PublicStreakSync {
                 await cleanUpMine(id, keepCopy: false)                  // alone: nothing to hand over
                 return
             }
+            // A build that cannot judge the majority rule must not become the owner (R6: the hand-off guard). A member
+            // whose record was never read yet is unknown, and is refused too: they would see the group read-only.
+            if Self.isOutdatedSuccessor(next, in: s) { throw PublicSyncError.successorOutdated }
             pub.roster = pub.roster.map { m in
                 guard m.userID == pub.myUserID, m.state == .approved else { return m }
                 var m = m; m.state = .left; m.leftDay = today; return m
@@ -33,6 +36,13 @@ extension PublicStreakSync {
             st.pub?.joinState = .leaving
             st.pub?.leftAt = now()
         }
+    }
+
+    /// A majority group's successor publishes no own target: an older build.
+    static func isOutdatedSuccessor(_ next: PublicMember, in s: SharedStreak) -> Bool {
+        guard s.goal.usesMajority else { return false }
+        let row = s.members.last { $0.userID == next.userID && $0.leftDay == nil }
+        return row?.targets == nil
     }
 
     /// The oldest approved member by join time (then iCloud ID), the one successor every phone agrees on.

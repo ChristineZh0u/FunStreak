@@ -94,6 +94,30 @@ extension AppModel {
     }
     static let pushCoalesce: TimeInterval = 5
 
+    /// Can I nudge this person now (in the group, not me, not hidden, not done today, not on a break, not nudged today)?
+    func canNudge(_ s: SharedStreak, member m: SharedStreakMember) -> Bool {
+        guard let user = m.userID, m.leftDay == nil, let ps = publicSync, ps.canNudge(s.id, user: user) else { return false }
+        let row = sharedStatus(s).currentPeriod?.progress.first { $0.memberID == m.memberID }
+        guard let row, row.state == .active, !row.met else { return false }
+        return true
+    }
+
+    func nudgedToday(_ s: SharedStreak, user: UserID?) -> Bool {
+        guard let user, let pub = s.pub else { return false }
+        return pub.myNudges[user] == todayKey
+    }
+
+    /// Sends a nudge with my next reactions save (same path as a like).
+    @MainActor
+    func nudge(_ s: SharedStreak, member m: SharedStreakMember) {
+        guard canNudge(s, member: m), let user = m.userID, let ps = publicSync, ps.nudge(s.id, user: user) else { return }
+        objectWillChange.send()
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.withSharingGate { try? await ps.saveReactions(s.id) }
+        }
+    }
+
     /// My heart on an item: shown at once, sent 0.5 s after the last tap (taps in between are one save).
     @MainActor
     func toggleLike(_ item: FeedItem) {

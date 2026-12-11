@@ -104,6 +104,7 @@ struct PublicJoinSheet: View {
     @State private var makeNew = false
     @State private var working = false
     @State private var name = ""
+    @State private var myTarget: Int?
 
     /// A valid name is needed before the request goes out (other people see it); asked here only if it is not set yet.
     private var nameOK: Bool { model.nameReady || NameRule.check(name) != nil }
@@ -117,7 +118,9 @@ struct PublicJoinSheet: View {
                     SheetHeader(title: "\(pending.goal.emoji) \(pending.goal.name)", subtitle: pending.goal.schedule.summary)
                     Text(tr("From \(pending.ownerName). They say Yes or No before you are in."))
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
-                    Text(tr("Everyone keeps their own streak. Together starts at 0 and counts the periods you all complete."))
+                    Text(pending.goal.usesMajority
+                         ? tr("Everyone keeps their own streak. The group streak grows when more than half of you meet your own target.")
+                         : tr("Everyone keeps their own streak. Together starts at 0 and counts the periods you all complete."))
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
                 }
                 .campfireRow()
@@ -141,13 +144,20 @@ struct PublicJoinSheet: View {
                             if makeNew { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
                         }
                     }
+                    // D7: my own count for a new habit on a weekly goal (a linked habit keeps its own).
+                    if makeNew, pending.goal.usesMajority, case .timesPerPeriod(let per, let n) = pending.goal.schedule {
+                        Stepper(value: Binding(get: { myTarget ?? n }, set: { myTarget = $0 }), in: 1...Schedule.maxTimes(per)) {
+                            Text(tr("My target: \(String(myTarget ?? n)) per \(per == .week ? tr("week") : tr("period"))"))
+                        }
+                        .accessibilityIdentifier("join-my-target")
+                    }
                 }
                 .campfireRow()
                 Section {
                     AsyncButton(tr("Ask to join")) {
                         if !model.nameReady { guard model.setDisplayName(name) else { return } }
                         working = true
-                        await model.finishPublicJoin(linking: makeNew ? nil : choice)
+                        await model.finishPublicJoin(linking: makeNew ? nil : choice, myTarget: makeNew ? myTarget : nil)
                         working = false
                     }
                     .buttonStyle(.campfirePrimary)

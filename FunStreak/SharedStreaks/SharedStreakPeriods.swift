@@ -71,6 +71,15 @@ enum SharedStreakPeriods {
         return max(own, first)
     }
 
+    /// Majority rule (D10): a joiner counts for the group from the first period that starts AFTER their join day
+    /// (tomorrow for a daily goal, next week for a weekly one). Before the creator's first period, from that period.
+    /// The creator counts from the first period, as before.
+    static func activeFromNextPeriod(_ m: SharedStreakMember, goal: SharedStreakGoal) -> LocalDay {
+        let first = resolvedStart(goal)
+        if m.isCreator || m.joinDay < first { return first }
+        return firstPeriod(startingOnOrAfter: m.joinDay.adding(1), goal: goal).start
+    }
+
     /// The first day the creator counts from, shown in the editor instead of the raw date ("Starts Mon, Dec 7").
     static func resolvedStart(_ goal: SharedStreakGoal) -> LocalDay {
         firstPeriod(startingOnOrAfter: goal.startDay, goal: goal).start
@@ -87,7 +96,8 @@ enum SharedStreakPeriods {
         case (.weekdays(let a), .weekdays(let b)):
             return a == b
         case (.timesPerPeriod(let p1, let n1), .timesPerPeriod(let p2, let n2)):
-            return p1 == p2 && n1 == n2
+            // Majority (D7): each member keeps their own count; only the period must match.
+            return p1 == p2 && (n1 == n2 || goal.usesMajority)
         case (.everyNDays(let n1, let s1), .everyNDays(let n2, let s2)):
             guard n1 == n2, n1 > 0 else { return false }
             return ((s1.days(to: s2) % n1) + n1) % n1 == 0

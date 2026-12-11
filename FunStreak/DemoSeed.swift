@@ -21,18 +21,27 @@ enum DemoSeed {
             }
         }
         // My own history.
-        done(AppData.meID, read.id, Array(1...9))
+        done(AppData.meID, read.id, Array(0...9))
         done(AppData.meID, sleep.id, Array(1...5), status: .passed, settled: true)
         done(AppData.meID, water.id, [0, 1, 2, 4])
 
+        // Kai lives in a zone where his day ends in about 90 minutes, so the demo shows his hourglass (⌛) at any hour.
+        let kaiZone: String = {
+            let end = (today.adding(1).start(in: TimeZone(identifier: "UTC")!)).timeIntervalSince1970
+            var offset = end - Date().timeIntervalSince1970 - 90 * 60
+            offset = (offset / 900).rounded() * 900
+            offset = min(max(offset, -12 * 3600), 14 * 3600)
+            return TimeZone(secondsFromGMT: Int(offset)).map(\.identifier) ?? tz.identifier
+        }()
         func streak(_ goalName: String, emoji: String, mine: Habit, days: [UserID: [Int]], status: ResultStatus = .done, settled: Bool = false) -> SharedStreak {
             var members = [SharedStreakMember(memberID: AppData.meID, userID: "_me", name: "Me", habitID: mine.id, joinDay: started,
-                                              isCreator: true, timeZoneID: tz.identifier)]
+                                              isCreator: true, timeZoneID: tz.identifier, targets: [.init(from: started, target: 1)])]
             var roster = [PublicMember(userID: "_me", name: "Me", signingKey: Data(count: 32), agreementKey: Data(count: 32), state: .approved,
                                        joinedAt: Date().addingTimeInterval(-12 * 86400), joinDay: started, timeZoneID: tz.identifier)]
             for (i, f) in friends.enumerated() {
                 let m = SharedStreakMember(memberID: UUID(), userID: f.id, name: f.name, habitID: UUID(), joinDay: started.adding(i),
-                                           timeZoneID: tz.identifier, heartbeatDays: Set((0...12).map { today.adding(-$0) }))
+                                           timeZoneID: f.id == "_kai" ? kaiZone : tz.identifier, heartbeatDays: Set((0...12).map { today.adding(-$0) }),
+                                           targets: [.init(from: started.adding(i), target: 1)])
                 members.append(m)
                 roster.append(PublicMember(userID: f.id, name: f.name, signingKey: Data(repeating: UInt8(i + 1), count: 32),
                                            agreementKey: Data(count: 32), state: .approved,
@@ -40,7 +49,7 @@ enum DemoSeed {
                                            joinDay: started.adding(i), timeZoneID: tz.identifier))
                 done(m.memberID, m.habitID, days[f.id] ?? [], status: status, settled: settled)
             }
-            var s = SharedStreak(id: UUID(), goal: SharedStreakGoal(name: goalName, emoji: emoji, schedule: .daily, startDay: started,
+            var s = SharedStreak(id: UUID(), goal: SharedStreakGoal(name: goalName, emoji: emoji, schedule: .daily, rule: .majority, startDay: started,
                                                                     firstWeekday: 2),
                                  members: members, createdDay: started)
             var pub = PublicShare(myUserID: "_me", ownerUserID: "_me", ownerSigningKey: Data(count: 32), joinTag: "demo-\(goalName)",
@@ -51,16 +60,20 @@ enum DemoSeed {
         }
 
         var readTogether = streak("Read Together", emoji: "📖", mine: read, days: [
-            "_mia": Array(0...8), "_kai": [0, 1, 2, 3, 5, 6, 7], "_sam": Array(0...10), "_lena": [0, 1, 2, 3, 4]])
-        readTogether.feedMarks = ["_sam": FeedMarks(cur: 11, best: 11, marks: [.init(kind: "m", n: 7, day: today.adding(-4))])]
+            "_mia": Array(0...8), "_kai": [1, 2, 3, 5, 6, 7], "_sam": Array(0...10), "_lena": [1, 2, 3, 4]])
+        // Mia 🔥 9, Sam 💯 100 (his habit is older than the group), Kai ⌛ (not yet, 3 in a row), Lena nothing (no streak).
+        readTogether.feedMarks = ["_sam": FeedMarks(cur: 100, best: 100, marks: [.init(kind: "m", n: 100, day: today)]),
+                                  "_mia": FeedMarks(cur: 9, best: 9, marks: []),
+                                  "_kai": FeedMarks(cur: 3, best: 6, marks: [])]
         readTogether.photos = [
             SharedPhoto(userID: "_mia", day: today, name: "demo-n1", gen: 1, createdAt: Date().addingTimeInterval(-2 * 3600), rev: 1,
                         caption: "Finished chapter 3 on the bus 🚌", hasImage: false),
             SharedPhoto(userID: "_kai", day: today.adding(-1), name: "demo-n2", gen: 1, createdAt: Date().addingTimeInterval(-26 * 3600), rev: 1,
                         caption: "Short one today, but it counts!", hasImage: false),
         ]
-        let sleepTogether = streak("Bed by 11", emoji: "😴", mine: sleep, days: [
+        var sleepTogether = streak("Bed by 11", emoji: "😴", mine: sleep, days: [
             "_mia": Array(1...5), "_kai": [1, 2, 4], "_sam": [1, 2, 3], "_lena": Array(1...6)], status: .passed, settled: true)
+        sleepTogether.pub?.myNudges = ["_sam": today]          // "Nudged" next to Sam; Kai still shows the Nudge button
 
         var data = AppData(habits: [read, sleep, water], groups: [], results: results)
         data.sharedStreaks = [readTogether, sleepTogether]

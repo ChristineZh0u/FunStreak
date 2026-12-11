@@ -51,6 +51,11 @@ extension AppModel {
     func openFromNotification() {
         if let p = NotifyRouter.shared.tappedPost {
             NotifyRouter.shared.tappedPost = nil
+            if p.item == "nudge" {                                  // a nudge opens the group under Today > Groups
+                UserDefaults.standard.set(0, forKey: "selectedTab")
+                openSharedID = p.streak
+                return
+            }
             openPost(streak: p.streak, item: p.item)
             return
         }

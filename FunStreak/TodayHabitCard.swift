@@ -34,7 +34,6 @@ struct TodayHabitCard: View {
     @State private var bounce = 0
     @State private var confirmUndo = false
     @State private var tapGate = TapGate()
-    @State private var inviteStart = false
 
     private var done: Bool { card.completion == .complete || card.completion == .sleepPending }
     private var isLimit: Bool { [.limitUnder, .limitOver, .limitPaused, .limitNotStarted].contains(card.completion) }
@@ -70,12 +69,6 @@ struct TodayHabitCard: View {
         .padding(12)
         .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(done ? Color("DoneRow") : Color("CreamRow")))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).stroke(card.atRisk ? Color("FlameOrange").opacity(0.8) : .clear, lineWidth: 1.5))
-        .contextMenu {
-            if model.canInviteFriends(habit: card.id) {
-                Button { inviteStart = true } label: { Label(tr("Invite friends"), systemImage: "person.badge.plus") }
-            }
-        }
-        .inviteFriendsFlow(habit: card.id, start: $inviteStart)
         .sensoryFeedback(.success, trigger: bounce) { _, _ in ticked }
         .alert(tr("Take back this check-in?"), isPresented: $confirmUndo) {
             Button(tr("Take back"), role: .destructive) { toggle() }
@@ -97,10 +90,13 @@ struct TodayHabitCard: View {
                 Text(verbatim: "\(s.people)").font(.caption.weight(.semibold)).foregroundStyle(Color("WarmBrown"))
                     .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(Color("WarmBrown").opacity(0.12)))
                     .accessibilityHidden(true)
-                Text(verbatim: tr("Together: \(togetherDuration(s.together, s.unit))")).font(.subheadline).foregroundStyle(Color("WarmSecondary"))
+                // D8: the group streak, current first, then best (💯 on exactly 100, as for a person).
+                Text(verbatim: "\(s.together == 100 ? StreakMark.milestone(100) + " " : "")" + tr("Group streak: \(togetherDuration(s.together, s.unit))") + " · " + tr("Best \(s.best)"))
+                    .font(.subheadline).foregroundStyle(Color("WarmSecondary"))
             }
             if s.counted > 0 {
-                Text(verbatim: tr("\(s.met) of \(s.counted) done today")).font(.subheadline).foregroundStyle(Color("WarmSecondary"))
+                let line = s.needed.map { tr("\(s.met) of \(s.counted) done, needs \($0)") } ?? tr("\(s.met) of \(s.counted) done today")
+                Text(verbatim: line).font(.subheadline).foregroundStyle(Color("WarmSecondary"))
             }
         }
         .accessibilityIdentifier("shared-badge")

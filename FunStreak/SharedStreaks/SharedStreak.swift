@@ -8,10 +8,18 @@ import Foundation
 /// branch in `SharedStreakRules.isMet`.
 enum SharedStreakRule: String, Codable, Hashable {
     case allActive
+    /// Revision 3 (docs/GROUPS_VS_PERSONAL_DESIGN.md R4 final): a strict majority of the period's frozen set, each on
+    /// their own target. Quiet members count as a miss; a leaver stays in the period they leave; a joiner counts from the
+    /// next whole period.
+    case majority
 
     /// A rule this build does not know (written by a newer phone). The streak is then shown as "Update the app" and not
     /// judged, never counted as a success.
     static func decode(_ raw: String) -> SharedStreakRule? { SharedStreakRule(rawValue: raw) }
+
+    /// D9: how many people of a set of `n` must meet their target: strict majority, floor(n/2) + 1. A set under 2 is
+    /// paused before this is asked.
+    static func minimumRequired(_ n: Int) -> Int { n / 2 + 1 }
 }
 
 /// What the group does. The schedule is frozen after creation (§15 #6); the owner may change name, emoji and the target,
@@ -36,8 +44,50 @@ struct SharedStreakGoal: Codable, Hashable {
 
     /// The rule as written (kept as text, so a rule from a newer phone survives a save on this one).
     var ruleRaw: String? = nil
+    /// D1: rule switches, each from a period start, sorted by `from`. Periods before the first one use `.allActive`.
+    var ruleChanges: [RuleChange] = []
+
+    struct RuleChange: Codable, Hashable {
+        var from: LocalDay
+        var rule: String
+    }
+
     /// False when a newer phone wrote a rule this build cannot judge.
-    var isRuleKnown: Bool { ruleRaw.map { SharedStreakRule(rawValue: $0) != nil } ?? true }
+    var isRuleKnown: Bool {
+        (ruleRaw.map { SharedStreakRule(rawValue: $0) != nil } ?? true) && ruleChanges.allSatisfy { SharedStreakRule(rawValue: $0.rule) != nil }
+    }
+
+    /// The rule in force for the period starting at `periodStart` (D1: history keeps the rule it was judged by).
+    func rule(at periodStart: LocalDay) -> SharedStreakRule {
+        guard !ruleChanges.isEmpty else { return rule }
+        guard let c = ruleChanges.last(where: { $0.from <= periodStart }) else { return .allActive }
+        return SharedStreakRule(rawValue: c.rule) ?? .allActive
+    }
+
+    /// The group is on (or switching to) the majority rule: per-member targets, so a linked habit may have its own count.
+    var usesMajority: Bool { rule == .majority || ruleChanges.contains { $0.rule == SharedStreakRule.majority.rawValue } }
+
+    /// D1, the owner's phone: an `.allActive` group switches to `.majority` from the next period start after `today`
+    /// (never a started or final period); a group that has not started yet switches at once. Once a switch day has
+    /// come, the goal-level rule (what older builds read) becomes the rule in force, so they turn read-only only then.
+    /// Returns nil when nothing changes.
+    func migrated(today: LocalDay) -> SharedStreakGoal? {
+        guard isRuleKnown else { return nil }
+        var g = self
+        if g.rule == .allActive && g.ruleChanges.isEmpty {
+            let start = SharedStreakPeriods.resolvedStart(g)
+            if start > today { g.rule = .majority }
+            else {
+                let from = SharedStreakPeriods.firstPeriod(startingOnOrAfter: today.adding(1), goal: g).start
+                g.ruleChanges = [RuleChange(from: from, rule: SharedStreakRule.majority.rawValue)]
+            }
+        }
+        if !g.ruleChanges.isEmpty {
+            let now = g.ruleChanges.last(where: { $0.from <= today }).flatMap { SharedStreakRule(rawValue: $0.rule) } ?? .allActive
+            g.rule = now
+        }
+        return g == self ? nil : g
+    }
 
     init(name: String, emoji: String, schedule: Schedule, rule: SharedStreakRule = .allActive, startDay: LocalDay,
          firstWeekday: Int, targetChanges: [TargetChange] = []) {
@@ -62,7 +112,7 @@ struct SharedStreakGoal: Codable, Hashable {
         targetChanges.sort { $0.from < $1.from }
     }
 
-    private enum CodingKeys: String, CodingKey { case name, emoji, schedule, rule, startDay, firstWeekday, targetChanges }
+    private enum CodingKeys: String, CodingKey { case name, emoji, schedule, rule, startDay, firstWeekday, targetChanges, ruleChanges }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -75,6 +125,7 @@ struct SharedStreakGoal: Codable, Hashable {
         startDay = try c.decode(LocalDay.self, forKey: .startDay)
         firstWeekday = Swift.min(Swift.max(try c.decodeIfPresent(Int.self, forKey: .firstWeekday) ?? 1, 1), 7)
         targetChanges = (try c.decodeIfPresent([TargetChange].self, forKey: .targetChanges) ?? []).sorted { $0.from < $1.from }
+        ruleChanges = ((try? c.decodeIfPresent([RuleChange].self, forKey: .ruleChanges)) ?? []).sorted { $0.from < $1.from }
     }
 
     func encode(to encoder: Encoder) throws {
@@ -86,6 +137,7 @@ struct SharedStreakGoal: Codable, Hashable {
         try c.encode(startDay, forKey: .startDay)
         try c.encode(firstWeekday, forKey: .firstWeekday)
         try c.encode(targetChanges, forKey: .targetChanges)
+        if !ruleChanges.isEmpty { try c.encode(ruleChanges, forKey: .ruleChanges) }
     }
 }
 
@@ -103,15 +155,19 @@ struct SharedStreakMember: Codable, Hashable, Identifiable {
     /// The member's current time zone (from their latest heartbeat), used for finality.
     var timeZoneID: String
     var heartbeatDays: Set<LocalDay> = []
+    /// D2/D7: this member's own target, each change from the member's local day of the change (sorted). Nil: an older
+    /// build that publishes none (judged on the goal target, and never handed the group).
+    var targets: [SharedStreakGoal.TargetChange]? = nil
     var id: UUID { memberID }
 
     init(memberID: UUID, userID: String?, name: String, habitID: UUID, joinDay: LocalDay, isCreator: Bool = false,
-         leftDay: LocalDay? = nil, timeZoneID: String, heartbeatDays: Set<LocalDay> = []) {
+         leftDay: LocalDay? = nil, timeZoneID: String, heartbeatDays: Set<LocalDay> = [], targets: [SharedStreakGoal.TargetChange]? = nil) {
         self.memberID = memberID; self.userID = userID; self.name = name; self.habitID = habitID; self.joinDay = joinDay
         self.isCreator = isCreator; self.leftDay = leftDay; self.timeZoneID = timeZoneID; self.heartbeatDays = heartbeatDays
+        self.targets = targets
     }
 
-    private enum CodingKeys: String, CodingKey { case memberID, userID, name, habitID, joinDay, isCreator, leftDay, timeZoneID, heartbeatDays }
+    private enum CodingKeys: String, CodingKey { case memberID, userID, name, habitID, joinDay, isCreator, leftDay, timeZoneID, heartbeatDays, targets }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -124,6 +180,43 @@ struct SharedStreakMember: Codable, Hashable, Identifiable {
         leftDay = try c.decodeIfPresent(LocalDay.self, forKey: .leftDay)
         timeZoneID = try c.decodeIfPresent(String.self, forKey: .timeZoneID) ?? "UTC"
         heartbeatDays = try c.decodeIfPresent(Set<LocalDay>.self, forKey: .heartbeatDays) ?? []
+        targets = try? c.decodeIfPresent([SharedStreakGoal.TargetChange].self, forKey: .targets)
+    }
+}
+
+/// D2/D7: a member's own target list, published in their member record. Pure.
+enum MemberTargets {
+    static let maxEntries = 50
+
+    /// The per-period count a habit asks for (1 for day kinds).
+    static func target(of schedule: Schedule) -> Int {
+        if case .timesPerPeriod(_, let n) = schedule { return n }
+        return 1
+    }
+
+    static func maxTarget(_ schedule: Schedule) -> Int {
+        if case .timesPerPeriod(let p, _) = schedule { return Schedule.maxTimes(p) }
+        return 1
+    }
+
+    /// My list after my habit now asks for `current`: a change is dated today (D2 immediate) and replaces any entry
+    /// from today on.
+    static func updated(_ list: [SharedStreakGoal.TargetChange]?, current: Int, joinDay: LocalDay, today: LocalDay) -> [SharedStreakGoal.TargetChange] {
+        guard var l = list, !l.isEmpty else { return [.init(from: joinDay, target: current)] }
+        if l.last?.target == current { return l }
+        l.removeAll { $0.from >= today }
+        if l.isEmpty { return [.init(from: min(joinDay, today), target: current)] }
+        if l.last?.target != current { l.append(.init(from: today, target: current)) }
+        return Array(l.suffix(maxEntries))
+    }
+
+    /// Another member's list as read: clamped to the schedule's range, no future days, bounded, sorted.
+    static func cleaned(_ list: [SharedStreakGoal.TargetChange]?, schedule: Schedule, today: LocalDay) -> [SharedStreakGoal.TargetChange]? {
+        guard let list else { return nil }
+        let maxT = maxTarget(schedule)
+        return Array(list.filter { $0.from <= today.adding(1) }
+            .map { SharedStreakGoal.TargetChange(from: $0.from, target: min(max($0.target, 1), maxT)) }
+            .sorted { $0.from < $1.from }.suffix(maxEntries))
     }
 }
 

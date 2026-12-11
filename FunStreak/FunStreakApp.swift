@@ -7,6 +7,10 @@ struct FunStreakApp: App {
 
     init() {
         NotifySwitches.migrate()                                  // the old "Likes and comments" switch becomes Likes + Comments
+        // A UI-test seed starts with the Today switch at its default, unless the test passes -todayMode.
+        if UITestSeed.active && !ProcessInfo.processInfo.arguments.contains("-todayMode") {
+            UserDefaults.standard.removeObject(forKey: "todayMode")
+        }
         // Navigation titles in the campfire text color on every screen (SwiftUI has no title color of its own).
         let text = UIColor(named: "WarmBrown") ?? .label
         UINavigationBar.appearance().largeTitleTextAttributes = [.foregroundColor: text]

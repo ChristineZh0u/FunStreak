@@ -39,11 +39,14 @@ extension AppModel {
 
     /// The join sheet's answer: ask the owner, counting this habit (or a new one made from the goal).
     @MainActor
-    func finishPublicJoin(linking habit: Habit.ID?) async {
+    /// - myTarget: D7, my own count for a new habit on a times-per-period goal (nil: the goal's).
+    func finishPublicJoin(linking habit: Habit.ID?, myTarget: Int? = nil) async {
         guard let p = pendingPublicJoin, let ps = publicSync else { return }
         let id: Habit.ID
         if let habit { id = habit } else {
-            let h = Habit(name: p.goal.name, emoji: p.goal.emoji, schedule: p.goal.schedule)
+            var schedule = p.goal.schedule
+            if let t = myTarget, case .timesPerPeriod(let per, _) = schedule { schedule = .timesPerPeriod(per, min(max(t, 1), Schedule.maxTimes(per))) }
+            let h = Habit(name: p.goal.name, emoji: p.goal.emoji, schedule: schedule)
             upsertHabit(h)
             id = h.id
         }
