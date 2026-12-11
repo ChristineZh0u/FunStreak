@@ -192,6 +192,10 @@ struct HabitDetailView: View {
             .navigationDestination(isPresented: $editing) { HabitEditor(habit: habit) }
             .confirmationDialog(tr("Delete this habit and its history?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button(tr("Delete"), role: .destructive) { model.deleteHabit(habitID); dismiss() }
+            } message: {
+                if model.sharedStreak(linkedTo: habitID) != nil {
+                    Text(tr("It is in a shared streak. The streak stays, and you can link another habit or leave."))
+                }
             }
         } else {
             ContentUnavailableView(tr("Habit not found"), systemImage: "questionmark")
@@ -212,6 +216,9 @@ struct HabitEditor: View {
         _draft = StateObject(wrappedValue: state)
     }
 
+    /// Read live: a habit in a shared streak keeps the streak's days (they must match for all friends).
+    private var linked: SharedStreak? { model.sharedStreak(linkedTo: draft.habitID) }
+
     var body: some View {
         Form {
             Section(tr("Name")) { TextField(tr("Sleep before 11pm"), text: $draft.name) }
@@ -219,21 +226,38 @@ struct HabitEditor: View {
             Section(tr("Emoji")) { EmojiPickerRow(emoji: $draft.emoji) }
             .campfireRow()
             Section {
-                NavigationLink {
-                    SchedulePickerView(schedule: $draft.schedule)
-                } label: {
+                if linked == nil {
+                    NavigationLink {
+                        SchedulePickerView(schedule: $draft.schedule)
+                    } label: {
+                        HStack {
+                            Label(tr("Repeat"), systemImage: "calendar")
+                            Spacer()
+                            Text(verbatim: draft.schedule.summary).foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                    .accessibilityIdentifier("repeat-row")
+                } else {
+                    // Shared days: shown, not a button, with the reason right under it (VoiceOver reads both).
                     HStack {
                         Label(tr("Repeat"), systemImage: "calendar")
                         Spacer()
                         Text(verbatim: draft.schedule.summary).foregroundStyle(Theme.textSecondary)
+                        Image(systemName: "lock.fill").font(.caption).foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("repeat-row")
                 }
-                .accessibilityIdentifier("repeat-row")
+            } footer: {
+                if linked != nil {
+                    Text(tr("Days are shared with friends, so they can't change here.")).foregroundStyle(Theme.textSecondary)
+                        .accessibilityIdentifier("repeat-locked-note")
+                }
             }
             .campfireRow()
             #if !NO_SCREEN_TIME
             SleepSection(draft: draft)          // Screen Time is optional: the section only asks for access when the person turns a sleep habit on
-            ScreenLimitSection(draft: draft)
+            ScreenLimitSection(draft: draft, locked: linked != nil && !draft.limitOn)
             #endif
             if let problem = draft.problem {
                 Section { Text(problem).foregroundStyle(Theme.warn) }

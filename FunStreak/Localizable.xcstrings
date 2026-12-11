@@ -12045,6 +12045,102 @@
           }
         }
       }
+    },
+    "Edit my habit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit my habit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑我的习惯"
+          }
+        }
+      }
+    },
+    "Your name, emoji and sleep times are yours. Days are shared with friends." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your name, emoji and sleep times are yours. Days are shared with friends."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名字、表情和睡眠时间是你自己的。日期和朋友们共享。"
+          }
+        }
+      }
+    },
+    "Your own name, emoji and sleep times are under Edit my habit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own name, emoji and sleep times are under Edit my habit."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你自己的名字、表情和睡眠时间在“编辑我的习惯”里。"
+          }
+        }
+      }
+    },
+    "Days are shared with friends, so they can't change here." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days are shared with friends, so they can't change here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期和朋友们共享，所以这里不能改。"
+          }
+        }
+      }
+    },
+    "A habit in a shared streak can't be a Screen Time limit habit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A habit in a shared streak can't be a Screen Time limit habit."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享打卡里的习惯不能是屏幕时间上限习惯。"
+          }
+        }
+      }
+    },
+    "It is in a shared streak. The streak stays, and you can link another habit or leave." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is in a shared streak. The streak stays, and you can link another habit or leave."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它在共享打卡里。共享打卡会保留，你可以换一个习惯，或者退出。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

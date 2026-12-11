@@ -24,6 +24,7 @@ struct SharedStreakDetailView: View {
     @State private var confirmForget = false
     @State private var pollReset = 0
     @State private var renaming = false
+    @State private var editingMine: Habit?               // "Edit my habit": my own linked habit, pushed on this stack
     @State private var checkGate = TapGate()
     @State private var renameDraft = ""
     @State private var renameNotice: String?
@@ -176,6 +177,14 @@ struct SharedStreakDetailView: View {
                                 .accessibilityLabel(Text(verbatim: "\(doneToday ? tr("Completed") : tr("Complete")), \(model.habit(mine.habitID)?.name ?? s.goal.name)"))
                                 .accessibilityIdentifier("shared-checkin")
                         }
+                        // My own settings (name, emoji, sleep times, Screen Time apps) live in my habit; the days are shared.
+                        if mine.habitID != SharedStreakSharing.noHabit, let myHabit = model.habit(mine.habitID) {
+                            Button { editingMine = myHabit } label: { Label(tr("Edit my habit"), systemImage: "slider.horizontal.3") }
+                                .buttonStyle(.campfireSecondary)
+                                .accessibilityIdentifier("edit-my-habit")
+                            Text(tr("Your name, emoji and sleep times are yours. Days are shared with friends."))
+                                .font(.footnote).foregroundStyle(Theme.textSecondary)
+                        }
                         // P9: an optional photo for today's check-in (shared streaks on the public DB only).
                         if model.isCheckedInToday(habit: mine.habitID, member: AppData.meID) {
                             if let block = model.postBlock(s) { PostBlockLine(block: block) }
@@ -303,6 +312,7 @@ struct SharedStreakDetailView: View {
         // Room below the last button, so it scrolls fully clear of the floating tab bar.
         .contentMargins(.bottom, 72, for: .scrollContent)
         .navigationTitle(s.goal.name)
+        .navigationDestination(item: $editingMine) { HabitEditor(habit: $0).environmentObject(model) }
         .toolbar {
             if model.canRenameSharedStreak(s) {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -327,6 +337,7 @@ struct SharedStreakDetailView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             if let renameNotice { Text(verbatim: renameNotice).foregroundStyle(Theme.warn) }
                             Text(tr("Everyone in this shared streak sees the new name. Your own habit keeps its name."))
+                            Text(tr("Your own name, emoji and sleep times are under Edit my habit."))
                         }
                     }
                     .campfireRow()

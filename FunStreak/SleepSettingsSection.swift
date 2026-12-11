@@ -59,6 +59,8 @@ struct SleepSection: View {
 struct ScreenLimitSection: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var draft: HabitEditorState
+    /// A habit in a shared streak cannot become a limit habit (limit habits are personal). One that already is can switch it off.
+    var locked = false
 
     private var chosenCount: Int {
         draft.selection.applicationTokens.count + draft.selection.categoryTokens.count + draft.selection.webDomainTokens.count
@@ -68,7 +70,11 @@ struct ScreenLimitSection: View {
         Section {
             Toggle(tr("Screen Time limit"), isOn: $draft.limitOn)
                 .onChange(of: draft.limitOn) { _, on in if on { draft.sleepOn = false } }
+                .disabled(locked)
                 .accessibilityIdentifier("screen-limit-toggle")
+            if locked {
+                Text(tr("A habit in a shared streak can't be a Screen Time limit habit.")).font(.caption).foregroundStyle(Theme.textSecondary)
+            }
             if draft.limitOn {
                 Picker(tr("Daily limit"), selection: $draft.limit.limitMinutes) {
                     ForEach(ScreenLimitSettings.choices, id: \.self) { Text(tr("\($0) min")).tag($0) }
