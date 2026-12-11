@@ -476,9 +476,7 @@ struct ActivityView: View {
         case .nudge: tr("\(who) nudged you to check in")
         }
         return HStack(alignment: .top, spacing: Theme.Space.m) {
-            Text(verbatim: String(who.prefix(1)).uppercased()).font(.headline).foregroundStyle(Theme.text)
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .frame(width: 40, height: 40).background(Circle().fill(Theme.row)).accessibilityHidden(true)
+            PersonAvatar(avatar: model.avatar(user: e.userID), name: who, seed: e.userID, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: line).font(.subheadline.weight(new ? .semibold : .regular)).foregroundStyle(Theme.text)
                     .multilineTextAlignment(.leading)

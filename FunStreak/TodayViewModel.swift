@@ -185,6 +185,8 @@ struct TodayViewModel {
 
     // MARK: Habit cards
 
+    func groupHabitCard(_ habit: Habit) -> HabitCard { card(habit) }
+
     private func card(_ habit: Habit) -> HabitCard {
         let due = model.isDueToday(habit: habit.id)
         let streak = model.current(habit: habit.id)
@@ -329,6 +331,8 @@ struct TodayViewModel {
         /// The mark after the name (🔥 / 💯 / ⌛ / none) and the person's own current streak for "🔥 12".
         var mark: StreakMark = .none
         var streak: Int = 0
+        /// Their profile picture (nil: me, shown from my own choice, or an older build: initials).
+        var avatar: Int? = nil
 
         /// "2/3" only when the person's target is more than 1 per period; for 1 the mark says it.
         var showsCount: Bool { if case .progress(_, let t) = kind { return t > 1 }; return true }
@@ -383,7 +387,8 @@ struct TodayViewModel {
                 let zone = s.members.first { $0.memberID == r.memberID }.flatMap { TimeZone(identifier: $0.timeZoneID) } ?? .current
                 mark = StreakMark.mark(checkedIn: r.met, streak: streak, now: now, deadline: p.end.end(in: zone))
             }
-            return SharedLine(id: r.memberID, name: r.name, isMe: r.memberID == AppData.meID, kind: kind, met: r.met, mark: mark, streak: streak)
+            return SharedLine(id: r.memberID, name: r.name, isMe: r.memberID == AppData.meID, kind: kind, met: r.met, mark: mark, streak: streak,
+                              avatar: s.members.first { $0.memberID == r.memberID }?.avatar)
         }
         let ordered = lines.filter(\.isMe) + lines.filter { !$0.isMe }
         var total: (Int, Int)?
@@ -463,4 +468,67 @@ struct TodayViewModel {
 
 extension TodayModeling {
     func memberStreaks(_ s: SharedStreak) -> [UUID: Int] { [:] }
+}
+
+// MARK: Groups list (Today > Groups)
+
+/// The one status line on a group card, from the strict-majority tally. Pure, so every case has a test.
+struct GroupStatus: Equatable {
+    enum Tone: Equatable { case safe, needsMore, atRisk, neutral }
+    var done: Int
+    var of: Int
+    /// People still needed for this period (nil when safe or paused).
+    var more: Int?
+    var tone: Tone
+
+    /// - tally: met / counted / needed for the current period (needed nil while fewer than 2 count).
+    /// - deadline: the end of the current period in my zone; nil for sleep groups (a night counts until the morning,
+    ///   so it is never shown red from the clock).
+    static func make(state: SharedStreakState, tally: TodayViewModel.SharedCard.Tally?, now: Date, deadline: Date?) -> GroupStatus {
+        switch state {
+        case .waiting, .paused, .ended, .unsupported:
+            return GroupStatus(done: tally?.done ?? 0, of: tally?.of ?? 0, more: nil, tone: .neutral)
+        case .active, .broken: break
+        }
+        guard let t = tally else { return GroupStatus(done: 0, of: 0, more: nil, tone: .neutral) }
+        if t.done >= t.needed { return GroupStatus(done: t.done, of: t.of, more: nil, tone: .safe) }
+        let near = deadline.map { now < $0 && now >= $0.addingTimeInterval(-StreakMark.nearWindow) } ?? false
+        return GroupStatus(done: t.done, of: t.of, more: t.needed - t.done, tone: near ? .atRisk : .needsMore)
+    }
+}
+
+extension TodayViewModel {
+    struct GroupCard: Identifiable {
+        var id: UUID { shared.id }
+        var shared: SharedCard
+        /// My linked habit's card (its name, and the check-in when I still need to do it).
+        var habit: HabitCard
+        var members: Int
+        var status: GroupStatus
+        var weekly: Bool
+    }
+
+    /// One card per running group I am in, in the order of my habits.
+    var groupCards: [GroupCard] {
+        let me = model.myMemberID()
+        return model.todayHabits.compactMap { h -> GroupCard? in
+            guard let s = model.todaySharedStreaks.first(where: { s in
+                s.endedDay == nil && s.members.contains { $0.memberID == me && $0.habitID == h.id && $0.leftDay == nil }
+            }) else { return nil }
+            let st = model.sharedStatus(s)
+            let shared = Self.sharedCard(s, st, streaks: model.memberStreaks(s), now: model.todayNow)
+            var weekly = false
+            if case .timesPerPeriod = s.goal.schedule { weekly = true }
+            let deadline: Date? = h.sleep != nil ? nil : st.currentPeriod?.period.end.end(in: model.todayCalendar.timeZone)
+            return GroupCard(shared: shared, habit: groupHabitCard(h), members: shared.lines.count,
+                             status: GroupStatus.make(state: shared.state, tally: shared.tally, now: model.todayNow, deadline: deadline),
+                             weekly: weekly)
+        }
+    }
+
+    /// "3 groups · Daily streaks together".
+    static func groupsSubtitle(count: Int, anyWeekly: Bool) -> String {
+        let n = count == 1 ? tr("1 group") : tr("\(count) groups")
+        return n + " · " + (anyWeekly ? tr("Streaks together") : tr("Daily streaks together"))
+    }
 }

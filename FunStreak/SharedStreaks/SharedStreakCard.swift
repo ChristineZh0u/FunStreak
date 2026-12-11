@@ -116,11 +116,16 @@ func sharedLineA11y(_ line: TodayViewModel.SharedLine, name: String) -> String {
 
 /// A person's name with the small mark right after it (Snapchat style): "Mia 🔥 12", "Kai ⌛", or the name alone.
 struct MemberNameMark: View {
+    @EnvironmentObject private var model: AppModel
     let name: String
     let line: TodayViewModel.SharedLine
+    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 28
 
     var body: some View {
         HStack(spacing: 4) {
+            // The picture before the name; the marks stay after it.
+            PersonAvatar(avatar: line.isMe ? model.myAvatar : line.avatar, name: name, seed: line.id.uuidString, size: avatarSize)
+                .padding(.trailing, 4)
             Text(verbatim: name).foregroundStyle(Theme.text)
             let mark = line.mark.text(streak: line.streak)
             if !mark.isEmpty {

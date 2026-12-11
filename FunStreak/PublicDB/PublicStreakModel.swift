@@ -300,6 +300,8 @@ struct MemberPayload: Codable, Equatable {
     /// D2/D7: my own target, each change from my local day of the change (optional; build 141 on). Its presence also
     /// tells the owner this member runs a build that knows the majority rule (hand-off guard).
     var target: [SharedStreakGoal.TargetChange]? = nil
+    /// My profile picture, 1...30 (optional; build 144 on). Only the people in this group can open the record.
+    var avatar: Int? = nil
 }
 
 /// Feed F3: one like. `v` decides between versions (higher wins, an unlike wins a tie); `at` is for display only, so a

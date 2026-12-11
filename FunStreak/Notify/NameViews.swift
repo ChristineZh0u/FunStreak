@@ -13,6 +13,7 @@ struct NameField: View {
                 .onChange(of: name) { _, new in if new.count > NameRule.maxLength { name = String(new.prefix(NameRule.maxLength)) } }
                 .accessibilityIdentifier("name-field")
             Text(tr("The people in your shared streaks see this name.")).font(.footnote).foregroundStyle(Theme.textSecondary)
+            AvatarRow()                                   // the first name step also offers the picture (a default is already set)
         }
     }
 }

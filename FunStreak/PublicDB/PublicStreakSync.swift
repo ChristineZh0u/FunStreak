@@ -710,7 +710,8 @@ final class PublicStreakSync {
                                     heartbeat: heartbeat, results: results, exceptions: breaks, leftDay: leftDay,
                                     photos: Array(pub.myPhotos.filter { $0.day >= today.adding(-Self.photoListDays) }
                                         .sorted { $0.day > $1.day }.prefix(Self.photoListMax)).map(\.published),
-                                    feed: feedMarks?(me.habitID), target: myTargets)
+                                    feed: feedMarks?(me.habitID), target: myTargets,
+                                    avatar: Avatars.mine(seed: pub.myUserID))
         let plain = try SharedCodec.encodeStrict(payload)
         let digest = SHA256.hash(data: plain + Data(k.tag.utf8)).map { String(format: "%02x", $0) }.joined()
         let pair = "\(id.uuidString)|\(pub.myUserID)|member"
@@ -784,6 +785,7 @@ final class PublicStreakSync {
             var heartbeats: Set<LocalDay> = known?.heartbeatDays.union([e.joinDay]) ?? [e.joinDay]
             var tz = known?.timeZoneID ?? e.timeZoneID
             var targets = known?.targets
+            var avatar = known?.avatar
             if e.state == .approved {
                 let boxes = await self.boxes(id, key: k, user: e.userID, kind: .member, pre: pre) ?? []
                 let newest = boxes.filter { $0.creator == e.userID }.sorted { $0.modifiedAt > $1.modifiedAt }
@@ -798,6 +800,7 @@ final class PublicStreakSync {
                     listedPhotos[e.userID] = p.photos ?? []
                     feeds[e.userID] = p.feed
                     targets = MemberTargets.cleaned(p.target, schedule: s.goal.schedule, today: today)
+                    avatar = Avatars.valid(p.avatar)
                     if let left = p.leftDay, left >= e.joinDay, left <= today.adding(1) { leavers[e.userID] = left }   // their tombstone
                     if p.link.streakID == id.uuidString, p.link.joinDay >= s.createdDay.adding(-1), p.link.joinDay <= today.adding(1) {
                         habitID = p.link.habitID
@@ -823,6 +826,7 @@ final class PublicStreakSync {
             members.append(SharedStreakMember(memberID: mid, userID: e.userID, name: name.isEmpty ? tr("Friend") : name, habitID: habitID,
                                               joinDay: e.joinDay, isCreator: e.userID == s.creatorUserID && e.stint == 0,
                                               leftDay: left, timeZoneID: tz, heartbeatDays: heartbeats, targets: targets))
+            members[members.count - 1].avatar = avatar
         }
         local.update { d in
             guard let i = d.sharedStreaks.firstIndex(where: { $0.id == id }) else { return }

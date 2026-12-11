@@ -67,6 +67,7 @@ struct FeedCommentsSheet: View {
         let hidden = !row.mine && CommentFilter.blocks(row.text) && !revealed.contains(row.id)
         VStack(alignment: .leading, spacing: 4) {
             HStack {
+                PersonAvatar(avatar: row.mine ? model.myAvatar : model.avatar(user: row.userID), name: name, seed: row.userID, size: 28)
                 Text(verbatim: name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 Spacer(minLength: 0)
                 if row.pending { Label(tr("Not sent yet"), systemImage: "clock").font(.caption).foregroundStyle(Theme.textSecondary) }

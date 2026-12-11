@@ -11,6 +11,7 @@ enum DemoSeed {
         let read = Habit(name: "Read 20 pages", emoji: "📖")
         let sleep = Habit(name: "Bed by 11", emoji: "😴", sleep: SleepSettings(bedtimeMinutes: 23 * 60, wakeMinutes: 7 * 60, thresholdMinutes: 10))
         let water = Habit(name: "Drink water", emoji: "💧")
+        let gym = Habit(name: "Gym", emoji: "🏋️", schedule: .timesPerPeriod(.week, 3))
         let started = today.adding(-12)
         var results: [DayResult] = []
         func done(_ member: UUID, _ habit: Habit.ID, _ back: [Int], status: ResultStatus = .done, settled: Bool = false) {
@@ -24,6 +25,8 @@ enum DemoSeed {
         done(AppData.meID, read.id, Array(0...9))
         done(AppData.meID, sleep.id, Array(1...5), status: .passed, settled: true)
         done(AppData.meID, water.id, [0, 1, 2, 4])
+        let groupStart = started
+        done(AppData.meID, gym.id, [1, 3, 8, 10, 12, 15, 17, 19])
 
         // Kai lives in a zone where his day ends in about 90 minutes, so the demo shows his hourglass (⌛) at any hour.
         let kaiZone: String = {
@@ -33,15 +36,19 @@ enum DemoSeed {
             offset = min(max(offset, -12 * 3600), 14 * 3600)
             return TimeZone(secondsFromGMT: Int(offset)).map(\.identifier) ?? tz.identifier
         }()
-        func streak(_ goalName: String, emoji: String, mine: Habit, days: [UserID: [Int]], status: ResultStatus = .done, settled: Bool = false) -> SharedStreak {
+        func streak(_ goalName: String, emoji: String, mine: Habit, days: [UserID: [Int]], status: ResultStatus = .done, settled: Bool = false,
+                    schedule: Schedule = .daily, startDay: LocalDay? = nil, only: Set<UserID>? = nil) -> SharedStreak {
+            let started = startDay ?? groupStart
             var members = [SharedStreakMember(memberID: AppData.meID, userID: "_me", name: "Me", habitID: mine.id, joinDay: started,
-                                              isCreator: true, timeZoneID: tz.identifier, targets: [.init(from: started, target: 1)])]
+                                              isCreator: true, timeZoneID: tz.identifier,
+                                              targets: [.init(from: started, target: MemberTargets.target(of: schedule))])]
             var roster = [PublicMember(userID: "_me", name: "Me", signingKey: Data(count: 32), agreementKey: Data(count: 32), state: .approved,
                                        joinedAt: Date().addingTimeInterval(-12 * 86400), joinDay: started, timeZoneID: tz.identifier)]
-            for (i, f) in friends.enumerated() {
-                let m = SharedStreakMember(memberID: UUID(), userID: f.id, name: f.name, habitID: UUID(), joinDay: started.adding(i),
+            for (i, f) in friends.enumerated() where only?.contains(f.id) ?? true {
+                var m = SharedStreakMember(memberID: UUID(), userID: f.id, name: f.name, habitID: UUID(), joinDay: started.adding(i),
                                            timeZoneID: f.id == "_kai" ? kaiZone : tz.identifier, heartbeatDays: Set((0...12).map { today.adding(-$0) }),
-                                           targets: [.init(from: started.adding(i), target: 1)])
+                                           targets: [.init(from: started.adding(i), target: MemberTargets.target(of: schedule))])
+                m.avatar = [4, 2, 12, 9, 6, 29][i % 6]                     // fox, retriever, owl, polar bear, red panda, octopus
                 members.append(m)
                 roster.append(PublicMember(userID: f.id, name: f.name, signingKey: Data(repeating: UInt8(i + 1), count: 32),
                                            agreementKey: Data(count: 32), state: .approved,
@@ -49,7 +56,7 @@ enum DemoSeed {
                                            joinDay: started.adding(i), timeZoneID: tz.identifier))
                 done(m.memberID, m.habitID, days[f.id] ?? [], status: status, settled: settled)
             }
-            var s = SharedStreak(id: UUID(), goal: SharedStreakGoal(name: goalName, emoji: emoji, schedule: .daily, rule: .majority, startDay: started,
+            var s = SharedStreak(id: UUID(), goal: SharedStreakGoal(name: goalName, emoji: emoji, schedule: schedule, rule: .majority, startDay: started,
                                                                     firstWeekday: 2),
                                  members: members, createdDay: started)
             var pub = PublicShare(myUserID: "_me", ownerUserID: "_me", ownerSigningKey: Data(count: 32), joinTag: "demo-\(goalName)",
@@ -67,8 +74,9 @@ enum DemoSeed {
                                   "_kai": FeedMarks(cur: 3, best: 6, marks: []),
                                   "_ava": FeedMarks(cur: 99, best: 99, marks: [])]           // Ava 🔥 99: tomorrow shows 💯
         // Leo joined today: "Starts soon", counted for the group from tomorrow (D10). Not in the set today.
-        let leo = SharedStreakMember(memberID: UUID(), userID: "_leo", name: "Leo", habitID: UUID(), joinDay: today,
+        var leo = SharedStreakMember(memberID: UUID(), userID: "_leo", name: "Leo", habitID: UUID(), joinDay: today,
                                      timeZoneID: tz.identifier, heartbeatDays: [today], targets: [.init(from: today, target: 1)])
+        leo.avatar = 30                                                // axolotl
         readTogether.members.append(leo)
         readTogether.pub?.roster.append(PublicMember(userID: "_leo", name: "Leo", signingKey: Data(repeating: 9, count: 32),
                                                      agreementKey: Data(count: 32), state: .approved, joinedAt: Date().addingTimeInterval(-600),
@@ -85,8 +93,15 @@ enum DemoSeed {
             "_mia": Array(1...5), "_kai": [1, 2, 4], "_sam": [1, 2, 3], "_lena": Array(1...6), "_ava": Array(1...6)], status: .passed, settled: true)
         sleepTogether.pub?.myNudges = ["_sam": today]          // "Nudged" next to Sam; Kai still shows the Nudge button
 
-        var data = AppData(habits: [read, sleep, water], groups: [], results: results)
-        data.sharedStreaks = [readTogether, sleepTogether]
+        // A weekly group (3 times a week), so the Groups list shows "on target" and "Streaks together".
+        let gymStart = Schedule.periodStart(.week, of: today.adding(-21), firstWeekday: 2)
+        var gymTogether = streak("Gym Crew", emoji: "🏋️", mine: gym, days: [
+            "_mia": [1, 2, 4, 8, 9, 11, 15, 16, 18], "_kai": [2, 9, 10, 12, 16, 17, 20], "_sam": [3, 5, 9, 11, 13, 16, 17, 19]],
+            schedule: .timesPerPeriod(.week, 3), startDay: gymStart, only: ["_mia", "_kai", "_sam"])
+        gymTogether.feedMarks = ["_mia": FeedMarks(cur: 3, best: 3, marks: []), "_sam": FeedMarks(cur: 3, best: 4, marks: [])]
+
+        var data = AppData(habits: [read, sleep, water, gym], groups: [], results: results)
+        data.sharedStreaks = [readTogether, sleepTogether, gymTogether]
         data.savesInitialized = true
         data.photoRulesAccepted = true
         return data

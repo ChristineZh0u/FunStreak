@@ -158,6 +158,8 @@ struct SharedStreakMember: Codable, Hashable, Identifiable {
     /// D2/D7: this member's own target, each change from the member's local day of the change (sorted). Nil: an older
     /// build that publishes none (judged on the goal target, and never handed the group).
     var targets: [SharedStreakGoal.TargetChange]? = nil
+    /// Their profile picture (1...30) from their member record; nil for an older build (shown with initials).
+    var avatar: Int? = nil
     var id: UUID { memberID }
 
     init(memberID: UUID, userID: String?, name: String, habitID: UUID, joinDay: LocalDay, isCreator: Bool = false,
@@ -167,7 +169,7 @@ struct SharedStreakMember: Codable, Hashable, Identifiable {
         self.targets = targets
     }
 
-    private enum CodingKeys: String, CodingKey { case memberID, userID, name, habitID, joinDay, isCreator, leftDay, timeZoneID, heartbeatDays, targets }
+    private enum CodingKeys: String, CodingKey { case memberID, userID, name, habitID, joinDay, isCreator, leftDay, timeZoneID, heartbeatDays, targets, avatar }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -181,6 +183,7 @@ struct SharedStreakMember: Codable, Hashable, Identifiable {
         timeZoneID = try c.decodeIfPresent(String.self, forKey: .timeZoneID) ?? "UTC"
         heartbeatDays = try c.decodeIfPresent(Set<LocalDay>.self, forKey: .heartbeatDays) ?? []
         targets = try? c.decodeIfPresent([SharedStreakGoal.TargetChange].self, forKey: .targets)
+        avatar = Avatars.valid(try? c.decodeIfPresent(Int.self, forKey: .avatar))
     }
 }
 

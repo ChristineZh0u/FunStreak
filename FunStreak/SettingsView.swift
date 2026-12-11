@@ -52,6 +52,12 @@ struct SettingsView: View {
                 }
                 .campfireRow()
 
+                if model.cloudEnabled || model.publicSync != nil {
+                    Section { AvatarRow() } footer: {
+                        Text(tr("The people in your groups see this picture.")).foregroundStyle(Theme.textSecondary)
+                    }
+                    .campfireRow()
+                }
                 if model.cloudEnabled {
                     Section {
                         TextField(tr("Your name"), text: $nameDraft).foregroundStyle(Theme.text)

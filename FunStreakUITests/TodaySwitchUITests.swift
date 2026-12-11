@@ -8,6 +8,21 @@ final class TodaySwitchUITests: XCTestCase {
         }
     }
 
+    func testPickAProfilePictureInSettings() {
+        dismissSystemAlerts()
+        let app = XCUIApplication()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "2", "-noCloud", "-uiTestSeed", "demo"]
+        app.launch()
+        let row = app.buttons["avatar-row"]
+        for _ in 0..<4 where !row.exists { app.swipeUp() }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Profile picture row")
+        let panda = app.buttons["avatar-14"]
+        XCTAssertTrue(row.tapUntil { panda.exists }, "the picker did not open")
+        shot("avatar-picker")
+        panda.tap()
+        XCTAssertTrue(app.buttons["Profile picture: panda"].waitForExistence(timeout: 5), "the choice is saved and shown")
+    }
+
     func testPersonalAndGroupsShowSeparateHabitsAndAGroupCanBeNudged() {
         dismissSystemAlerts()
         let app = XCUIApplication()
@@ -21,7 +36,7 @@ final class TodaySwitchUITests: XCTestCase {
         shot("today-personal")
         // Groups: the two group habits and "New group streak".
         modes.buttons["Groups"].tap()
-        let read = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Read 20 pages'")).firstMatch
+        let read = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Read Together'")).firstMatch
         XCTAssertTrue(read.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Drink water'")).firstMatch.exists)
         app.swipeUp()

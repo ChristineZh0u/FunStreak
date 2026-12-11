@@ -79,7 +79,10 @@ struct TodayView: View {
             }
             // An accepted invitation (also on a cold launch) opens its group here.
             .onAppear(perform: openPendingShared)
-            .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in if vm.hour != lastHour { lastHour = vm.hour; clockTick += 1 } }
+            .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
+                // Groups: each minute, so a card's status turns red inside the last hours without a reopen.
+                if vm.hour != lastHour || mode == .groups { lastHour = vm.hour; clockTick += 1 }
+            }
             .onChange(of: scenePhase) { _, p in if p == .active { clockTick += 1 } }
             .onChange(of: model.openSharedID) { _, _ in openPendingShared() }
             .sheet(isPresented: $showingCalendar) {
@@ -119,8 +122,14 @@ struct TodayView: View {
                     headerButton("plus", label: tr("New habit"), dot: false) { showingNew = true }
                 }
                 Spacer(minLength: 0)
-                HeroStreakView(hero: vm.hero, reduceMotion: reduceMotion)
-                    .padding(.horizontal, 16)
+                if mode == .groups && !vm.groupCards.isEmpty {
+                    let groups = vm.groupCards
+                    GroupsHeroView(subtitle: TodayViewModel.groupsSubtitle(count: groups.count, anyWeekly: groups.contains(where: \.weekly)))
+                        .padding(.horizontal, 20)
+                } else {
+                    HeroStreakView(hero: vm.hero, reduceMotion: reduceMotion)
+                        .padding(.horizontal, 16)
+                }
             }
             .padding(.top, top)
             .padding(.bottom, 40)
@@ -156,7 +165,7 @@ struct TodayView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(tr("Today")).font(.title.weight(.bold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                if !vm.hasNoHabits { Text(verbatim: countsText).font(.callout).foregroundStyle(Color("WarmBrown")) }
+                if !vm.hasNoHabits && mode == .personal { Text(verbatim: countsText).font(.callout).foregroundStyle(Color("WarmBrown")) }
             }
             Picker(tr("Show"), selection: Binding(get: { mode }, set: { modeRaw = $0.rawValue })) {
                 Text(tr("Personal")).tag(TodayViewModel.Mode.personal)
@@ -168,11 +177,14 @@ struct TodayView: View {
             if vm.hasNoHabits {
                 if mode == .groups { EmptyGroupsView(showingNewGroup: $showingNewGroup) }
                 else { EmptyTodayView(showingNew: $showingNew, hasGroups: vm.hasGroups) }
+            } else if mode == .groups {
+                // One calm card per group (Christine's mockup); the check-in stays on the card only while it is mine to do.
+                ForEach(vm.groupCards) { g in GroupCardView(group: g) }
+                newGroupButton
             } else {
                 ForEach(vm.dueCards) { card in TodayHabitCard(card: card, reduceMotion: reduceMotion) }
                 let notDue = vm.notDueCards
                 if !notDue.isEmpty { notDueSection(notDue) }
-                if mode == .groups { newGroupButton }
             }
         }
         .padding(16)
@@ -200,9 +212,13 @@ struct TodayView: View {
 
     private var newGroupButton: some View {
         Button { showingNewGroup = true } label: {
-            Label(tr("New group streak"), systemImage: "person.2.badge.plus").frame(maxWidth: .infinity)
+            Label(tr("Create group"), systemImage: "plus").font(.headline).foregroundStyle(Color("WarmGreenText"))
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(Capsule().fill(Color("WarmGreen").opacity(0.22)))
+                .overlay(Capsule().stroke(Color("WarmGreen").opacity(0.5), lineWidth: 1))
         }
-        .buttonStyle(.campfireSecondary)
+        .buttonStyle(.plain)
+        .padding(.top, 4)
         .accessibilityIdentifier("new-group-streak")
     }
 

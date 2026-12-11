@@ -94,6 +94,16 @@ final class CheckInPostTests: XCTestCase {
         XCTAssertEqual(relaunched.pub?.myPhotos.first?.at, made, "the time is saved with the post")
     }
 
+    /// The profile picture rides in the sealed member record (no new record or field type).
+    func testTheProfilePictureReachesTheGroup() async throws {
+        let saved = UserDefaults.standard.object(forKey: Avatars.storageKey)
+        defer { UserDefaults.standard.set(saved, forKey: Avatars.storageKey) }
+        Avatars.choose(17)
+        let (a, ps, id) = try await group(["B"])
+        await converge([a, ps[0]])
+        XCTAssertEqual(a.streak(id)?.members.first { $0.userID == "_b" }?.avatar, 17)
+    }
+
     func testAPostWithoutATimeNeverShowsNow() {
         let old = SharedPhoto(userID: "_me", day: LocalDay(year: 2026, month: 12, day: 8), name: "p-x", gen: 1, createdAt: .distantPast)
         var item = FeedItem(id: "k", kind: .checkin, streakID: UUID(), userID: "_me", name: "You", day: old.day, n: 0, unit: .day, isMe: true)

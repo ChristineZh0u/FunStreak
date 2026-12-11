@@ -204,12 +204,17 @@ struct FeedCard: View {
         CampfireCard(tint: highlight ? Theme.warn.opacity(0.14) : nil) {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(alignment: .top, spacing: Theme.Space.m) {
-                Text(verbatim: String(item.name.prefix(1)).uppercased())
-                    .font(.headline).foregroundStyle(Theme.text)
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)        // a decoration: keep the letter inside its 40 pt circle
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(highlight ? Theme.warn.opacity(0.2) : Theme.row))
-                    .accessibilityHidden(true)
+                if item.userID != nil || item.isMe {
+                    PersonAvatar(avatar: item.isMe ? model.myAvatar : model.avatar(user: item.userID), name: item.name,
+                                 seed: item.userID ?? "", size: 40)
+                } else {
+                    Text(verbatim: String(item.name.prefix(1)).uppercased())
+                        .font(.headline).foregroundStyle(Theme.text)
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)        // a decoration: keep the letter inside its 40 pt circle
+                        .frame(width: 40, height: 40)
+                        .background(Circle().fill(highlight ? Theme.warn.opacity(0.2) : Theme.row))
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: FeedText.title(item)).font(highlight ? .headline : .subheadline.weight(.semibold))
                         .foregroundStyle(Theme.text)
@@ -307,9 +312,14 @@ struct FeedLikesSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                let names = model.likerNames(item)
+                let names = model.likerNames(item), users = model.likers(item)
                 if names.isEmpty { Text(tr("No likes yet")).foregroundStyle(Theme.textSecondary) }
-                ForEach(names, id: \.self) { Text(verbatim: $0).foregroundStyle(Theme.text) }
+                ForEach(Array(zip(users, names)), id: \.0) { user, name in
+                    HStack(spacing: 10) {
+                        PersonAvatar(avatar: model.avatar(user: user), name: name, seed: user, size: 32)
+                        Text(verbatim: name).foregroundStyle(Theme.text)
+                    }
+                }
             }
             .campfireScreen()
             .navigationTitle(tr("Likes"))
