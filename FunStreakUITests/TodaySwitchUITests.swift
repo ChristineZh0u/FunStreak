@@ -54,7 +54,9 @@ final class TodaySwitchUITests: XCTestCase {
         XCTAssertTrue(nudge.waitForExistence(timeout: 5), "no Nudge button")
         XCTAssertTrue(app.staticTexts["nudged-label"].exists, "Sam shows Nudged")
         shot("group-nudge")
-        nudge.tap()
-        XCTAssertTrue(app.staticTexts.matching(identifier: "nudged-label").element(boundBy: 1).waitForExistence(timeout: 5), "Kai is Nudged after the tap")
+        // A bigger demo group puts the button near the floating tab bar: tap until one more person shows Nudged.
+        let labels = app.staticTexts.matching(identifier: "nudged-label")
+        let before = labels.count
+        XCTAssertTrue(nudge.tapUntil { labels.count > before }, "a friend is Nudged after the tap")
     }
 }

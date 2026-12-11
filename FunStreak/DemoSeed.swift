@@ -5,7 +5,7 @@ import Foundation
 /// local fake public database: no iCloud, no CloudKit, no real accounts. Two shared streaks with placeholder friends
 /// (Mia, Kai, Sam, Lena), check-ins, a milestone, notes, likes and comments, and one shared sleep habit.
 enum DemoSeed {
-    static let friends: [(id: UserID, name: String)] = [("_mia", "Mia"), ("_kai", "Kai"), ("_sam", "Sam"), ("_lena", "Lena")]
+    static let friends: [(id: UserID, name: String)] = [("_mia", "Mia"), ("_kai", "Kai"), ("_sam", "Sam"), ("_lena", "Lena"), ("_ava", "Ava")]
 
     static func data(today: LocalDay, tz: TimeZone) -> AppData {
         let read = Habit(name: "Read 20 pages", emoji: "📖")
@@ -60,19 +60,29 @@ enum DemoSeed {
         }
 
         var readTogether = streak("Read Together", emoji: "📖", mine: read, days: [
-            "_mia": Array(0...8), "_kai": [1, 2, 3, 5, 6, 7], "_sam": Array(0...10), "_lena": [1, 2, 3, 4]])
+            "_mia": Array(0...8), "_kai": [1, 2, 3, 5, 6, 7], "_sam": Array(0...10), "_lena": [1, 2, 3, 4], "_ava": Array(0...11)])
         // Mia 🔥 9, Sam 💯 100 (his habit is older than the group), Kai ⌛ (not yet, 3 in a row), Lena nothing (no streak).
         readTogether.feedMarks = ["_sam": FeedMarks(cur: 100, best: 100, marks: [.init(kind: "m", n: 100, day: today)]),
                                   "_mia": FeedMarks(cur: 9, best: 9, marks: []),
-                                  "_kai": FeedMarks(cur: 3, best: 6, marks: [])]
+                                  "_kai": FeedMarks(cur: 3, best: 6, marks: []),
+                                  "_ava": FeedMarks(cur: 99, best: 99, marks: [])]           // Ava 🔥 99: tomorrow shows 💯
+        // Leo joined today: "Starts soon", counted for the group from tomorrow (D10). Not in the set today.
+        let leo = SharedStreakMember(memberID: UUID(), userID: "_leo", name: "Leo", habitID: UUID(), joinDay: today,
+                                     timeZoneID: tz.identifier, heartbeatDays: [today], targets: [.init(from: today, target: 1)])
+        readTogether.members.append(leo)
+        readTogether.pub?.roster.append(PublicMember(userID: "_leo", name: "Leo", signingKey: Data(repeating: 9, count: 32),
+                                                     agreementKey: Data(count: 32), state: .approved, joinedAt: Date().addingTimeInterval(-600),
+                                                     joinDay: today, timeZoneID: tz.identifier))
         readTogether.photos = [
             SharedPhoto(userID: "_mia", day: today, name: "demo-n1", gen: 1, createdAt: Date().addingTimeInterval(-2 * 3600), rev: 1,
                         caption: "Finished chapter 3 on the bus 🚌", hasImage: false),
             SharedPhoto(userID: "_kai", day: today.adding(-1), name: "demo-n2", gen: 1, createdAt: Date().addingTimeInterval(-26 * 3600), rev: 1,
                         caption: "Short one today, but it counts!", hasImage: false),
+            SharedPhoto(userID: "_ava", day: today, name: "demo-n3", gen: 1, createdAt: Date().addingTimeInterval(-40 * 60), rev: 1,
+                        caption: "Day 99 📚 one more for 100!", hasImage: false),
         ]
         var sleepTogether = streak("Bed by 11", emoji: "😴", mine: sleep, days: [
-            "_mia": Array(1...5), "_kai": [1, 2, 4], "_sam": [1, 2, 3], "_lena": Array(1...6)], status: .passed, settled: true)
+            "_mia": Array(1...5), "_kai": [1, 2, 4], "_sam": [1, 2, 3], "_lena": Array(1...6), "_ava": Array(1...6)], status: .passed, settled: true)
         sleepTogether.pub?.myNudges = ["_sam": today]          // "Nudged" next to Sam; Kai still shows the Nudge button
 
         var data = AppData(habits: [read, sleep, water], groups: [], results: results)
@@ -88,9 +98,11 @@ enum DemoSeed {
         let yesterday = m.todayKey.adding(-1)
         let myItem = FeedKey.make(s.id, .checkin, user: "_me", stint: 0, day: yesterday, n: 0, unit: .day)
         let miaItem = FeedKey.make(s.id, .checkin, user: "_mia", stint: 0, day: m.todayKey, n: 0, unit: .day)
+        let avaItem = FeedKey.make(s.id, .checkin, user: "_ava", stint: 0, day: m.todayKey, n: 0, unit: .day)
         sync.commentCache[s.id] = [
             "_mia": ["d1": FeedComment(item: myItem, text: "Nice streak! 🔥", at: Date().addingTimeInterval(-3 * 3600), itemDay: yesterday)],
             "_kai": ["d2": FeedComment(item: miaItem, text: "Which book is it?", at: Date().addingTimeInterval(-3600), itemDay: m.todayKey)],
+            "_lena": ["d3": FeedComment(item: avaItem, text: "Go Ava, 100 tomorrow! 💯", at: Date().addingTimeInterval(-20 * 60), itemDay: m.todayKey)],
         ]
         m.commit { d in
             guard let i = d.sharedStreaks.firstIndex(where: { $0.id == s.id }) else { return }
