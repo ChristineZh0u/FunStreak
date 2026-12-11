@@ -1,0 +1,90 @@
+#if DEBUG
+import Foundation
+
+/// Debug-only example data: `-uiTestSeed demo` (Debug builds only, never Release / TestFlight). An in-memory file and a
+/// local fake public database: no iCloud, no CloudKit, no real accounts. Two shared streaks with placeholder friends
+/// (Mia, Kai, Sam, Lena), check-ins, a milestone, notes, likes and comments, and one shared sleep habit.
+enum DemoSeed {
+    static let friends: [(id: UserID, name: String)] = [("_mia", "Mia"), ("_kai", "Kai"), ("_sam", "Sam"), ("_lena", "Lena")]
+
+    static func data(today: LocalDay, tz: TimeZone) -> AppData {
+        let read = Habit(name: "Read 20 pages", emoji: "📖")
+        let sleep = Habit(name: "Bed by 11", emoji: "😴", sleep: SleepSettings(bedtimeMinutes: 23 * 60, wakeMinutes: 7 * 60, thresholdMinutes: 10))
+        let water = Habit(name: "Drink water", emoji: "💧")
+        let started = today.adding(-12)
+        var results: [DayResult] = []
+        func done(_ member: UUID, _ habit: Habit.ID, _ back: [Int], status: ResultStatus = .done, settled: Bool = false) {
+            for b in back {
+                var r = DayResult(memberID: member, habitID: habit, day: today.adding(-b), status: status, updatedAt: Date(), timeZoneID: tz.identifier)
+                r.settled = settled
+                results.append(r)
+            }
+        }
+        // My own history.
+        done(AppData.meID, read.id, Array(1...9))
+        done(AppData.meID, sleep.id, Array(1...5), status: .passed, settled: true)
+        done(AppData.meID, water.id, [0, 1, 2, 4])
+
+        func streak(_ goalName: String, emoji: String, mine: Habit, days: [UserID: [Int]], status: ResultStatus = .done, settled: Bool = false) -> SharedStreak {
+            var members = [SharedStreakMember(memberID: AppData.meID, userID: "_me", name: "Me", habitID: mine.id, joinDay: started,
+                                              isCreator: true, timeZoneID: tz.identifier)]
+            var roster = [PublicMember(userID: "_me", name: "Me", signingKey: Data(count: 32), agreementKey: Data(count: 32), state: .approved,
+                                       joinedAt: Date().addingTimeInterval(-12 * 86400), joinDay: started, timeZoneID: tz.identifier)]
+            for (i, f) in friends.enumerated() {
+                let m = SharedStreakMember(memberID: UUID(), userID: f.id, name: f.name, habitID: UUID(), joinDay: started.adding(i),
+                                           timeZoneID: tz.identifier, heartbeatDays: Set((0...12).map { today.adding(-$0) }))
+                members.append(m)
+                roster.append(PublicMember(userID: f.id, name: f.name, signingKey: Data(repeating: UInt8(i + 1), count: 32),
+                                           agreementKey: Data(count: 32), state: .approved,
+                                           joinedAt: Date().addingTimeInterval(-Double(12 - i) * 86400 + Double(i) * 3600),
+                                           joinDay: started.adding(i), timeZoneID: tz.identifier))
+                done(m.memberID, m.habitID, days[f.id] ?? [], status: status, settled: settled)
+            }
+            var s = SharedStreak(id: UUID(), goal: SharedStreakGoal(name: goalName, emoji: emoji, schedule: .daily, startDay: started,
+                                                                    firstWeekday: 2),
+                                 members: members, createdDay: started)
+            var pub = PublicShare(myUserID: "_me", ownerUserID: "_me", ownerSigningKey: Data(count: 32), joinTag: "demo-\(goalName)",
+                                  joinState: .joined, myRecordName: "demo-\(goalName)")
+            pub.roster = roster
+            s.pub = pub
+            return s
+        }
+
+        var readTogether = streak("Read Together", emoji: "📖", mine: read, days: [
+            "_mia": Array(0...8), "_kai": [0, 1, 2, 3, 5, 6, 7], "_sam": Array(0...10), "_lena": [0, 1, 2, 3, 4]])
+        readTogether.feedMarks = ["_sam": FeedMarks(cur: 11, best: 11, marks: [.init(kind: "m", n: 7, day: today.adding(-4))])]
+        readTogether.photos = [
+            SharedPhoto(userID: "_mia", day: today, name: "demo-n1", gen: 1, createdAt: Date().addingTimeInterval(-2 * 3600), rev: 1,
+                        caption: "Finished chapter 3 on the bus 🚌", hasImage: false),
+            SharedPhoto(userID: "_kai", day: today.adding(-1), name: "demo-n2", gen: 1, createdAt: Date().addingTimeInterval(-26 * 3600), rev: 1,
+                        caption: "Short one today, but it counts!", hasImage: false),
+        ]
+        let sleepTogether = streak("Bed by 11", emoji: "😴", mine: sleep, days: [
+            "_mia": Array(1...5), "_kai": [1, 2, 4], "_sam": [1, 2, 3], "_lena": Array(1...6)], status: .passed, settled: true)
+
+        var data = AppData(habits: [read, sleep, water], groups: [], results: results)
+        data.sharedStreaks = [readTogether, sleepTogether]
+        data.savesInitialized = true
+        data.photoRulesAccepted = true
+        return data
+    }
+
+    /// Likes and comments live in the sync's memory, so they are added after the model starts.
+    static func addSocial(_ m: AppModel) {
+        guard let s = m.data.sharedStreaks.first, let sync = m.publicSync else { return }
+        let yesterday = m.todayKey.adding(-1)
+        let myItem = FeedKey.make(s.id, .checkin, user: "_me", stint: 0, day: yesterday, n: 0, unit: .day)
+        let miaItem = FeedKey.make(s.id, .checkin, user: "_mia", stint: 0, day: m.todayKey, n: 0, unit: .day)
+        sync.commentCache[s.id] = [
+            "_mia": ["d1": FeedComment(item: myItem, text: "Nice streak! 🔥", at: Date().addingTimeInterval(-3 * 3600), itemDay: yesterday)],
+            "_kai": ["d2": FeedComment(item: miaItem, text: "Which book is it?", at: Date().addingTimeInterval(-3600), itemDay: m.todayKey)],
+        ]
+        m.commit { d in
+            guard let i = d.sharedStreaks.firstIndex(where: { $0.id == s.id }) else { return }
+            d.sharedStreaks[i].reactions["_sam", default: [:]][myItem] = FeedLike(on: true, v: 1, at: Date().addingTimeInterval(-5 * 3600), itemDay: yesterday)
+            d.sharedStreaks[i].reactions["_lena", default: [:]][myItem] = FeedLike(on: true, v: 1, at: Date().addingTimeInterval(-4 * 3600), itemDay: yesterday)
+            d.sharedStreaks[i].reactions["_kai", default: [:]][miaItem] = FeedLike(on: true, v: 1, at: Date().addingTimeInterval(-1800), itemDay: m.todayKey)
+        }
+    }
+}
+#endif

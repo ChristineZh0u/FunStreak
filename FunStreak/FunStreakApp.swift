@@ -17,6 +17,13 @@ struct FunStreakApp: App {
     private static func makeModel() -> AppModel {
         if let repo = UITestSeed.repositoryIfRequested() {
             // The Feed seed gets a local fake public database, so a like can be tapped (it stays "Not sent yet").
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("demo") {
+                let m = AppModel(repository: repo, backend: nil, publicStore: InMemoryPublicDB().store(for: "_me"), keyStore: InMemoryKeyStore())
+                DemoSeed.addSocial(m)
+                return m
+            }
+            #endif
             if ProcessInfo.processInfo.arguments.contains("feed") || ProcessInfo.processInfo.arguments.contains("activity") {
                 let m = AppModel(repository: repo, backend: nil, publicStore: InMemoryPublicDB().store(for: "_me"), keyStore: InMemoryKeyStore())
                 if ProcessInfo.processInfo.arguments.contains("activity"), let s = m.data.sharedStreaks.first {

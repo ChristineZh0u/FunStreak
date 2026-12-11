@@ -24,6 +24,9 @@ enum UITestSeed {
             (0..<days).map { DayResult(memberID: AppData.meID, habitID: habit, day: today.adding(-$0),
                                        status: .done, updatedAt: Date(), timeZoneID: cal.timeZone.identifier) }
         }
+        #if DEBUG
+        if name == "demo" { return DemoSeed.data(today: today, tz: cal.timeZone) }      // Debug only (DemoSeed.swift)
+        #endif
         switch name {
         case "empty":
             return AppData()
