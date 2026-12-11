@@ -198,9 +198,19 @@ struct PhotoRef: Codable, Hashable {
     /// photo (nil or true = yes; false = a note without a photo).
     var caption: String? = nil
     var image: Bool? = nil
+    /// When the post was first made (kept through edits). Published, so others show the same time. Nil in posts from before
+    /// build 143: then readers use the record's time, and my own phone the time it first saw the post.
+    var at: Date? = nil
 
     /// What goes into my member record: no note text, no flags.
-    var published: PhotoRef { PhotoRef(day: day, name: name, gen: gen, rev: rev) }
+    var published: PhotoRef { PhotoRef(day: day, name: name, gen: gen, rev: rev, at: at) }
+
+    /// The time to show for another member's post: the published `at` when it is plausible (not after the record was saved,
+    /// at most 3 days before it), else the record's time.
+    static func shownTime(_ ref: PhotoRef, recordTime: Date) -> Date {
+        guard let a = ref.at, a <= recordTime, a >= recordTime.addingTimeInterval(-3 * 86_400) else { return recordTime }
+        return a
+    }
 }
 
 /// P9: inside a photo record's `box` (sealed). The full photo is in `photoData`, sealed separately.

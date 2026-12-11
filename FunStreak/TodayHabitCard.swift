@@ -131,7 +131,7 @@ struct TodayHabitCard: View {
 
     private var sleepText: String? {
         switch card.completion {
-        case .sleepPending: tr("Sleeping. Your streak is settled in the morning.")
+        case .sleepPending: tr("Goodnight! Your streak goes up after you wake up.")
         case .sleepFailed: tr("📱 Phone used after bedtime")
         case .limitUnder: tr("📱 Under your limit so far. The day counts at 4 AM.")
         case .limitOver: tr("📱 Over your limit today")

@@ -9069,22 +9069,6 @@
         }
       }
     },
-    "Sleeping. Your streak is settled in the morning." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sleeping. Your streak is settled in the morning."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "睡觉中，连续打卡会在早上结算。"
-          }
-        }
-      }
-    },
     "Slept well. Streak kept." : {
       "localizations" : {
         "en" : {
@@ -12790,6 +12774,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我的目标：每%2$@ %1$@ 次"
+          }
+        }
+      }
+    },
+    "Goodnight! Your streak goes up after you wake up." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goodnight! Your streak goes up after you wake up."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "晚安！醒来后连胜就会加一。"
           }
         }
       }

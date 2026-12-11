@@ -116,7 +116,7 @@ struct HabitDetailView: View {
         switch outcome {
         case .failed: tr("📱 Phone used after bedtime")
         case .passed: tr("Slept well. Streak kept.")
-        default: tr("Sleeping. Your streak is settled in the morning.")
+        default: tr("Goodnight! Your streak goes up after you wake up.")
         }
     }
 

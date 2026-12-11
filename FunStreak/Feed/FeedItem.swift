@@ -176,7 +176,7 @@ enum FeedBuilder {
 
     /// When an item was posted: its own time (a join's roster time, a photo's time), else when this phone first saw it, else unknown.
     static func postTime(_ i: FeedItem, _ seen: [String: Date]) -> Date {
-        i.at ?? i.photo?.createdAt ?? seen[i.id] ?? .distantPast
+        i.at ?? i.photo.map(\.createdAt).flatMap { $0 == .distantPast ? nil : $0 } ?? seen[i.id] ?? .distantPast
     }
 
     /// Successes in a row over the ledger (paused and waiting neither add nor break, like `SharedStreakRules.fold`).

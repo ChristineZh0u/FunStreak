@@ -67,7 +67,8 @@ extension PublicStreakSync {
         if image == nil, let old, old.caption == cap { return }                // nothing changed
         let name = old?.name ?? k.photoName(user: pub.myUserID, day: day)
         let payload = PhotoPayload(streakID: id.uuidString, signingKey: ident.signingPublic, day: day, thumb: thumbBytes, caption: cap)
-        let pending = try seal(id, payload: payload, photo: photoBytes, key: k, name: name, rev: (old?.rev ?? 0) + 1)
+        var pending = try seal(id, payload: payload, photo: photoBytes, key: k, name: name, rev: (old?.rev ?? 0) + 1)
+        pending.ref.at = old?.at ?? now()                                   // an edit keeps the time the post was made
         try photos.addPending(pending)
         do { try await upload(pending) } catch { throw PublicSyncError.queued }       // it is on this phone; the next sync sends it
     }
@@ -123,7 +124,9 @@ extension PublicStreakSync {
                                   bucket: Box.photoBucket, max: Box.maxPhotoSealed, maxPlain: Box.maxPhotoPlain)
             if photo == nil { throw StreakCryptoError.badEnvelope }
         }
-        return try seal(p.streakID, payload: payload, photo: photo, key: k, name: name, rev: p.ref.rev)
+        var moved = try seal(p.streakID, payload: payload, photo: photo, key: k, name: name, rev: p.ref.rev)
+        moved.ref.at = p.ref.at
+        return moved
     }
 
     /// On each sync: send what is still pending, expire my own photos when a retention is set, retry queued deletes.
@@ -197,7 +200,8 @@ extension PublicStreakSync {
         for (user, refs) in listed where !hidden.contains(user) {
             for ref in refs.sorted(by: { $0.day > $1.day }).prefix(Self.photoReadMax) where ref.day >= from && ref.day <= to
                 && PhotoLimits.isValidName(ref.name) && (1...pub.generation).contains(ref.gen) {
-                if let known = s.photos.first(where: { $0.name == ref.name && $0.userID == user }), known.rev == ref.rev {
+                if var known = s.photos.first(where: { $0.name == ref.name && $0.userID == user }), known.rev == ref.rev {
+                    known.createdAt = PhotoRef.shownTime(ref, recordTime: known.createdAt)       // never later than first read
                     if Self.photoAlive(since: known.createdAt, now: t) { keep.append(known) }
                 } else {
                     want[ref.name] = (user, ref)
@@ -215,7 +219,11 @@ extension PublicStreakSync {
                 else { continue }
                 photos.uncache(b.recordName)                       // an edited post: the old sealed copies go
                 photos.cache(b.box, name: b.recordName, full: false)
-                keep.append(SharedPhoto(userID: user, day: ref.day, name: b.recordName, gen: ref.gen, createdAt: b.modifiedAt, rev: ref.rev,
+                // An edited post keeps the time it was first shown here (the record's time is the edit's time).
+                let firstShown = s.photos.first { $0.name == b.recordName && $0.userID == user }?.createdAt
+                let recordTime = min(firstShown ?? b.modifiedAt, b.modifiedAt)
+                keep.append(SharedPhoto(userID: user, day: ref.day, name: b.recordName, gen: ref.gen,
+                                        createdAt: PhotoRef.shownTime(ref, recordTime: recordTime), rev: ref.rev,
                                         caption: Self.cleanCaption(payload.caption), hasImage: payload.thumb.isEmpty ? false : nil))
             }
         }
@@ -238,7 +246,9 @@ extension PublicStreakSync {
     func visiblePhotos(_ id: UUID) -> [SharedPhoto] {
         guard let s = streak(id), let pub = s.pub else { return [] }
         let hidden = Set(local.snapshot.hiddenPhotoCreators)
-        let mine = pub.myPhotos.map { SharedPhoto(userID: pub.myUserID, day: $0.day, name: $0.name, gen: $0.gen, createdAt: now(),
+        // My post's own time. It used to be `now()`, so my posts showed the time the app was opened (a new time every open).
+        // A post from before build 143 has none: `.distantPast` means unknown, and the Feed uses when it was first seen.
+        let mine = pub.myPhotos.map { SharedPhoto(userID: pub.myUserID, day: $0.day, name: $0.name, gen: $0.gen, createdAt: $0.at ?? .distantPast,
                                                   rev: $0.rev, caption: $0.caption, hasImage: $0.image) }
         return (mine + s.photos).filter { !hidden.contains($0.userID) }
     }

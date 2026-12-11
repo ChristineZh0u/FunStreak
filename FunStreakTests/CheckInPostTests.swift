@@ -71,6 +71,44 @@ final class CheckInPostTests: XCTestCase {
         XCTAssertEqual(postRecords("_b").count, 1)
     }
 
+    /// Bug (build 141/142): the time under a post changed on every open. A post keeps the time it was made: for me, for the
+    /// others, across syncs, an edit and a relaunch (a fresh read of the saved file).
+    func testAPostKeepsTheTimeItWasMade() async throws {
+        let (a, ps, id) = try await group(["B"])
+        let b = ps[0]
+        let made = clock.date
+        try await b.sync.post(id, image: nil, caption: "Morning read")
+        await converge([a, b])
+        func shown(_ p: PPhone, _ user: UserID) -> Date? { p.sync.visiblePhotos(id).first { $0.userID == user }?.createdAt }
+        XCTAssertEqual(shown(b, "_b"), made, "my own post: the time I made it, not now")
+        XCTAssertEqual(shown(a, "_b"), made, "the others see the same time")
+        clock.date = clock.date.addingTimeInterval(3 * 3600)
+        await converge([a, b])
+        XCTAssertEqual(shown(b, "_b"), made, "fetched again later: same time")
+        XCTAssertEqual(shown(a, "_b"), made)
+        try await b.sync.post(id, image: nil, caption: "Morning read, edited")
+        await converge([a, b])
+        XCTAssertEqual(shown(b, "_b"), made, "an edit keeps the time")
+        XCTAssertEqual(shown(a, "_b"), made)
+        let relaunched = try JSONDecoder().decode(SharedStreak.self, from: JSONEncoder().encode(try XCTUnwrap(b.streak(id))))
+        XCTAssertEqual(relaunched.pub?.myPhotos.first?.at, made, "the time is saved with the post")
+    }
+
+    func testAPostWithoutATimeNeverShowsNow() {
+        let old = SharedPhoto(userID: "_me", day: LocalDay(year: 2026, month: 12, day: 8), name: "p-x", gen: 1, createdAt: .distantPast)
+        var item = FeedItem(id: "k", kind: .checkin, streakID: UUID(), userID: "_me", name: "You", day: old.day, n: 0, unit: .day, isMe: true)
+        item.photo = old
+        let firstSeen = Date(timeIntervalSince1970: 1_799_000_000)
+        XCTAssertEqual(FeedBuilder.postTime(item, ["k": firstSeen]), firstSeen, "an old post uses when this phone first saw it")
+        XCTAssertEqual(FeedBuilder.postTime(item, [:]), .distantPast, "unknown: no time shown, never 'now'")
+        XCTAssertNil(FeedText.time(item, seen: [:]))
+        // A published time is used only when plausible.
+        let rec = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(PhotoRef.shownTime(PhotoRef(day: old.day, name: "p", gen: 1, at: rec.addingTimeInterval(-60)), recordTime: rec), rec.addingTimeInterval(-60))
+        XCTAssertEqual(PhotoRef.shownTime(PhotoRef(day: old.day, name: "p", gen: 1, at: rec.addingTimeInterval(60)), recordTime: rec), rec, "not after the record")
+        XCTAssertEqual(PhotoRef.shownTime(PhotoRef(day: old.day, name: "p", gen: 1, at: nil), recordTime: rec), rec)
+    }
+
     func testANewPhotoKeepsTheNoteAndAddingAPhotoToANoteWorks() async throws {
         let (a, ps, id) = try await group(["B"])
         let b = ps[0]
