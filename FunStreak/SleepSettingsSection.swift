@@ -37,7 +37,7 @@ struct SleepSection: View {
         } header: {
             Text(tr("Sleep"))
         } footer: {
-            if draft.sleepOn { Text(tr("Your bedtime tap counts in the morning, after your wake time.")) }
+            if draft.sleepOn { Text(tr("Your bedtime tap counts in the morning, after your wake time. In a shared streak, open the app in the morning so your night counts for the group.")) }
         }
         .campfireRow()
         #endif

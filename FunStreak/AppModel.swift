@@ -214,6 +214,12 @@ final class AppModel: ObservableObject, LocalStore {
         }
     }
 
+    /// The first night that counts as a sleep night for a habit switched to sleep (`settledSleepResult` skips older days).
+    func markSleepStart(_ id: Habit.ID) {
+        let night = NightKey.night(for: now(), in: timeZone)
+        commit { $0.sleepFrom[id.uuidString] = night }
+    }
+
     func deleteHabit(_ id: Habit.ID) {
         commit { d in
             d.habits.removeAll { $0.id == id }
@@ -235,6 +241,8 @@ final class AppModel: ObservableObject, LocalStore {
     private func settledSleepResult(_ r: DayResult, in d: AppData) -> DayResult? {
         guard r.memberID == AppData.meID, r.status != .none,
               let habit = d.habits.first(where: { $0.id == r.habitID }), let sleep = habit.sleep else { return nil }
+        // A habit that became a sleep habit later: its earlier days are plain check-ins, never re-judged.
+        if let from = d.sleepFrom[habit.id.uuidString], r.day < from { return nil }
         // The Screen Time check only runs on due nights. A tap on a non-due night stays a plain success (bonus).
         guard habit.schedule.isDue(r.day) else { return nil }
         let night = r.day.start(in: timeZone)
@@ -265,8 +273,11 @@ final class AppModel: ObservableObject, LocalStore {
     /// Days that count toward the streak. Sleep counts only nights settled as passed.
     func successDays(habit: Habit.ID, member: UUID = AppData.meID, sleep: Bool? = nil) -> Set<LocalDay> {
         let isSleep = sleep ?? (self.habit(habit)?.isPhoneJudged == true)
+        let from = member == AppData.meID ? data.sleepFrom[habit.uuidString] : nil
         return Set(effectiveResults.filter { r in
-            r.habitID == habit && r.memberID == member && (isSleep ? r.status == .passed : r.isSuccess)
+            // Days before a habit became a sleep habit count as plain check-ins.
+            let judged = isSleep && (from.map { r.day >= $0 } ?? true)
+            return r.habitID == habit && r.memberID == member && (judged ? r.status == .passed : r.isSuccess)
         }.map(\.day))
     }
 

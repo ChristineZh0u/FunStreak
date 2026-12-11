@@ -70,7 +70,11 @@ final class SharedStreakModelTests: XCTestCase {
     func testOnlySupportedHabitsCanBeShared() {
         let m = model()
         let sleep = m.addHabit(name: "Sleep", emoji: "😴", sleep: SleepSettings())
-        XCTAssertNil(m.createSharedStreak(habit: sleep.id, startDay: m.todayKey), "no sleep habits")
+        XCTAssertNotNil(m.createSharedStreak(habit: sleep.id, startDay: m.todayKey), "sleep habits can be shared")
+        let limit = Habit(name: "Less phone", emoji: "📱", screenLimit: ScreenLimitSettings())
+        m.upsertHabit(limit)
+        XCTAssertNil(m.createSharedStreak(habit: limit.id, startDay: m.todayKey), "a Screen Time limit habit stays personal")
+        XCTAssertFalse(m.canInviteFriends(habit: limit.id))
         let monthly = Habit(name: "Hike", emoji: "🥾", schedule: .timesPerPeriod(.month, 2))
         m.upsertHabit(monthly)
         XCTAssertNil(m.createSharedStreak(habit: monthly.id, startDay: m.todayKey), "month goals are not offered in v1")
@@ -94,10 +98,52 @@ final class SharedStreakModelTests: XCTestCase {
         // A second Save does not make another one.
         XCTAssertTrue(draft.save(into: m))
         XCTAssertEqual(m.data.sharedStreaks.count, 1)
-        // A sleep draft cannot share.
+        // A sleep draft can share; a Screen Time limit draft cannot.
         let sleepy = HabitEditorState(habit: nil)
         sleepy.sleepOn = true
-        XCTAssertFalse(sleepy.canShare)
+        XCTAssertTrue(sleepy.canShare)
+        let limited = HabitEditorState(habit: nil)
+        limited.limitOn = true
+        XCTAssertFalse(limited.canShare)
+    }
+
+    /// docs/SLEEP_SHARED_PLAN.md: a linked habit can turn sleep on with its own bedtime, but cannot become a limit habit or
+    /// change its schedule.
+    func testALinkedHabitCanBecomeASleepHabitButNotALimitOrAnotherSchedule() {
+        let m = model()
+        let read = m.addHabit(name: "Bed by 11", emoji: "😴")
+        XCTAssertNotNil(m.createSharedStreak(habit: read.id, startDay: m.todayKey))
+        let draft = HabitEditorState(habit: m.habit(read.id))
+        draft.sleepOn = true
+        draft.sleep = SleepSettings(bedtimeMinutes: 22 * 60 + 30, wakeMinutes: 6 * 60, thresholdMinutes: 10)
+        _ = draft.save(into: m)
+        XCTAssertEqual(m.habit(read.id)?.sleep?.bedtimeMinutes, 22 * 60 + 30, "my own bedtime")
+        XCTAssertNotNil(m.sharedStreak(linkedTo: read.id), "still linked")
+        let limit = HabitEditorState(habit: m.habit(read.id))
+        limit.limitOn = true
+        XCTAssertFalse(limit.save(into: m))
+        XCTAssertNil(m.habit(read.id)?.screenLimit)
+        let weekly = HabitEditorState(habit: m.habit(read.id))
+        weekly.schedule = .timesPerPeriod(.week, 3)
+        XCTAssertFalse(weekly.save(into: m))
+        XCTAssertEqual(m.habit(read.id)?.schedule, .daily)
+    }
+
+    /// Turning sleep on for an old habit never re-judges its old check-ins.
+    func testTurningSleepOnKeepsOldDaysAsTheyWere() {
+        let m = model()
+        let h = m.addHabit(name: "Read", emoji: "📖")
+        let old = m.todayKey.adding(-3)
+        m.commit { $0.results.append(DayResult(memberID: AppData.meID, habitID: h.id, day: old, status: .done, updatedAt: Date(),
+                                               timeZoneID: TimeZone.current.identifier)) }
+        let draft = HabitEditorState(habit: m.habit(h.id))
+        draft.sleepOn = true
+        _ = draft.save(into: m)
+        m.refresh()
+        let r = m.data.results.first { $0.habitID == h.id && $0.day == old }
+        XCTAssertEqual(r?.status, .done)
+        XCTAssertEqual(r?.settled, false)
+        XCTAssertTrue(m.successDays(habit: h.id).contains(old), "the old check-in still counts")
     }
 
     func testAnOldFileWithoutSharedStreaksLoads() throws {

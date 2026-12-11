@@ -34,6 +34,70 @@
         }
       }
     },
+    "%@ also commented on %@'s post: “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ also commented on %@'s post: “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 也评论了 %@ 的打卡：“%@”"
+          }
+        }
+      }
+    },
+    "%@ also commented on %@'s post: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ also commented on %@'s post: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 也评论了 %@ 的打卡：%@"
+          }
+        }
+      }
+    },
+    "%@ and %@ others" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ and %@ others"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 等 %@ 人"
+          }
+        }
+      }
+    },
+    "%@ and 1 other" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ and 1 other"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 等 2 人"
+          }
+        }
+      }
+    },
     "%@ checked in" : {
       "localizations" : {
         "en" : {
@@ -63,6 +127,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 今天已打卡"
+          }
+        }
+      }
+    },
+    "%@ checked in: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ checked in: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 打卡了：%@"
+          }
+        }
+      }
+    },
+    "%@ commented on your post: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ commented on your post: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 评论了你的打卡：%@"
+          }
+        }
+      }
+    },
+    "%@ commented: “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ commented: “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 评论了：“%@”"
           }
         }
       }
@@ -143,6 +255,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@加入了"
+          }
+        }
+      }
+    },
+    "%@ liked your check-in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ liked your check-in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 赞了你的打卡"
+          }
+        }
+      }
+    },
+    "%@ liked your check-in for %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ liked your check-in for %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 赞了你的“%@”打卡"
+          }
+        }
+      }
+    },
+    "%@ new" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ new"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 条新消息"
+          }
+        }
+      }
+    },
+    "%@ new posts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ new posts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 条新动态"
+          }
+        }
+      }
+    },
+    "%@ of %@ characters" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@ characters"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ / %@ 个字符"
           }
         }
       }
@@ -1364,6 +1556,22 @@
         }
       }
     },
+    "⏸ Paused: needs Screen Time access" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⏸ Paused: needs Screen Time access"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⏸ 已暂停：需要“屏幕使用时间”权限"
+          }
+        }
+      }
+    },
     "⚠️ Streak at risk" : {
       "localizations" : {
         "en" : {
@@ -1380,6 +1588,22 @@
         }
       }
     },
+    "📱 Over your limit today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 Over your limit today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 今天超过了上限"
+          }
+        }
+      }
+    },
     "📱 Phone used after bedtime" : {
       "localizations" : {
         "en" : {
@@ -1392,6 +1616,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "📱 就寝后使用了手机"
+          }
+        }
+      }
+    },
+    "📱 Tracking starts tomorrow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 Tracking starts tomorrow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 明天开始统计"
+          }
+        }
+      }
+    },
+    "📱 Under your limit so far. The day counts at 4 AM." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 Under your limit so far. The day counts at 4 AM."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 目前还在上限以内。凌晨 4 点这一天就算完成。"
           }
         }
       }
@@ -1440,6 +1696,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 个赞"
+          }
+        }
+      }
+    },
+    "1 new post" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 new post"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 条新动态"
           }
         }
       }
@@ -1664,6 +1936,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关于"
+          }
+        }
+      }
+    },
+    "Activity" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "消息"
           }
         }
       }
@@ -2415,6 +2703,22 @@
         }
       }
     },
+    "Blur photos from others" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blur photos from others"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模糊他人的照片"
+          }
+        }
+      }
+    },
     "Bullying or harassment" : {
       "localizations" : {
         "en" : {
@@ -2427,6 +2731,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "霸凌或骚扰"
+          }
+        }
+      }
+    },
+    "Busy. Trying again in a moment." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busy. Trying again in a moment."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器有点忙，稍后会自动再试。"
           }
         }
       }
@@ -2674,6 +2994,22 @@
         }
       }
     },
+    "Choose apps that count" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose apps that count"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择要计入的 App"
+          }
+        }
+      }
+    },
     "Choose apps to watch" : {
       "localizations" : {
         "en" : {
@@ -2718,6 +3054,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择照片"
+          }
+        }
+      }
+    },
+    "Choose the apps that count to turn the limit on." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the apps that count to turn the limit on."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择要计入的 App，才能打开上限。"
           }
         }
       }
@@ -2798,6 +3150,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "评论"
+          }
+        }
+      }
+    },
+    "Comments on my posts and threads I joined" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comments on my posts and threads I joined"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的帖子和我参与的讨论下的评论"
           }
         }
       }
@@ -3157,6 +3525,22 @@
         }
       }
     },
+    "Daily limit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily limit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天上限"
+          }
+        }
+      }
+    },
     "Day %lld Together" : {
       "localizations" : {
         "en" : {
@@ -3402,6 +3786,7 @@
       }
     },
     "Details" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4049,6 +4434,22 @@
         }
       }
     },
+    "Fix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fix"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修复"
+          }
+        }
+      }
+    },
     "Food & drink" : {
       "localizations" : {
         "en" : {
@@ -4146,6 +4547,22 @@
         }
       }
     },
+    "Fun Streak can check whether the apps you pick were used for more than your daily limit. If they were, the day does not count." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fun Streak can check whether the apps you pick were used for more than your daily limit. If they were, the day does not count."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "趣味打卡可以检查你选的 App 是否用超了每天的上限。如果超了，这一天就不算。"
+          }
+        }
+      }
+    },
     "Fun Streak can check whether you used your phone after bedtime. If you did, the night does not count." : {
       "localizations" : {
         "en" : {
@@ -4190,6 +4607,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "趣味打卡没有添加照片的权限。请在“设置”里为趣味打卡打开“仅添加照片”。"
+          }
+        }
+      }
+    },
+    "Fun Streak never learns which apps you pick or how long you use them." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fun Streak never learns which apps you pick or how long you use them."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "趣味打卡不会知道你选了哪些 App，也不会知道你用了多久。"
           }
         }
       }
@@ -4809,6 +5242,22 @@
         }
       }
     },
+    "Idea" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idea"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想法"
+          }
+        }
+      }
+    },
     "If the link is not tappable in a chat app, they can copy it and use Settings > Paste invite link." : {
       "localizations" : {
         "en" : {
@@ -4838,6 +5287,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不活跃"
+          }
+        }
+      }
+    },
+    "Include app version and phone model" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Include app version and phone model"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含应用版本和手机型号"
           }
         }
       }
@@ -5156,6 +5621,22 @@
         }
       }
     },
+    "Keep screen time under your limit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep screen time under your limit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把屏幕时间控制在上限以内"
+          }
+        }
+      }
+    },
     "Language" : {
       "localizations" : {
         "en" : {
@@ -5416,6 +5897,22 @@
         }
       }
     },
+    "Likes and comments on your check-ins show up here." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Likes and comments on your check-ins show up here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "别人对你打卡的点赞和评论会显示在这里。"
+          }
+        }
+      }
+    },
     "Link %@" : {
       "localizations" : {
         "en" : {
@@ -5493,6 +5990,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这台 iPhone 未设置邮件。请复制报告或分享。"
+          }
+        }
+      }
+    },
+    "Mail is not set up on this iPhone. Copy your feedback or share it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mail is not set up on this iPhone. Copy your feedback or share it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这部 iPhone 还没有设置邮件。可以复制反馈或分享出去。"
           }
         }
       }
@@ -5692,6 +6205,22 @@
         }
       }
     },
+    "More actions" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More actions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多操作"
+          }
+        }
+      }
+    },
     "My habits in this group" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5737,6 +6266,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自然与户外"
+          }
+        }
+      }
+    },
+    "new" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "new"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新"
           }
         }
       }
@@ -5819,6 +6364,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新习惯"
+          }
+        }
+      }
+    },
+    "New posts from others" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New posts from others"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他人的新动态"
           }
         }
       }
@@ -6278,6 +6839,22 @@
         }
       }
     },
+    "Nothing is sent until you tap Send. The email has only what you type, plus app version and phone model if you turn this on." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is sent until you tap Send. The email has only what you type, plus app version and phone model if you turn this on."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点“发送”之前不会发出任何内容。邮件只包含你输入的文字，打开此开关时还会加上应用版本和手机型号。"
+          }
+        }
+      }
+    },
     "Nothing leaves your iPhone." : {
       "localizations" : {
         "en" : {
@@ -6322,6 +6899,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通知已关闭。请在“设置”里打开，才能收到请求和回复。"
+          }
+        }
+      }
+    },
+    "Notifications can arrive late. The Activity list in the Feed is always complete." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications can arrive late. The Activity list in the Feed is always complete."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知可能会晚一点到。动态页里的“活动”列表始终是完整的。"
           }
         }
       }
@@ -6504,6 +7097,22 @@
         }
       }
     },
+    "Open photo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open photo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开照片"
+          }
+        }
+      }
+    },
     "Open Settings" : {
       "localizations" : {
         "en" : {
@@ -6532,6 +7141,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开"
+          }
+        }
+      }
+    },
+    "Opens the post" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the post"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开这条打卡"
           }
         }
       }
@@ -6581,6 +7206,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他"
+          }
+        }
+      }
+    },
+    "Over your limit in a day (4 AM to 4 AM), the day does not count. At or under it, it counts by itself. No tap needed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over your limit in a day (4 AM to 4 AM), the day does not count. At or under it, it counts by itself. No tap needed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一天里（凌晨 4 点到第二天凌晨 4 点）超过上限，这一天就不算。不超过就会自动算完成，不用打卡。"
           }
         }
       }
@@ -6813,6 +7454,22 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Personal photos stay on this iPhone and are not in backups. Save your own photos to keep a copy." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal photos stay on this iPhone and are not in backups. Save your own photos to keep a copy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人照片只保存在这部 iPhone 上，不在备份里。想留一份请保存你自己的照片。"
           }
         }
       }
@@ -7087,6 +7744,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上个月"
+          }
+        }
+      }
+    },
+    "Problem" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problem"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "问题"
           }
         }
       }
@@ -7591,6 +8264,54 @@
         }
       }
     },
+    "Screen Time" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕使用时间"
+          }
+        }
+      }
+    },
+    "Screen Time access is off for Fun Streak. Turn it on in the Settings app to use the phone check." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time access is off for Fun Streak. Turn it on in the Settings app to use the phone check."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "趣味打卡的“屏幕使用时间”权限已关闭。请在“设置”App 里打开，才能使用手机使用检查。"
+          }
+        }
+      }
+    },
+    "Screen Time access is off, so the limit is paused. Days are not counted until it is on." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time access is off, so the limit is paused. Days are not counted until it is on."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“屏幕使用时间”权限已关闭，所以上限已暂停。打开之前，这些天不计算。"
+          }
+        }
+      }
+    },
     "Screen Time access is off, so the phone check is not running." : {
       "localizations" : {
         "en" : {
@@ -7603,6 +8324,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "屏幕使用时间权限未开启，手机检查没有运行。"
+          }
+        }
+      }
+    },
+    "Screen Time access is off, so the phone check is not running. Your bedtime tap still counts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time access is off, so the phone check is not running. Your bedtime tap still counts."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“屏幕使用时间”权限已关闭，所以手机使用检查没有运行。你的睡前打卡仍然有效。"
           }
         }
       }
@@ -7651,6 +8388,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "屏幕使用时间无法启动。请在真实的 iPhone 上重试。"
+          }
+        }
+      }
+    },
+    "Screen Time is used only for a sleep habit, and we ask only now, because you are setting one up. If you say no, the habit still works: your bedtime tap counts and the phone check is left out. You can change this any time in the Settings app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time is used only for a sleep habit, and we ask only now, because you are setting one up. If you say no, the habit still works: your bedtime tap counts and the phone check is left out. You can change this any time in the Settings app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“屏幕使用时间”只用于睡眠习惯，而且只在你设置睡眠习惯时才询问。如果你不允许，习惯照样可用：你的睡前打卡仍然有效，只是不做手机使用检查。你随时可以在“设置”App 里更改。"
+          }
+        }
+      }
+    },
+    "Screen Time is used only for this limit, and we ask only now, because you are setting it up. Without access the habit is paused: days are not counted, and nothing breaks. You can change this any time in the Settings app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time is used only for this limit, and we ask only now, because you are setting it up. Without access the habit is paused: days are not counted, and nothing breaks. You can change this any time in the Settings app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“屏幕使用时间”只用于这个上限，而且只在你设置它时才询问。没有权限时，这个习惯会暂停：这些天不计算，也不会断。你随时可以在“设置”App 里更改。"
+          }
+        }
+      }
+    },
+    "Screen Time limit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time limit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕时间上限"
           }
         }
       }
@@ -7749,6 +8534,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "发送调试报告"
+          }
+        }
+      }
+    },
+    "Send feedback" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send feedback"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送反馈"
           }
         }
       }
@@ -9320,6 +10121,22 @@
         }
       }
     },
+    "Tick what counts. To leave an app out, open its category and untick it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tick what counts. To leave an app out, open its category and untick it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "勾选要计入的内容。想排除某个 App，就打开它所在的类别，取消勾选它。"
+          }
+        }
+      }
+    },
     "Times a month" : {
       "localizations" : {
         "en" : {
@@ -9557,6 +10374,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请在“设置”中允许 Fun Streak 使用相机后再拍照。"
+          }
+        }
+      }
+    },
+    "Type" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "类型"
           }
         }
       }
@@ -10137,6 +10970,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "谁点了赞"
+          }
+        }
+      }
+    },
+    "Why we ask" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why we ask"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为什么需要"
           }
         }
       }
@@ -10826,18 +11675,18 @@
         }
       }
     },
-    "Your bedtime tap counts in the morning, after your wake time." : {
+    "Your feedback" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your bedtime tap counts in the morning, after your wake time."
+            "value" : "Your feedback"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "睡觉打卡会在早上、起床时间之后结算。"
+            "value" : "你的反馈"
           }
         }
       }
@@ -11149,866 +11998,50 @@
         }
       }
     },
-    "Activity" : {
+    "Your bedtime tap counts in the morning, after your wake time. In a shared streak, open the app in the morning so your night counts for the group." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activity"
+            "value" : "Your bedtime tap counts in the morning, after your wake time. In a shared streak, open the app in the morning so your night counts for the group."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "消息"
+            "value" : "你的睡前打卡会在早上、起床时间之后才算数。在共享打卡里，早上打开一下 App，你的这一晚才会算进大家的记录。"
           }
         }
       }
     },
-    "%@ new" : {
+    "This habit is in a shared streak, so it can't be a Screen Time limit habit." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ new"
+            "value" : "This habit is in a shared streak, so it can't be a Screen Time limit habit."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 条新消息"
+            "value" : "这个习惯在共享打卡里，所以不能改成屏幕时间上限习惯。"
           }
         }
       }
     },
-    "Likes and comments on your check-ins show up here." : {
+    "This habit is in a shared streak, so its schedule must stay the same as the streak's." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Likes and comments on your check-ins show up here."
+            "value" : "This habit is in a shared streak, so its schedule must stay the same as the streak's."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "别人对你打卡的点赞和评论会显示在这里。"
-          }
-        }
-      }
-    },
-    "%@ liked your check-in for %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ liked your check-in for %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 赞了你的“%@”打卡"
-          }
-        }
-      }
-    },
-    "%@ commented: “%@”" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ commented: “%@”"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 评论了：“%@”"
-          }
-        }
-      }
-    },
-    "%@ also commented on %@'s post: “%@”" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ also commented on %@'s post: “%@”"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 也评论了 %@ 的打卡：“%@”"
-          }
-        }
-      }
-    },
-    "new" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "new"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新"
-          }
-        }
-      }
-    },
-    "Opens the post" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens the post"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开这条打卡"
-          }
-        }
-      }
-    },
-    "%@ and %@ others" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ and %@ others"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 等 %@ 人"
-          }
-        }
-      }
-    },
-    "%@ commented on your post: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ commented on your post: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 评论了你的打卡：%@"
-          }
-        }
-      }
-    },
-    "%@ also commented on %@'s post: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ also commented on %@'s post: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 也评论了 %@ 的打卡：%@"
-          }
-        }
-      }
-    },
-    "%@ liked your check-in" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ liked your check-in"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 赞了你的打卡"
-          }
-        }
-      }
-    },
-    "1 new post" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 new post"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 条新动态"
-          }
-        }
-      }
-    },
-    "%@ new posts" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ new posts"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 条新动态"
-          }
-        }
-      }
-    },
-    "%@ and 1 other" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ and 1 other"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 等 2 人"
-          }
-        }
-      }
-    },
-    "Personal photos stay on this iPhone and are not in backups. Save your own photos to keep a copy." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal photos stay on this iPhone and are not in backups. Save your own photos to keep a copy."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "个人照片只保存在这部 iPhone 上，不在备份里。想留一份请保存你自己的照片。"
-          }
-        }
-      }
-    },
-    "More actions" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More actions"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更多操作"
-          }
-        }
-      }
-    },
-    "Blur photos from others" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blur photos from others"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "模糊他人的照片"
-          }
-        }
-      }
-    },
-    "Fix" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fix"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修复"
-          }
-        }
-      }
-    },
-    "Open photo" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open photo"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开照片"
-          }
-        }
-      }
-    },
-    "Busy. Trying again in a moment." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Busy. Trying again in a moment."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "服务器有点忙，稍后会自动再试。"
-          }
-        }
-      }
-    },
-    "New posts from others" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New posts from others"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "他人的新动态"
-          }
-        }
-      }
-    },
-    "Comments on my posts and threads I joined" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comments on my posts and threads I joined"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "我的帖子和我参与的讨论下的评论"
-          }
-        }
-      }
-    },
-    "Notifications can arrive late. The Activity list in the Feed is always complete." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notifications can arrive late. The Activity list in the Feed is always complete."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通知可能会晚一点到。动态页里的“活动”列表始终是完整的。"
-          }
-        }
-      }
-    },
-    "%@ checked in: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ checked in: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 打卡了：%@"
-          }
-        }
-      }
-    },
-    "Send feedback" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Send feedback"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发送反馈"
-          }
-        }
-      }
-    },
-    "Idea" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Idea"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "想法"
-          }
-        }
-      }
-    },
-    "Problem" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Problem"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "问题"
-          }
-        }
-      }
-    },
-    "Type" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Type"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "类型"
-          }
-        }
-      }
-    },
-    "Your feedback" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your feedback"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的反馈"
-          }
-        }
-      }
-    },
-    "%@ of %@ characters" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ of %@ characters"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ / %@ 个字符"
-          }
-        }
-      }
-    },
-    "Include app version and phone model" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Include app version and phone model"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "包含应用版本和手机型号"
-          }
-        }
-      }
-    },
-    "Nothing is sent until you tap Send. The email has only what you type, plus app version and phone model if you turn this on." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing is sent until you tap Send. The email has only what you type, plus app version and phone model if you turn this on."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点“发送”之前不会发出任何内容。邮件只包含你输入的文字，打开此开关时还会加上应用版本和手机型号。"
-          }
-        }
-      }
-    },
-    "Mail is not set up on this iPhone. Copy your feedback or share it." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mail is not set up on this iPhone. Copy your feedback or share it."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这部 iPhone 还没有设置邮件。可以复制反馈或分享出去。"
-          }
-        }
-      }
-    },
-    "Why we ask" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Why we ask"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "为什么需要"
-          }
-        }
-      }
-    },
-    "Screen Time is used only for a sleep habit, and we ask only now, because you are setting one up. If you say no, the habit still works: your bedtime tap counts and the phone check is left out. You can change this any time in the Settings app." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Screen Time is used only for a sleep habit, and we ask only now, because you are setting one up. If you say no, the habit still works: your bedtime tap counts and the phone check is left out. You can change this any time in the Settings app."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“屏幕使用时间”只用于睡眠习惯，而且只在你设置睡眠习惯时才询问。如果你不允许，习惯照样可用：你的睡前打卡仍然有效，只是不做手机使用检查。你随时可以在“设置”App 里更改。"
-          }
-        }
-      }
-    },
-    "Screen Time access is off for Fun Streak. Turn it on in the Settings app to use the phone check." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Screen Time access is off for Fun Streak. Turn it on in the Settings app to use the phone check."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "趣味打卡的“屏幕使用时间”权限已关闭。请在“设置”App 里打开，才能使用手机使用检查。"
-          }
-        }
-      }
-    },
-    "Screen Time access is off, so the phone check is not running. Your bedtime tap still counts." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Screen Time access is off, so the phone check is not running. Your bedtime tap still counts."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“屏幕使用时间”权限已关闭，所以手机使用检查没有运行。你的睡前打卡仍然有效。"
-          }
-        }
-      }
-    },
-    "Choose the apps that count to turn the limit on." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose the apps that count to turn the limit on."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择要计入的 App，才能打开上限。"
-          }
-        }
-      }
-    },
-    "📱 Under your limit so far. The day counts at 4 AM." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "📱 Under your limit so far. The day counts at 4 AM."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "📱 目前还在上限以内。凌晨 4 点这一天就算完成。"
-          }
-        }
-      }
-    },
-    "📱 Over your limit today" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "📱 Over your limit today"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "📱 今天超过了上限"
-          }
-        }
-      }
-    },
-    "⏸ Paused: needs Screen Time access" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⏸ Paused: needs Screen Time access"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⏸ 已暂停：需要“屏幕使用时间”权限"
-          }
-        }
-      }
-    },
-    "📱 Tracking starts tomorrow" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "📱 Tracking starts tomorrow"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "📱 明天开始统计"
-          }
-        }
-      }
-    },
-    "Screen Time limit" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Screen Time limit"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "屏幕时间上限"
-          }
-        }
-      }
-    },
-    "Daily limit" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Daily limit"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每天上限"
-          }
-        }
-      }
-    },
-    "Choose apps that count" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose apps that count"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择要计入的 App"
-          }
-        }
-      }
-    },
-    "Screen Time access is off, so the limit is paused. Days are not counted until it is on." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Screen Time access is off, so the limit is paused. Days are not counted until it is on."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“屏幕使用时间”权限已关闭，所以上限已暂停。打开之前，这些天不计算。"
-          }
-        }
-      }
-    },
-    "Screen Time" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Screen Time"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "屏幕使用时间"
-          }
-        }
-      }
-    },
-    "Over your limit in a day (4 AM to 4 AM), the day does not count. At or under it, it counts by itself. No tap needed." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Over your limit in a day (4 AM to 4 AM), the day does not count. At or under it, it counts by itself. No tap needed."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一天里（凌晨 4 点到第二天凌晨 4 点）超过上限，这一天就不算。不超过就会自动算完成，不用打卡。"
-          }
-        }
-      }
-    },
-    "Keep screen time under your limit" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keep screen time under your limit"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "把屏幕时间控制在上限以内"
-          }
-        }
-      }
-    },
-    "Fun Streak can check whether the apps you pick were used for more than your daily limit. If they were, the day does not count." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fun Streak can check whether the apps you pick were used for more than your daily limit. If they were, the day does not count."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "趣味打卡可以检查你选的 App 是否用超了每天的上限。如果超了，这一天就不算。"
-          }
-        }
-      }
-    },
-    "Screen Time is used only for this limit, and we ask only now, because you are setting it up. Without access the habit is paused: days are not counted, and nothing breaks. You can change this any time in the Settings app." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Screen Time is used only for this limit, and we ask only now, because you are setting it up. Without access the habit is paused: days are not counted, and nothing breaks. You can change this any time in the Settings app."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“屏幕使用时间”只用于这个上限，而且只在你设置它时才询问。没有权限时，这个习惯会暂停：这些天不计算，也不会断。你随时可以在“设置”App 里更改。"
-          }
-        }
-      }
-    },
-    "Tick what counts. To leave an app out, open its category and untick it." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tick what counts. To leave an app out, open its category and untick it."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "勾选要计入的内容。想排除某个 App，就打开它所在的类别，取消勾选它。"
-          }
-        }
-      }
-    },
-    "Fun Streak never learns which apps you pick or how long you use them." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fun Streak never learns which apps you pick or how long you use them."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "趣味打卡不会知道你选了哪些 App，也不会知道你用了多久。"
+            "value" : "这个习惯在共享打卡里，所以它的频率要和共享打卡保持一致。"
           }
         }
       }

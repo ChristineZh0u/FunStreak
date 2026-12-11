@@ -1,10 +1,10 @@
 import SwiftUI
 
 extension AppModel {
-    /// Can this habit be turned into a shared streak (not a sleep habit, a schedule shared streaks support)?
+    /// Can this habit be turned into a shared streak (not a Screen Time limit habit, a schedule shared streaks support)?
     func canInviteFriends(habit id: Habit.ID) -> Bool {
         guard let h = habit(id) else { return false }
-        return Self.canShare(h.schedule, sleep: h.sleep != nil)
+        return Self.canShare(h.schedule, limit: h.screenLimit != nil)
     }
 
     /// People other than me in the shared streak this habit is linked to (0 when it is not shared).
@@ -88,7 +88,7 @@ extension View {
 }
 
 /// On the habit screen: "Invite friends" for a habit on its own, or "Shared with N" and "Invite more" for one already shared.
-/// Nothing for a sleep habit or a schedule shared streaks do not support.
+/// Nothing for a Screen Time limit habit or a schedule shared streaks do not support.
 struct InviteFriendsRow: View {
     @EnvironmentObject private var model: AppModel
     let habitID: Habit.ID

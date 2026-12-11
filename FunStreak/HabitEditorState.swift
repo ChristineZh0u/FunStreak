@@ -24,7 +24,7 @@ final class HabitEditorState: ObservableObject {
     @Published var sharedStart = Date()
 
     /// Whether the current draft can be a shared streak (no sleep, daily / weekdays / every-N / weekly).
-    var canShare: Bool { AppModel.canShare(schedule, sleep: sleepOn || limitOn) }
+    var canShare: Bool { AppModel.canShare(schedule, limit: limitOn) }
 
     init(habit: Habit?) {
         habitID = habit?.id ?? UUID()
@@ -42,6 +42,16 @@ final class HabitEditorState: ObservableObject {
     /// Saves the draft and starts or stops the phone check.
     /// Returns true when the editor can close; on false, `problem` says why and the habit is already saved.
     func save(into model: AppModel) -> Bool {
+        // A habit in a shared streak must keep matching it: it cannot become a Screen Time limit habit or change schedule.
+        // Sleep on or off is fine (each member keeps their own bedtime).
+        if let linked = model.sharedStreak(linkedTo: habitID) {
+            if limitOn { problem = tr("This habit is in a shared streak, so it can't be a Screen Time limit habit."); return false }
+            let probe = Habit(id: habitID, name: name, emoji: emoji, schedule: schedule)
+            if !SharedStreakPeriods.isCompatible(probe, linked.goal) {
+                problem = tr("This habit is in a shared streak, so its schedule must stay the same as the streak's."); return false
+            }
+        }
+        let wasSleep = model.habit(habitID)?.sleep != nil
         let habit = Habit(id: habitID,
                           name: name.trimmingCharacters(in: .whitespaces),
                           emoji: emoji.isEmpty ? "⭐️" : emoji,
@@ -49,6 +59,8 @@ final class HabitEditorState: ObservableObject {
                           schedule: limitOn ? .daily : schedule,
                           screenLimit: limitOn ? limit : nil)
         model.upsertHabit(habit)
+        // Turning sleep on for an old habit: only nights from now on are judged; its old days stay as they are.
+        if habit.sleep != nil && !wasSleep { model.markSleepStart(habit.id) }
         if sharedOn && canShare && model.sharedStreak(linkedTo: habit.id) == nil {
             model.createSharedStreak(habit: habit.id, startDay: model.pickedDay(sharedStart))
         }

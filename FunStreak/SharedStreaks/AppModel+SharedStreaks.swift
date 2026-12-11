@@ -27,10 +27,10 @@ extension AppModel {
         return r
     }
 
-    /// Whether this habit setup can be a shared streak in v1: no sleep habits (Q5), and daily, weekdays, every-N or
+    /// Whether this habit setup can be a shared streak in v1: not a Screen Time limit habit (sleep habits are fine: each member keeps their own bedtime), and daily, weekdays, every-N or
     /// weekly (month and year stay in the model but are not offered, §15 #19).
-    static func canShare(_ schedule: Schedule, sleep: Bool) -> Bool {
-        guard !sleep else { return false }
+    static func canShare(_ schedule: Schedule, limit: Bool) -> Bool {
+        guard !limit else { return false }                     // a Screen Time limit habit stays personal
         if case .timesPerPeriod(let p, _) = schedule { return p == .week }
         return true
     }
@@ -70,7 +70,7 @@ extension AppModel {
     /// Starts at 0 whatever my personal streak is. Returns nil when the habit cannot be shared or is already linked.
     @discardableResult
     func createSharedStreak(habit id: Habit.ID, startDay: LocalDay) -> SharedStreak? {
-        guard let h = habit(id), Self.canShare(h.schedule, sleep: h.sleep != nil), sharedStreak(linkedTo: id) == nil else { return nil }
+        guard let h = habit(id), Self.canShare(h.schedule, limit: h.screenLimit != nil), sharedStreak(linkedTo: id) == nil else { return nil }
         let today = todayKey
         let goal = SharedStreakGoal(name: Limits.clean(h.name, max: 40), emoji: h.emoji, schedule: h.schedule.validated(),
                                     startDay: max(startDay, today), firstWeekday: calendar.firstWeekday)

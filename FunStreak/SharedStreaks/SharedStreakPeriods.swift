@@ -76,10 +76,11 @@ enum SharedStreakPeriods {
         firstPeriod(startingOnOrAfter: goal.startDay, goal: goal).start
     }
 
-    /// Whether one of my habits can be linked to this goal (§15 #10). Sleep habits never match (Q5). Every-N needs the
-    /// same N and the same phase, so both count the same due days.
+    /// Whether one of my habits can be linked to this goal (§15 #10). A sleep habit links like any habit with the same
+    /// schedule (its bedtime stays on its owner's phone, docs/SLEEP_SHARED_PLAN.md); a Screen Time limit habit never does.
+    /// Every-N needs the same N and the same phase, so both count the same due days.
     static func isCompatible(_ habit: Habit, _ goal: SharedStreakGoal) -> Bool {
-        guard habit.sleep == nil else { return false }
+        guard habit.screenLimit == nil else { return false }
         switch (habit.schedule, goal.schedule) {
         case (.daily, .daily):
             return true

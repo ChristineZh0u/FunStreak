@@ -252,6 +252,8 @@ struct AppData: Codable, Equatable {
     /// Screen Time limit habits: the first tracked day, and days we could not judge (no access, monitor did not run), per habit.
     var screenLimitFrom: [String: LocalDay] = [:]
     var screenLimitPaused: [String: [LocalDay]] = [:]
+    /// Habits switched to sleep later: the first night that is judged as a sleep night (older days stay plain check-ins).
+    var sleepFrom: [String: LocalDay] = [:]
 
     /// The device owner. A fixed id so the owner is the same person in every group.
     static let meID = UUID(uuidString: "00000000-0000-0000-0000-00000000000E")!

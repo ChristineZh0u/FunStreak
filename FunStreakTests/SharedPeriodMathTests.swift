@@ -113,7 +113,11 @@ final class SharedPeriodMathTests: XCTestCase {
         XCTAssertTrue(SharedStreakPeriods.isCompatible(Habit(name: "Read", emoji: "📖"), goal(.daily)))
         XCTAssertTrue(SharedStreakPeriods.isCompatible(Habit(name: "Run", emoji: "🏃", schedule: .weekdays([2, 4])), goal(.weekdays([4, 2]))))
         XCTAssertFalse(SharedStreakPeriods.isCompatible(Habit(name: "Run", emoji: "🏃", schedule: .weekdays([2])), goal(.weekdays([2, 4]))))
-        XCTAssertFalse(SharedStreakPeriods.isCompatible(Habit(name: "Sleep", emoji: "😴", sleep: SleepSettings()), goal(.daily)), "no sleep habits (Q5)")
+        XCTAssertTrue(SharedStreakPeriods.isCompatible(Habit(name: "Sleep", emoji: "😴", sleep: SleepSettings()), goal(.daily)), "sleep habits link")
+        XCTAssertFalse(SharedStreakPeriods.isCompatible(Habit(name: "Sleep", emoji: "😴", sleep: SleepSettings(), schedule: .weekdays([2])), goal(.daily)),
+                       "the schedule must still match")
+        XCTAssertFalse(SharedStreakPeriods.isCompatible(Habit(name: "Phone", emoji: "📱", screenLimit: ScreenLimitSettings()), goal(.daily)),
+                       "a Screen Time limit habit never links")
     }
 
     func testEveryNDaysNeedsTheSameNAndPhase() {
