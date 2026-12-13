@@ -8,6 +8,24 @@ final class TodaySwitchUITests: XCTestCase {
         }
     }
 
+    /// Screenshots of the weekly demo group ("Workout Crew"): the Groups list with 3 groups, and its page.
+    func testWeeklyGroupScreenshots() {
+        dismissSystemAlerts()
+        let app = XCUIApplication()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "demo", "-todayMode", "groups"]
+        app.launch()
+        let weekly = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Workout Crew'")).firstMatch
+        XCTAssertTrue(app.staticTexts["My Groups"].waitForExistence(timeout: 10))
+        shot("groups-list-top")
+        for _ in 0..<6 where !weekly.isHittable { app.swipeUp() }
+        XCTAssertTrue(weekly.waitForExistence(timeout: 5))
+        shot("groups-list-bottom")
+        XCTAssertTrue(weekly.tapUntil { app.staticTexts["group-streak"].exists }, "the weekly group did not open")
+        shot("weekly-group-top")
+        app.swipeUp()
+        shot("weekly-group-people")
+    }
+
     func testPickAProfilePictureInSettings() {
         dismissSystemAlerts()
         let app = XCUIApplication()
