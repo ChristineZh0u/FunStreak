@@ -27,6 +27,12 @@ protocol TodayModeling {
 
     /// Whether the signed-in user already did everything due today (for member dots / "you" state).
     func myMemberID() -> UUID
+    /// How the last finished sleep night went, for the card (nil: nothing to say).
+    func sleepResult(habit: Habit.ID) -> SleepNightResult?
+    /// A phone-check violation whose dying fire has not been shown yet ("habit|day"), and marking it shown.
+    func pendingFireDeath() -> String?
+    func markFireShown(_ token: String)
+
     /// Streak saves available to spend right now (earned, capped, minus spent).
     var savesAvailable: Int { get }
 
@@ -130,6 +136,21 @@ struct TodayViewModel {
         var doneToday: Bool = false
         /// Set when this habit is in a shared streak that this card speaks for (one card per habit, no second card below).
         var shared: SharedBadge? = nil
+        /// Sleep habits: how the last finished night went (counted / not counted and why / excused).
+        var sleepResult: SleepNightResult? = nil
+
+        /// The one line under a sleep or Screen Time habit: its state, and why (the fire above says the rest).
+        var stateLine: String? {
+            switch completion {
+            case .sleepPending: tr("Goodnight! Your streak goes up after you wake up.")
+            case .sleepFailed: tr("📱 Phone used after bedtime. Last night did not count.")
+            case .limitUnder: tr("📱 Under your limit so far. The day counts at 4 AM.")
+            case .limitOver: tr("📱 Over your limit today. Your fire went out.")
+            case .limitPaused: tr("⏸ Paused: needs Screen Time access")
+            case .limitNotStarted: tr("📱 Tracking starts tomorrow")
+            default: exceptionTag == .excused ? tr("Excused today. Your streak is safe.") : (isSleep ? sleepResult?.line : nil)
+            }
+        }
 
         /// The flame look for this card's small icon.
         var flame: FlameState {
@@ -144,7 +165,7 @@ struct TodayViewModel {
             && a.completion == b.completion && a.dueToday == b.dueToday && a.atRisk == b.atRisk && a.isSleep == b.isSleep
             && a.exceptionTag == b.exceptionTag && a.periodProgress?.done == b.periodProgress?.done
             && a.periodProgress?.target == b.periodProgress?.target && a.best == b.best && a.doneToday == b.doneToday
-            && a.shared == b.shared
+            && a.shared == b.shared && a.sleepResult == b.sleepResult
         }
     }
 
@@ -205,7 +226,8 @@ struct TodayViewModel {
                          exceptionTag: model.exceptionTag(habit: habit.id),
                          periodProgress: progress.map { ($0.done, $0.target) },
                          doneToday: model.isCompletedToday(habit: habit.id),
-                         shared: sharedBadge(for: habit.id))
+                         shared: sharedBadge(for: habit.id),
+                         sleepResult: isSleep ? model.sleepResult(habit: habit.id) : nil)
     }
 
     /// The shared streak (still running, I am in, nothing waiting on me) that this habit's card speaks for.
@@ -316,6 +338,21 @@ struct TodayViewModel {
         return (cards.count, toGo)
     }
 
+    /// The hero fire is lit while something is done or safe today and not failed: a sleep night after "Going to bed" until the
+    /// phone check says otherwise, a Screen Time day while under the limit. A failed night or an over-limit day puts it out.
+    var fireLit: Bool {
+        let c = todayCounts
+        let failed = dueCards.filter { [.sleepFailed, .limitOver].contains($0.completion) }.count
+        return c.habits - c.toGo - failed > 0
+    }
+
+    /// "habit|day" of a violation whose dying fire has not played yet (the hero plays it once, then marks it shown).
+    var dyingToken: String? {
+        guard let t = model.pendingFireDeath(), let habit = t.split(separator: "|").first,
+              modeHabits.contains(where: { $0.id.uuidString == String(habit) }) else { return nil }
+        return t
+    }
+
 
 
     // MARK: Shared streaks
@@ -333,6 +370,8 @@ struct TodayViewModel {
         var streak: Int = 0
         /// Their profile picture (nil: me, shown from my own choice, or an older build: initials).
         var avatar: Int? = nil
+        /// The group's period (day, week ...): the number after the flame carries it ("🔥 4w").
+        var unit: Unit = .day
 
         /// "2/3" only when the person's target is more than 1 per period; for 1 the mark says it.
         var showsCount: Bool { if case .progress(_, let t) = kind { return t > 1 }; return true }
@@ -388,7 +427,8 @@ struct TodayViewModel {
                 mark = StreakMark.mark(checkedIn: r.met, streak: streak, now: now, deadline: p.end.end(in: zone))
             }
             return SharedLine(id: r.memberID, name: r.name, isMe: r.memberID == AppData.meID, kind: kind, met: r.met, mark: mark, streak: streak,
-                              avatar: s.members.first { $0.memberID == r.memberID }?.avatar)
+                              avatar: s.members.first { $0.memberID == r.memberID }?.avatar,
+                              unit: Unit(s.goal.schedule.period))
         }
         let ordered = lines.filter(\.isMe) + lines.filter { !$0.isMe }
         var total: (Int, Int)?
@@ -467,6 +507,9 @@ struct TodayViewModel {
 }
 
 extension TodayModeling {
+    func sleepResult(habit: Habit.ID) -> SleepNightResult? { nil }
+    func pendingFireDeath() -> String? { nil }
+    func markFireShown(_ token: String) {}
     func memberStreaks(_ s: SharedStreak) -> [UUID: Int] { [:] }
 }
 

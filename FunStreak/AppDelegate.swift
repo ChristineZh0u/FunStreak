@@ -103,6 +103,9 @@ extension AppDelegate {
     /// The app is open: still show the banner and play the sound (the system hides them by default).
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        // The Screen Time extension's fire notes ("almost out of time", "your fire went out", the morning result): when the app
+        // is open it shows the same thing itself (the dying fire, the card line), so no banner on top.
+        if notification.request.identifier.hasPrefix("fire-") { completionHandler([]); return }
         completionHandler([.banner, .sound])
     }
 

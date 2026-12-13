@@ -73,22 +73,36 @@ extension AppModel {
         }
     }
 
-    /// The texts and quiet days the Screen Time extension needs for each limit habit, in the app's language.
+    /// The texts, quiet days and lit nights the Screen Time extension needs for each limit habit and sleep habit, in the app's
+    /// language. It posts "almost out of time" at 80%, "your fire went out" when the limit passes, and the morning result note.
+    /// No app names and no habit names: nothing private on the lock screen.
     func writeLimitWarningConfigs() {
         let today = todayKey
         for h in data.habits {
-            guard let limit = h.screenLimit else { ScreenLimitWarnings.remove(habit: h.id); continue }
+            guard h.screenLimit != nil || h.sleep != nil else { ScreenLimitWarnings.remove(habit: h.id); continue }
             let excused = ExceptionRules.excusedDays(data.exceptions, habit: h.id)
-            let quiet = (0..<14).map { today.adding($0) }.filter { excused.contains($0) || !h.schedule.isDue($0) }
-            let warn = ScreenLimitWarnings.warnMinutes(limit.limitMinutes) ?? limit.limitMinutes
+            let quiet = (-2..<14).map { today.adding($0) }.filter { excused.contains($0) || !h.schedule.isDue($0) }
             let streak = current(habit: h.id)
-            let config = ScreenLimitWarnings.Config(
-                enabled: ReminderSwitches.limitOn,
-                warnTitle: tr("Screen Time almost used up"),
-                warnBody: tr("\(h.name): \(String(warn)) of \(String(limit.limitMinutes)) min used today."),
-                overTitle: tr("Limit reached"),
-                overBody: streak >= 1 ? tr("\(h.name): limit reached, today's streak is lost.") : tr("\(h.name): limit reached, today counts as missed."),
+            var config = ScreenLimitWarnings.Config(
+                enabled: h.sleep != nil ? ReminderSwitches.sleepOn : ReminderSwitches.limitOn,
+                warnTitle: tr("Almost out of time"),
+                warnBody: tr("Your fire is about to go out 🔥"),
+                overTitle: tr("Your fire went out 💨"),
+                overBody: tr("Limit passed."),
                 quietDays: quiet)
+            if h.sleep != nil {
+                // The fire is lit by "Going to bed": the nights tapped (tonight and the two before).
+                config.litDays = (-2...1).map { today.adding($0) }.filter { d in
+                    (data.results.first { $0.habitID == h.id && $0.memberID == AppData.meID && $0.day == d }?.status ?? .none) != .none
+                }
+                config.result = ScreenLimitWarnings.Result(
+                    countedTitle: tr("Last night counted 🔥"),
+                    countedBody: tr("Streak \(String(streak + 1)) 🔥"),
+                    missedTitle: streak >= 1 ? tr("Last night did not count. Streak reset") : tr("Last night did not count"),
+                    phoneBody: tr("Phone used after bedtime."),
+                    notTappedBody: tr("You did not tap Going to bed."),
+                    hadStreak: streak >= 1)
+            }
             if ScreenLimitWarnings.load(habit: h.id) != config { ScreenLimitWarnings.save(config, habit: h.id) }
         }
     }

@@ -134,8 +134,28 @@ enum DemoSeed {
         return data
     }
 
+    /// `-fireDemo lit` : tonight "Going to bed" is tapped, so the fire is lit (nothing else is done today).
+    /// `-fireDemo dying`: the same, then the phone check says "over": the next open plays the dying fire once, with the reason.
+    static func fireDemo(_ m: AppModel) {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-fireDemo"), i + 1 < args.count, let sleep = m.data.habits.first(where: { $0.sleep != nil }) else { return }
+        let today = m.todayKey
+        let night = NightKey.night(for: m.currentTime, in: m.timeZone)
+        m.commit { d in
+            d.results.removeAll { $0.memberID == AppData.meID && $0.habitID != sleep.id && $0.day == today }
+            d.results.removeAll { $0.memberID == AppData.meID && $0.habitID == sleep.id && $0.day == night }
+            d.results.append(DayResult(memberID: AppData.meID, habitID: sleep.id, day: night, status: .done,
+                                       updatedAt: m.currentTime.addingTimeInterval(-3600), timeZoneID: m.timeZone.identifier))
+        }
+        if args[i + 1] == "dying" {
+            AppGroupNightStore().markFailed(night.start(in: m.timeZone), habit: sleep.id)
+            FireViolations().record(night, at: m.currentTime.addingTimeInterval(-600), habit: sleep.id)
+        }
+    }
+
     /// Likes and comments live in the sync's memory, so they are added after the model starts.
     static func addSocial(_ m: AppModel) {
+        fireDemo(m)
         guard let s = m.data.sharedStreaks.first, let sync = m.publicSync else { return }
         let yesterday = m.todayKey.adding(-1)
         let myItem = FeedKey.make(s.id, .checkin, user: "_me", stint: 0, day: yesterday, n: 0, unit: .day)

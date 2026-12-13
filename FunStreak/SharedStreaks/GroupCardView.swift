@@ -58,6 +58,9 @@ struct GroupCardView: View {
             .accessibilityLabel(Text(verbatim: a11y))
             .accessibilityHint(Text(tr("Opens the group")))
             .accessibilityIdentifier("group-card")
+            if let line = h.isSleep ? h.stateLine : nil {
+                Text(verbatim: line).font(.footnote).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("group-card-state")
+            }
             if needsMyCheckIn { checkInRow }
         }
         .padding(14)
@@ -157,7 +160,7 @@ struct GroupCardView: View {
             return l.met ? tr("\(name), checked in") : tr("\(name), not yet")
         }.joined(separator: "; ")
         return [s.name, tr("\(group.members) members"), h.name, tr("Group streak: \(togetherDuration(s.current, s.unit))"),
-                bestPhrase(s.best, s.unit), group.status.of > 0 ? countText : nil, lineText, people].compactMap { $0 }.joined(separator: ". ")
+                bestPhrase(s.best, s.unit), group.status.of > 0 ? countText : nil, lineText, h.isSleep ? h.stateLine : nil, people].compactMap { $0 }.joined(separator: ". ")
     }
 }
 

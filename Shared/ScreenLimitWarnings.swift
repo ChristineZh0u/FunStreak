@@ -4,13 +4,17 @@ import Foundation
 /// extension needs into the App Group: the switch, the texts in the app's language, and the days to stay quiet (breaks).
 /// The extension decides with `shouldPost`. Pure parts are here so they are tested in the app's unit tests.
 enum ScreenLimitWarnings {
-    enum Kind: String { case warn, over }
+    /// `warn`: nearly out of time. `over`: the limit passed, the fire went out. `result`: the morning note for a sleep night.
+    enum Kind: String { case warn, over, result }
 
     /// The first warning at this share of the limit (12 of 15 min).
     static let warnShare = 0.8
     /// The DeviceActivity event names (the "over" one already existed).
     static let warnEvent = "warn"
     static let overEvent = "over"
+    /// The sleep check's events: the 80% warning and the limit itself (named as before).
+    static let phoneWarnEvent = "phoneWarn"
+    static let phoneUsedEvent = "phoneUsed"
 
     /// Minutes for the first warning, or nil when the limit is too short for one before the limit itself.
     static func warnMinutes(_ limitMinutes: Int) -> Int? {
@@ -27,12 +31,39 @@ enum ScreenLimitWarnings {
         var overBody: String
         /// Break days (and any other day the habit is not judged): no warning.
         var quietDays: [LocalDay]
+        /// Sleep habits: the nights "Going to bed" was tapped. The fire is lit only then, so only then can it go out.
+        /// Nil for a limit habit (its fire is lit all day).
+        var litDays: [LocalDay]? = nil
+        /// Sleep habits: the morning note, when the night is over.
+        var result: Result? = nil
+    }
+
+    /// The morning note for a sleep night (texts in the app's language; reasons stay on this phone).
+    struct Result: Codable, Equatable {
+        var countedTitle: String
+        var countedBody: String
+        var missedTitle: String
+        var phoneBody: String
+        var notTappedBody: String
+        /// There was a streak to lose: a night nobody tapped for says nothing otherwise.
+        var hadStreak: Bool
+    }
+
+    /// What the morning note says for `night`, or nil for no note (switch off, break night, nothing to say).
+    static func morningNote(night: LocalDay, config: Config?, failed: Bool, alreadyPosted: Set<String>) -> (title: String, body: String)? {
+        guard let c = config, c.enabled, let r = c.result, !c.quietDays.contains(night),
+              !alreadyPosted.contains(postedKey(.result, night)) else { return nil }
+        let tapped = c.litDays?.contains(night) ?? false
+        if failed { return (r.missedTitle, tapped ? r.phoneBody : r.notTappedBody) }
+        if tapped { return (r.countedTitle, r.countedBody) }
+        return r.hadStreak ? (r.missedTitle, r.notTappedBody) : nil
     }
 
     /// Post at most one warning of each kind per day, never on a quiet day, never with the switch off, and no "nearly"
     /// once the limit was already reached that day.
     static func shouldPost(_ kind: Kind, day: LocalDay, config: Config?, alreadyPosted: Set<String>, overDay: Bool) -> Bool {
         guard let c = config, c.enabled, !c.quietDays.contains(day) else { return false }
+        if let lit = c.litDays, !lit.contains(day) { return false }                       // never lit: no fire to warn about or kill
         if alreadyPosted.contains(postedKey(kind, day)) { return false }
         if kind == .warn && overDay { return false }
         return true

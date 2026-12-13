@@ -34,20 +34,30 @@ enum StreakMark: Equatable {
         }
     }
 
-    /// The text after the name: "🔥 12", "💯 100", "⌛" or "" (an hourglass shows no number).
-    func text(streak: Int) -> String {
-        guard let e = emoji else { return "" }
-        if self == .hourglass || !Self.showsStreakNumber || streak < 1 { return e }
-        return "\(e) \(streak)"
+    /// The short unit after the number: nothing for days ("🔥 12"), "w" for weeks ("🔥 4w"), "mo" and "y" for months and years.
+    static func unitSuffix(_ unit: TodayViewModel.Unit) -> String {
+        switch unit {
+        case .day: ""
+        case .week: "w"
+        case .month: "mo"
+        case .year: "y"
+        }
     }
 
-    /// "Mia, checked in, 12 day streak", "Mia, 100 day streak", "Kai, streak about to end", "Lena, not yet".
-    func accessibility(name: String, streak: Int) -> String {
+    /// The text after the name: "🔥 12", "🔥 4w", "💯 100", "⌛" or "" (an hourglass shows no number).
+    func text(streak: Int, unit: TodayViewModel.Unit = .day) -> String {
+        guard let e = emoji else { return "" }
+        if self == .hourglass || !Self.showsStreakNumber || streak < 1 { return e }
+        return "\(e) \(streak)\(Self.unitSuffix(unit))"
+    }
+
+    /// "Mia, checked in, 12 day streak" (or "4 week streak"), "Kai, streak about to end", "Lena, not yet".
+    func accessibility(name: String, streak: Int, unit: TodayViewModel.Unit = .day) -> String {
         switch self {
         case .none: tr("\(name), not yet")
         case .hourglass: tr("\(name), streak about to end")
-        case .hundred: tr("\(name), checked in, 100 day streak")
-        case .flame: streak >= 1 && Self.showsStreakNumber ? tr("\(name), checked in, \(String(streak)) day streak") : tr("\(name), checked in")
+        case .hundred: tr("\(name), checked in, \(streakPhrase(streak, unit))")
+        case .flame: streak >= 1 && Self.showsStreakNumber ? tr("\(name), checked in, \(streakPhrase(streak, unit))") : tr("\(name), checked in")
         }
     }
 }

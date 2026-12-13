@@ -243,6 +243,22 @@
         }
       }
     },
+    "%@ has not checked in for 3 days. Nudge or remove?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ has not checked in for 3 days. Nudge or remove?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已经 3 天没有打卡了。提醒一下，还是移出小组？"
+          }
+        }
+      }
+    },
     "%@ joined" : {
       "localizations" : {
         "en" : {
@@ -323,6 +339,22 @@
         }
       }
     },
+    "%@ nudged you to check in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nudged you to check in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 提醒你打卡"
+          }
+        }
+      }
+    },
     "%@ of %@ characters" : {
       "localizations" : {
         "en" : {
@@ -372,6 +404,54 @@
         }
       }
     },
+    "%@, checked in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, checked in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，已打卡"
+          }
+        }
+      }
+    },
+    "%@, not yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, not yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，还没打卡"
+          }
+        }
+      }
+    },
+    "%@, streak about to end" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, streak about to end"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，连胜快要断了"
+          }
+        }
+      }
+    },
     "%@: invited, not joined yet" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -389,6 +469,22 @@
         }
       }
     },
+    "%@: it is bedtime. Tap Going to bed to keep your %@ night streak." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: it is bedtime. Tap Going to bed to keep your %@ night streak."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：到睡觉时间了。点「去睡觉」，保住连续 %2$@ 晚的连胜。"
+          }
+        }
+      }
+    },
     "%@: removal pending" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -402,6 +498,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@：正在移出"
+          }
+        }
+      }
+    },
+    "%@: tap Going to bed before %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: tap Going to bed before %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：在 %2$@ 前点「去睡觉」。"
           }
         }
       }
@@ -470,6 +582,22 @@
         }
       }
     },
+    "%lld / %lld checked in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld / %lld checked in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld / %lld 人已打卡"
+          }
+        }
+      }
+    },
     "%lld / %lld checked in today" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -500,6 +628,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今天已完成 %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "%lld / %lld on target" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld / %lld on target"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld / %lld 人达标"
           }
         }
       }
@@ -755,6 +899,22 @@
         }
       }
     },
+    "%lld groups" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld groups"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个小组"
+          }
+        }
+      }
+    },
     "%lld habits" : {
       "localizations" : {
         "en" : {
@@ -835,6 +995,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 个赞"
+          }
+        }
+      }
+    },
+    "%lld members" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld members"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 位成员"
           }
         }
       }
@@ -974,6 +1150,22 @@
         }
       }
     },
+    "%lld more to keep the streak!" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld more to keep the streak!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再来 %lld 人就能保住连胜！"
+          }
+        }
+      }
+    },
     "%lld of %lld" : {
       "localizations" : {
         "en" : {
@@ -1018,6 +1210,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今天 %lld/%lld 完成"
+          }
+        }
+      }
+    },
+    "%lld of %lld done, needs %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld done, needs %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 人中 %1$lld 人完成，需要 %3$lld 人"
           }
         }
       }
@@ -1684,6 +1892,22 @@
         }
       }
     },
+    "1 group" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 group"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个小组"
+          }
+        }
+      }
+    },
     "1 like" : {
       "localizations" : {
         "en" : {
@@ -1696,6 +1920,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 个赞"
+          }
+        }
+      }
+    },
+    "1 member" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 member"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 位成员"
+          }
+        }
+      }
+    },
+    "1 more to keep the streak!" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 more to keep the streak!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再来 1 人就能保住连胜！"
           }
         }
       }
@@ -1792,6 +2048,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "说说今天（可选）"
+          }
+        }
+      }
+    },
+    "A habit in a shared streak can't be a Screen Time limit habit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A habit in a shared streak can't be a Screen Time limit habit."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享打卡里的习惯不能是屏幕时间上限习惯。"
           }
         }
       }
@@ -2168,6 +2440,22 @@
         }
       }
     },
+    "alpaca" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "alpaca"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "羊驼"
+          }
+        }
+      }
+    },
     "Answer" : {
       "localizations" : {
         "en" : {
@@ -2347,6 +2635,54 @@
         }
       }
     },
+    "axolotl" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "axolotl"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "六角恐龙"
+          }
+        }
+      }
+    },
+    "bear" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bear"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "熊"
+          }
+        }
+      }
+    },
+    "beaver" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "beaver"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "河狸"
+          }
+        }
+      }
+    },
     "Bedtime" : {
       "localizations" : {
         "en" : {
@@ -2376,6 +2712,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "就寝时间晚于“%1$@”的规定（%2$@）。"
+          }
+        }
+      }
+    },
+    "Bedtime soon" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedtime soon"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快到睡觉时间了"
           }
         }
       }
@@ -2874,6 +3226,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每周某几天"
+          }
+        }
+      }
+    },
+    "Change" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更换"
           }
         }
       }
@@ -3472,6 +3840,54 @@
         }
       }
     },
+    "Counts for the group from %@. Until then your check-ins count for your own streak." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counts for the group from %@. Until then your check-ins count for your own streak."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 起计入小组。在那之前，你的打卡只计入你自己的连胜。"
+          }
+        }
+      }
+    },
+    "Counts for the group from next week. Until then your check-ins count for your own streak." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counts for the group from next week. Until then your check-ins count for your own streak."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下周起计入小组。在那之前，你的打卡只计入你自己的连胜。"
+          }
+        }
+      }
+    },
+    "Counts for the group from tomorrow. Until then your check-ins count for your own streak." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counts for the group from tomorrow. Until then your check-ins count for your own streak."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天起计入小组。在那之前，你的打卡只计入你自己的连胜。"
+          }
+        }
+      }
+    },
     "Create" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3485,6 +3901,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "创建"
+          }
+        }
+      }
+    },
+    "Create group" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create group"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建小组"
           }
         }
       }
@@ -3518,6 +3950,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每天上限"
+          }
+        }
+      }
+    },
+    "Daily streaks together" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily streaks together"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天一起打卡"
           }
         }
       }
@@ -3587,6 +4035,22 @@
         }
       }
     },
+    "Days are shared with friends, so they can't change here." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days are shared with friends, so they can't change here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期和朋友们共享，所以这里不能改。"
+          }
+        }
+      }
+    },
     "Days that already passed can’t be changed." : {
       "localizations" : {
         "en" : {
@@ -3632,6 +4096,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已拒绝"
+          }
+        }
+      }
+    },
+    "deer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鹿"
           }
         }
       }
@@ -3831,6 +4311,22 @@
         }
       }
     },
+    "Do a habit together with friends. Each of you checks in on your own phone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do a habit together with friends. Each of you checks in on your own phone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "和朋友一起坚持一个习惯。每个人在自己的手机上打卡。"
+          }
+        }
+      }
+    },
     "Do it together" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3861,6 +4357,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "和别人一起做"
+          }
+        }
+      }
+    },
+    "dolphin" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dolphin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "海豚"
           }
         }
       }
@@ -3929,6 +4441,22 @@
         }
       }
     },
+    "duck" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "duck"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鸭子"
+          }
+        }
+      }
+    },
     "Earn one for every 7 in a row, up to 3." : {
       "localizations" : {
         "en" : {
@@ -3989,6 +4517,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "编辑习惯"
+          }
+        }
+      }
+    },
+    "Edit my habit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit my habit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑我的习惯"
           }
         }
       }
@@ -4188,6 +4732,7 @@
       }
     },
     "Everyone" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4232,6 +4777,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "大家今天都完成了。"
+          }
+        }
+      }
+    },
+    "Everyone keeps their own streak. The group streak grows when more than half of you meet your own target." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everyone keeps their own streak. The group streak grows when more than half of you meet your own target."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个人保留自己的连胜。超过一半的人完成自己的目标，小组连胜就加一。"
           }
         }
       }
@@ -4443,6 +5004,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "饮食"
+          }
+        }
+      }
+    },
+    "fox" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fox"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "狐狸"
           }
         }
       }
@@ -4706,6 +5283,22 @@
         }
       }
     },
+    "goat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "goat"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "山羊"
+          }
+        }
+      }
+    },
     "Going to bed" : {
       "localizations" : {
         "en" : {
@@ -4718,6 +5311,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "去睡觉"
+          }
+        }
+      }
+    },
+    "golden retriever" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "golden retriever"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金毛寻回犬"
           }
         }
       }
@@ -4782,6 +5391,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "晚上好，%@ ✨"
+          }
+        }
+      }
+    },
+    "Good morning" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Good morning"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "早上好"
           }
         }
       }
@@ -4866,6 +5491,38 @@
         }
       }
     },
+    "Goodnight! Your streak goes up after you wake up." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goodnight! Your streak goes up after you wake up."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "晚安！醒来后连胜就会加一。"
+          }
+        }
+      }
+    },
+    "goose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "goose"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鹅"
+          }
+        }
+      }
+    },
     "Got an invite to a shared streak? Paste the message or the link." : {
       "localizations" : {
         "en" : {
@@ -4929,6 +5586,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找不到这个小组"
+          }
+        }
+      }
+    },
+    "Group progress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group progress"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小组进度"
+          }
+        }
+      }
+    },
+    "Group streak" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group streak"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小组连胜"
+          }
+        }
+      }
+    },
+    "Group streak: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group streak: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小组连胜：%@"
           }
         }
       }
@@ -5026,6 +5731,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "健康与运动"
+          }
+        }
+      }
+    },
+    "hedgehog" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hedgehog"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刺猬"
           }
         }
       }
@@ -5453,6 +6174,22 @@
         }
       }
     },
+    "It is in a shared streak. The streak stays, and you can link another habit or leave." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is in a shared streak. The streak stays, and you can link another habit or leave."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它在共享打卡里。共享打卡会保留，你可以换一个习惯，或者退出。"
+          }
+        }
+      }
+    },
     "Join" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5597,6 +6334,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把屏幕时间控制在上限以内"
+          }
+        }
+      }
+    },
+    "koala" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "koala"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "考拉"
           }
         }
       }
@@ -6169,6 +6922,22 @@
         }
       }
     },
+    "My Groups" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Groups"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的小组"
+          }
+        }
+      }
+    },
     "My habits in this group" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6182,6 +6951,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我在这个小组的习惯"
+          }
+        }
+      }
+    },
+    "My progress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My progress"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的进度"
+          }
+        }
+      }
+    },
+    "My target: %@ per %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My target: %@ per %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的目标：每%2$@ %1$@ 次"
           }
         }
       }
@@ -6296,6 +7097,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新小组"
+          }
+        }
+      }
+    },
+    "New group streak" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New group streak"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建小组打卡"
           }
         }
       }
@@ -6473,6 +7290,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请假天数已用完。下一天将于 %@ 退回。"
+          }
+        }
+      }
+    },
+    "No group streaks yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No group streaks yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有小组打卡"
           }
         }
       }
@@ -6867,6 +7700,70 @@
         }
       }
     },
+    "Nudge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nudge"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒"
+          }
+        }
+      }
+    },
+    "Nudge %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nudge %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒 %@"
+          }
+        }
+      }
+    },
+    "Nudged" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nudged"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已提醒"
+          }
+        }
+      }
+    },
+    "Nudges from friends" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nudges from friends"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朋友的提醒"
+          }
+        }
+      }
+    },
     "Nudity or sexual content" : {
       "localizations" : {
         "en" : {
@@ -6879,6 +7776,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "裸露或色情内容"
+          }
+        }
+      }
+    },
+    "octopus" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "octopus"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "章鱼"
           }
         }
       }
@@ -7045,6 +7958,22 @@
         }
       }
     },
+    "Open Fun Streak so last night counts for your group." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Fun Streak so last night counts for your group."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 Fun Streak，让昨晚计入小组。"
+          }
+        }
+      }
+    },
     "Open photo" : {
       "localizations" : {
         "en" : {
@@ -7089,6 +8018,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开"
+          }
+        }
+      }
+    },
+    "Opens the group" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the group"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开小组"
           }
         }
       }
@@ -7158,6 +8103,22 @@
         }
       }
     },
+    "otter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "otter"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "水獭"
+          }
+        }
+      }
+    },
     "Over your limit in a day (4 AM to 4 AM), the day does not count. At or under it, it counts by itself. No tap needed." : {
       "localizations" : {
         "en" : {
@@ -7170,6 +8131,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一天里（凌晨 4 点到第二天凌晨 4 点）超过上限，这一天就不算。不超过就会自动算完成，不用打卡。"
+          }
+        }
+      }
+    },
+    "owl" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "owl"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "猫头鹰"
+          }
+        }
+      }
+    },
+    "panda" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "panda"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大熊猫"
           }
         }
       }
@@ -7238,6 +8231,22 @@
         }
       }
     },
+    "Paused: fewer than 2 people" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused: fewer than 2 people"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂停：不到 2 人"
+          }
+        }
+      }
+    },
     "pending" : {
       "localizations" : {
         "en" : {
@@ -7254,6 +8263,38 @@
         }
       }
     },
+    "penguin" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "penguin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企鹅"
+          }
+        }
+      }
+    },
+    "People" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "People"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成员"
+          }
+        }
+      }
+    },
     "People in the shared streak see only the reason unless you share the note." : {
       "localizations" : {
         "en" : {
@@ -7266,6 +8307,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "除非你分享备注，共享打卡里的人只会看到原因。"
+          }
+        }
+      }
+    },
+    "period" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "period"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "周期"
+          }
+        }
+      }
+    },
+    "Personal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人"
           }
         }
       }
@@ -7647,6 +8720,22 @@
         }
       }
     },
+    "polar bear" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "polar bear"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "北极熊"
+          }
+        }
+      }
+    },
     "Post" : {
       "localizations" : {
         "en" : {
@@ -7712,6 +8801,38 @@
         }
       }
     },
+    "Profile picture" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile picture"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "头像"
+          }
+        }
+      }
+    },
+    "Profile picture: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile picture: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "头像：%@"
+          }
+        }
+      }
+    },
     "Protect a streak together with people you care about." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7742,6 +8863,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "推送未开启:"
+          }
+        }
+      }
+    },
+    "rabbit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rabbit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兔子"
+          }
+        }
+      }
+    },
+    "raccoon" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "raccoon"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浣熊"
           }
         }
       }
@@ -7791,6 +8944,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最近使用"
+          }
+        }
+      }
+    },
+    "red panda" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "red panda"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小熊猫"
           }
         }
       }
@@ -8384,6 +9553,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "屏幕时间上限"
+          }
+        }
+      }
+    },
+    "Screen Time warnings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time warnings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕使用时间提醒"
+          }
+        }
+      }
+    },
+    "sea otter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sea otter"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "海獭"
           }
         }
       }
@@ -8988,6 +10189,22 @@
         }
       }
     },
+    "skunk" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "skunk"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "臭鼬"
+          }
+        }
+      }
+    },
     "Sleep" : {
       "localizations" : {
         "en" : {
@@ -9069,6 +10286,22 @@
         }
       }
     },
+    "Sleep reminders" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep reminders"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "睡眠提醒"
+          }
+        }
+      }
+    },
     "Slept well. Streak kept." : {
       "localizations" : {
         "en" : {
@@ -9081,6 +10314,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "睡得好，连续打卡保持。"
+          }
+        }
+      }
+    },
+    "sloth" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sloth"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "树懒"
           }
         }
       }
@@ -9161,6 +10410,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud 出了点问题，请稍后再试。"
+          }
+        }
+      }
+    },
+    "squirrel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "squirrel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "松鼠"
           }
         }
       }
@@ -9263,6 +10528,38 @@
         }
       }
     },
+    "Streak safe this week!" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Streak safe this week!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本周连胜保住了！"
+          }
+        }
+      }
+    },
+    "Streak safe today!" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Streak safe today!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天连胜保住了！"
+          }
+        }
+      }
+    },
     "Streak saves" : {
       "localizations" : {
         "en" : {
@@ -9292,6 +10589,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "和家人一起连续打卡"
+          }
+        }
+      }
+    },
+    "Streaks together" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Streaks together"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一起打卡"
           }
         }
       }
@@ -9341,6 +10654,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "符号"
+          }
+        }
+      }
+    },
+    "tabby cat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tabby cat"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虎斑猫"
           }
         }
       }
@@ -9620,6 +10949,22 @@
         }
       }
     },
+    "The people in your groups see this picture." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The people in your groups see this picture."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你小组里的人能看到这个头像。"
+          }
+        }
+      }
+    },
     "The people in your shared streaks see this name." : {
       "localizations" : {
         "en" : {
@@ -9632,6 +10977,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的共享打卡里的人会看到这个名字。"
+          }
+        }
+      }
+    },
+    "The person who would take over this group needs to update the app first. Ask them to update, then try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The person who would take over this group needs to update the app first. Ask them to update, then try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接手这个小组的人需要先更新 App。请对方更新后再试。"
           }
         }
       }
@@ -9760,6 +11121,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个习惯不能共享。"
+          }
+        }
+      }
+    },
+    "This habit is in a shared streak, so it can't be a Screen Time limit habit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This habit is in a shared streak, so it can't be a Screen Time limit habit."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个习惯在共享打卡里，所以不能改成屏幕时间上限习惯。"
+          }
+        }
+      }
+    },
+    "This habit is in a shared streak, so its schedule must stay the same as the streak's." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This habit is in a shared streak, so its schedule must stay the same as the streak's."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个习惯在共享打卡里，所以它的频率要和共享打卡保持一致。"
           }
         }
       }
@@ -10149,6 +11542,22 @@
         }
       }
     },
+    "To do a habit with friends, start a group streak under Groups." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To do a habit with friends, start a group streak under Groups."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想和朋友一起打卡，就在“小组”里新建小组打卡。"
+          }
+        }
+      }
+    },
     "Today" : {
       "localizations" : {
         "en" : {
@@ -10199,6 +11608,7 @@
       }
     },
     "Together" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10247,6 +11657,7 @@
       }
     },
     "Together: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10306,6 +11717,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请在“设置”中允许 Fun Streak 使用相机后再拍照。"
+          }
+        }
+      }
+    },
+    "turtle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "turtle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "乌龟"
           }
         }
       }
@@ -10826,6 +12253,22 @@
         }
       }
     },
+    "week" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "week"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "周"
+          }
+        }
+      }
+    },
     "Week %lld Together" : {
       "localizations" : {
         "en" : {
@@ -10874,6 +12317,22 @@
         }
       }
     },
+    "whale" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "whale"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鲸鱼"
+          }
+        }
+      }
+    },
     "What should your friends call you?" : {
       "localizations" : {
         "en" : {
@@ -10918,6 +12377,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "为什么需要"
+          }
+        }
+      }
+    },
+    "wolf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "wolf"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "狼"
           }
         }
       }
@@ -11607,6 +13082,22 @@
         }
       }
     },
+    "Your bedtime tap counts in the morning, after your wake time. In a shared streak, open the app in the morning so your night counts for the group." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your bedtime tap counts in the morning, after your wake time. In a shared streak, open the app in the morning so your night counts for the group."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的睡前打卡会在早上、起床时间之后才算数。在共享打卡里，早上打开一下 App，你的这一晚才会算进大家的记录。"
+          }
+        }
+      }
+    },
     "Your feedback" : {
       "localizations" : {
         "en" : {
@@ -11619,6 +13110,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的反馈"
+          }
+        }
+      }
+    },
+    "Your group habits are under Groups." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your group habits are under Groups."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的小组习惯在“小组”里。"
           }
         }
       }
@@ -11754,6 +13261,22 @@
         }
       }
     },
+    "Your name, emoji and sleep times are yours. Days are shared with friends." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your name, emoji and sleep times are yours. Days are shared with friends."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名字、表情和睡眠时间是你自己的。日期和朋友们共享。"
+          }
+        }
+      }
+    },
     "Your old groups are gone" : {
       "localizations" : {
         "en" : {
@@ -11830,6 +13353,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你自己的习惯和连续记录都保留了。旧小组的副本也可以在“设置”里找到。"
+          }
+        }
+      }
+    },
+    "Your own name, emoji and sleep times are under Edit my habit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own name, emoji and sleep times are under Edit my habit."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你自己的名字、表情和睡眠时间在“编辑我的习惯”里。"
           }
         }
       }
@@ -11915,6 +13454,7 @@
       }
     },
     "Your streak" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11926,646 +13466,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的打卡"
-          }
-        }
-      }
-    },
-    "Your bedtime tap counts in the morning, after your wake time. In a shared streak, open the app in the morning so your night counts for the group." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your bedtime tap counts in the morning, after your wake time. In a shared streak, open the app in the morning so your night counts for the group."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的睡前打卡会在早上、起床时间之后才算数。在共享打卡里，早上打开一下 App，你的这一晚才会算进大家的记录。"
-          }
-        }
-      }
-    },
-    "This habit is in a shared streak, so it can't be a Screen Time limit habit." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This habit is in a shared streak, so it can't be a Screen Time limit habit."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个习惯在共享打卡里，所以不能改成屏幕时间上限习惯。"
-          }
-        }
-      }
-    },
-    "This habit is in a shared streak, so its schedule must stay the same as the streak's." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This habit is in a shared streak, so its schedule must stay the same as the streak's."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个习惯在共享打卡里，所以它的频率要和共享打卡保持一致。"
-          }
-        }
-      }
-    },
-    "Edit my habit" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit my habit"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "编辑我的习惯"
-          }
-        }
-      }
-    },
-    "Your name, emoji and sleep times are yours. Days are shared with friends." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your name, emoji and sleep times are yours. Days are shared with friends."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "名字、表情和睡眠时间是你自己的。日期和朋友们共享。"
-          }
-        }
-      }
-    },
-    "Your own name, emoji and sleep times are under Edit my habit." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your own name, emoji and sleep times are under Edit my habit."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你自己的名字、表情和睡眠时间在“编辑我的习惯”里。"
-          }
-        }
-      }
-    },
-    "Days are shared with friends, so they can't change here." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Days are shared with friends, so they can't change here."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日期和朋友们共享，所以这里不能改。"
-          }
-        }
-      }
-    },
-    "A habit in a shared streak can't be a Screen Time limit habit." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A habit in a shared streak can't be a Screen Time limit habit."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共享打卡里的习惯不能是屏幕时间上限习惯。"
-          }
-        }
-      }
-    },
-    "It is in a shared streak. The streak stays, and you can link another habit or leave." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It is in a shared streak. The streak stays, and you can link another habit or leave."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它在共享打卡里。共享打卡会保留，你可以换一个习惯，或者退出。"
-          }
-        }
-      }
-    },
-    "Personal" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "个人"
-          }
-        }
-      }
-    },
-    "New group streak" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New group streak"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新建小组打卡"
-          }
-        }
-      }
-    },
-    "Your group habits are under Groups." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your group habits are under Groups."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的小组习惯在“小组”里。"
-          }
-        }
-      }
-    },
-    "To do a habit with friends, start a group streak under Groups." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To do a habit with friends, start a group streak under Groups."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "想和朋友一起打卡，就在“小组”里新建小组打卡。"
-          }
-        }
-      }
-    },
-    "No group streaks yet" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No group streaks yet"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还没有小组打卡"
-          }
-        }
-      }
-    },
-    "Do a habit together with friends. Each of you checks in on your own phone." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Do a habit together with friends. Each of you checks in on your own phone."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "和朋友一起坚持一个习惯。每个人在自己的手机上打卡。"
-          }
-        }
-      }
-    },
-    "%@ nudged you to check in" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ nudged you to check in"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 提醒你打卡"
-          }
-        }
-      }
-    },
-    "Nudge" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nudge"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "提醒"
-          }
-        }
-      }
-    },
-    "Nudge %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nudge %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "提醒 %@"
-          }
-        }
-      }
-    },
-    "Nudged" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nudged"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已提醒"
-          }
-        }
-      }
-    },
-    "Nudges from friends" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nudges from friends"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "朋友的提醒"
-          }
-        }
-      }
-    },
-    "%@, not yet" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, not yet"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@，还没打卡"
-          }
-        }
-      }
-    },
-    "%@, streak about to end" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, streak about to end"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@，连胜快要断了"
-          }
-        }
-      }
-    },
-    "%@, checked in, 100 day streak" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, checked in, 100 day streak"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@，已打卡，连胜 100 天"
-          }
-        }
-      }
-    },
-    "%@, checked in" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, checked in"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@，已打卡"
-          }
-        }
-      }
-    },
-    "The person who would take over this group needs to update the app first. Ask them to update, then try again." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The person who would take over this group needs to update the app first. Ask them to update, then try again."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "接手这个小组的人需要先更新 App。请对方更新后再试。"
-          }
-        }
-      }
-    },
-    "Group streak: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Group streak: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "小组连胜：%@"
-          }
-        }
-      }
-    },
-    "%lld of %lld done, needs %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld of %lld done, needs %lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld 人中 %1$lld 人完成，需要 %3$lld 人"
-          }
-        }
-      }
-    },
-    "My progress" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "My progress"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "我的进度"
-          }
-        }
-      }
-    },
-    "Group progress" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Group progress"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "小组进度"
-          }
-        }
-      }
-    },
-    "People" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "People"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "成员"
-          }
-        }
-      }
-    },
-    "Counts for the group from tomorrow. Until then your check-ins count for your own streak." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Counts for the group from tomorrow. Until then your check-ins count for your own streak."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "明天起计入小组。在那之前，你的打卡只计入你自己的连胜。"
-          }
-        }
-      }
-    },
-    "Counts for the group from next week. Until then your check-ins count for your own streak." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Counts for the group from next week. Until then your check-ins count for your own streak."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下周起计入小组。在那之前，你的打卡只计入你自己的连胜。"
-          }
-        }
-      }
-    },
-    "Counts for the group from %@. Until then your check-ins count for your own streak." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Counts for the group from %@. Until then your check-ins count for your own streak."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 起计入小组。在那之前，你的打卡只计入你自己的连胜。"
-          }
-        }
-      }
-    },
-    "%@ has not checked in for 3 days. Nudge or remove?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ has not checked in for 3 days. Nudge or remove?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 已经 3 天没有打卡了。提醒一下，还是移出小组？"
-          }
-        }
-      }
-    },
-    "week" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "week"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "周"
-          }
-        }
-      }
-    },
-    "period" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "period"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "周期"
-          }
-        }
-      }
-    },
-    "Your target is yours. A change counts from now, unless you already met this week's target." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your target is yours. A change counts from now, unless you already met this week's target."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "目标是你自己定的。修改立即生效；如果本周目标已经完成，则从下周开始生效。"
-          }
-        }
-      }
-    },
-    "Everyone keeps their own streak. The group streak grows when more than half of you meet your own target." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everyone keeps their own streak. The group streak grows when more than half of you meet your own target."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每个人保留自己的连胜。超过一半的人完成自己的目标，小组连胜就加一。"
-          }
-        }
-      }
-    },
-    "Bedtime soon" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bedtime soon"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "快到睡觉时间了"
-          }
-        }
-      }
-    },
-    "%@: tap Going to bed before %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: tap Going to bed before %@."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@：在 %2$@ 前点「去睡觉」。"
           }
         }
       }
@@ -12586,1026 +13486,290 @@
         }
       }
     },
-    "Good morning" : {
+    "Your target is yours. A change counts from now, unless you already met this week's target." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Good morning"
+            "value" : "Your target is yours. A change counts from now, unless you already met this week's target."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "早上好"
-          }
-        }
-      }
-    },
-    "Open Fun Streak so last night counts for your group." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Fun Streak so last night counts for your group."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开 Fun Streak，让昨晚计入小组。"
+            "value" : "目标是你自己定的。修改立即生效；如果本周目标已经完成，则从下周开始生效。"
           }
         }
       }
     },
-    "Screen Time almost used up" : {
+    "Almost out of time" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Screen Time almost used up"
+            "value" : "Almost out of time"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "屏幕使用时间快用完了"
+            "value" : "时间快用完了"
           }
         }
       }
     },
-    "Limit reached" : {
+    "Your fire is about to go out 🔥" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Limit reached"
+            "value" : "Your fire is about to go out 🔥"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已达到上限"
+            "value" : "你的火快要熄灭了 🔥"
           }
         }
       }
     },
-    "%@: limit reached, today's streak is lost." : {
+    "Your fire went out 💨" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: limit reached, today's streak is lost."
+            "value" : "Your fire went out 💨"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@：已达到上限，今天的连胜没了。"
+            "value" : "你的火熄灭了 💨"
           }
         }
       }
     },
-    "%@: limit reached, today counts as missed." : {
+    "Limit passed." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: limit reached, today counts as missed."
+            "value" : "Limit passed."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@：已达到上限，今天算作未完成。"
+            "value" : "已超过上限。"
           }
         }
       }
     },
-    "Sleep reminders" : {
+    "Last night counted 🔥" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sleep reminders"
+            "value" : "Last night counted 🔥"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "睡眠提醒"
+            "value" : "昨晚算数了 🔥"
           }
         }
       }
     },
-    "Screen Time warnings" : {
+    "Streak %@ 🔥" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Screen Time warnings"
+            "value" : "Streak %@ 🔥"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "屏幕使用时间提醒"
+            "value" : "连胜 %@ 🔥"
           }
         }
       }
     },
-    "%@, checked in, %@ day streak" : {
+    "Last night did not count. Streak reset" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, checked in, %@ day streak"
+            "value" : "Last night did not count. Streak reset"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@，已打卡，连胜 %2$@ 天"
+            "value" : "昨晚不算数。连胜已重置"
           }
         }
       }
     },
-    "%@: it is bedtime. Tap Going to bed to keep your %@ night streak." : {
+    "Last night did not count" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: it is bedtime. Tap Going to bed to keep your %@ night streak."
+            "value" : "Last night did not count"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@：到睡觉时间了。点「去睡觉」，保住连续 %2$@ 晚的连胜。"
+            "value" : "昨晚不算数"
           }
         }
       }
     },
-    "%@: %@ of %@ min used today." : {
+    "Phone used after bedtime." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: %@ of %@ min used today."
+            "value" : "Phone used after bedtime."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@：今天已用 %2$@ / %3$@ 分钟。"
+            "value" : "就寝后用了手机。"
           }
         }
       }
     },
-    "My target: %@ per %@" : {
+    "You did not tap Going to bed." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My target: %@ per %@"
+            "value" : "You did not tap Going to bed."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "我的目标：每%2$@ %1$@ 次"
+            "value" : "你没有点「去睡觉」。"
           }
         }
       }
     },
-    "Goodnight! Your streak goes up after you wake up." : {
+    "Last night was excused by your break." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Goodnight! Your streak goes up after you wake up."
+            "value" : "Last night was excused by your break."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "晚安！醒来后连胜就会加一。"
+            "value" : "昨晚在你的休息日内，不计入。"
           }
         }
       }
     },
-    "1 member" : {
+    "Phone used after bedtime. Last night did not count." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 member"
+            "value" : "Phone used after bedtime. Last night did not count."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 位成员"
+            "value" : "就寝后用了手机。昨晚不算数。"
           }
         }
       }
     },
-    "%lld members" : {
+    "You did not tap Going to bed. Last night did not count." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld members"
+            "value" : "You did not tap Going to bed. Last night did not count."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 位成员"
+            "value" : "你没有点「去睡觉」。昨晚不算数。"
           }
         }
       }
     },
-    "Group streak" : {
+    "Screen Time access is off. Last night did not count." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Group streak"
+            "value" : "Screen Time access is off. Last night did not count."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "小组连胜"
+            "value" : "屏幕使用时间权限已关闭。昨晚不算数。"
           }
         }
       }
     },
-    "Opens the group" : {
+    "📱 Phone used after bedtime. Last night did not count." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opens the group"
+            "value" : "📱 Phone used after bedtime. Last night did not count."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开小组"
+            "value" : "📱 就寝后用了手机。昨晚不算数。"
           }
         }
       }
     },
-    "%lld / %lld on target" : {
+    "📱 Over your limit today. Your fire went out." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld / %lld on target"
+            "value" : "📱 Over your limit today. Your fire went out."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld / %lld 人达标"
+            "value" : "📱 今天超过上限了。你的火熄灭了。"
           }
         }
       }
     },
-    "%lld / %lld checked in" : {
+    "%@, checked in, %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld / %lld checked in"
+            "value" : "%@, checked in, %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld / %lld 人已打卡"
-          }
-        }
-      }
-    },
-    "Streak safe this week!" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Streak safe this week!"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本周连胜保住了！"
-          }
-        }
-      }
-    },
-    "Streak safe today!" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Streak safe today!"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天连胜保住了！"
-          }
-        }
-      }
-    },
-    "1 more to keep the streak!" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 more to keep the streak!"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再来 1 人就能保住连胜！"
-          }
-        }
-      }
-    },
-    "%lld more to keep the streak!" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld more to keep the streak!"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再来 %lld 人就能保住连胜！"
-          }
-        }
-      }
-    },
-    "Paused: fewer than 2 people" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paused: fewer than 2 people"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已暂停：不到 2 人"
-          }
-        }
-      }
-    },
-    "My Groups" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "My Groups"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "我的小组"
-          }
-        }
-      }
-    },
-    "1 group" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 group"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 个小组"
-          }
-        }
-      }
-    },
-    "%lld groups" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld groups"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 个小组"
-          }
-        }
-      }
-    },
-    "Streaks together" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Streaks together"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一起打卡"
-          }
-        }
-      }
-    },
-    "Daily streaks together" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Daily streaks together"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每天一起打卡"
-          }
-        }
-      }
-    },
-    "Create group" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create group"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建小组"
-          }
-        }
-      }
-    },
-    "hedgehog" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "hedgehog"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刺猬"
-          }
-        }
-      }
-    },
-    "golden retriever" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "golden retriever"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "金毛寻回犬"
-          }
-        }
-      }
-    },
-    "tabby cat" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "tabby cat"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "虎斑猫"
-          }
-        }
-      }
-    },
-    "fox" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "fox"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "狐狸"
-          }
-        }
-      }
-    },
-    "rabbit" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "rabbit"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "兔子"
-          }
-        }
-      }
-    },
-    "red panda" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "red panda"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "小熊猫"
-          }
-        }
-      }
-    },
-    "otter" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "otter"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "水獭"
-          }
-        }
-      }
-    },
-    "penguin" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "penguin"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "企鹅"
-          }
-        }
-      }
-    },
-    "polar bear" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "polar bear"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "北极熊"
-          }
-        }
-      }
-    },
-    "wolf" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "wolf"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "狼"
-          }
-        }
-      }
-    },
-    "deer" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "deer"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "鹿"
-          }
-        }
-      }
-    },
-    "owl" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "owl"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "猫头鹰"
-          }
-        }
-      }
-    },
-    "bear" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "bear"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "熊"
-          }
-        }
-      }
-    },
-    "panda" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "panda"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "大熊猫"
-          }
-        }
-      }
-    },
-    "koala" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "koala"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "考拉"
-          }
-        }
-      }
-    },
-    "sloth" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sloth"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "树懒"
-          }
-        }
-      }
-    },
-    "alpaca" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "alpaca"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "羊驼"
-          }
-        }
-      }
-    },
-    "goat" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "goat"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "山羊"
-          }
-        }
-      }
-    },
-    "squirrel" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "squirrel"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "松鼠"
-          }
-        }
-      }
-    },
-    "beaver" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "beaver"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "河狸"
-          }
-        }
-      }
-    },
-    "raccoon" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "raccoon"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "浣熊"
-          }
-        }
-      }
-    },
-    "skunk" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "skunk"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "臭鼬"
-          }
-        }
-      }
-    },
-    "duck" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "duck"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "鸭子"
-          }
-        }
-      }
-    },
-    "goose" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "goose"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "鹅"
-          }
-        }
-      }
-    },
-    "turtle" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "turtle"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "乌龟"
-          }
-        }
-      }
-    },
-    "sea otter" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sea otter"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "海獭"
-          }
-        }
-      }
-    },
-    "dolphin" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "dolphin"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "海豚"
-          }
-        }
-      }
-    },
-    "whale" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "whale"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "鲸鱼"
-          }
-        }
-      }
-    },
-    "octopus" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "octopus"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "章鱼"
-          }
-        }
-      }
-    },
-    "axolotl" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "axolotl"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "六角恐龙"
-          }
-        }
-      }
-    },
-    "Profile picture: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Profile picture: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "头像：%@"
-          }
-        }
-      }
-    },
-    "Profile picture" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Profile picture"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "头像"
-          }
-        }
-      }
-    },
-    "Change" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Change"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更换"
-          }
-        }
-      }
-    },
-    "The people in your groups see this picture." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The people in your groups see this picture."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你小组里的人能看到这个头像。"
+            "value" : "%1$@，已打卡，%2$@"
           }
         }
       }

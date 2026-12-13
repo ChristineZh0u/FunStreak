@@ -129,17 +129,7 @@ struct TodayHabitCard: View {
         }
     }
 
-    private var sleepText: String? {
-        switch card.completion {
-        case .sleepPending: tr("Goodnight! Your streak goes up after you wake up.")
-        case .sleepFailed: tr("📱 Phone used after bedtime")
-        case .limitUnder: tr("📱 Under your limit so far. The day counts at 4 AM.")
-        case .limitOver: tr("📱 Over your limit today")
-        case .limitPaused: tr("⏸ Paused: needs Screen Time access")
-        case .limitNotStarted: tr("📱 Tracking starts tomorrow")
-        default: card.exceptionTag == .excused ? tr("Excused today. Your streak is safe.") : nil
-        }
-    }
+    private var sleepText: String? { card.stateLine }
 
     private func periodDots(_ p: (done: Int, target: Int)) -> some View {
         VStack(alignment: .trailing, spacing: 4) {

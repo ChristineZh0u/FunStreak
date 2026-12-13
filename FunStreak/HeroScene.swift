@@ -41,6 +41,9 @@ struct HeroScene: View {
     let unit: TodayViewModel.Unit
     let heroDone: Bool
     let reduceMotion: Bool
+    /// A phone-check violation not shown yet: the fire dies once now (when the pit has nothing else lit), then it is marked shown.
+    var dyingToken: String? = nil
+    var onDying: () -> Void = {}
 
     @Environment(\.scenePhase) private var phase
     @State private var mode: FireMode = .empty
@@ -106,7 +109,8 @@ struct HeroScene: View {
             }
         }
         .accessibilityHidden(true)
-        .onAppear { mode = target; ready = true }
+        .onAppear { mode = target; ready = true; fireDies() }
+        .onChange(of: dyingToken) { _, _ in fireDies() }
         .onChange(of: target) { old, new in settle(from: old, to: new) }
         .onChange(of: value) { old, new in
             // A lost streak (the number fell) plays the dying fire once, even when the pit was already smouldering.
@@ -133,6 +137,14 @@ struct HeroScene: View {
         }
     }
 
+    /// Plays the dying fire once for a new violation, then marks it shown so it never repeats. Nothing to kill (no streak, or
+    /// another habit keeps the pit lit): it is only marked shown.
+    private func fireDies() {
+        guard dyingToken != nil else { return }
+        if hasHero, target == .smolder { startDying() }
+        onDying()
+    }
+
     private func settle(from old: FireMode, to new: FireMode) {
         switch (old, new) {
         case (.live, .smolder), (.magic, .smolder): startDying()           // a check-in taken back
@@ -141,6 +153,7 @@ struct HeroScene: View {
     }
 
     private func startDying() {
+        if case .dying = mode { return }                                   // already playing: never restart it
         guard !reduceMotion else { mode = .smolder; return }
         mode = .dying(Date())
         DispatchQueue.main.asyncAfter(deadline: .now() + FireSprites.dyingSeconds + 0.1) {

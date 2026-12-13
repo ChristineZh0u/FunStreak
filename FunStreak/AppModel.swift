@@ -431,6 +431,47 @@ final class AppModel: ObservableObject, LocalStore {
         return nil
     }
 
+    /// How the latest finished night went, for the sleep card: counted, not counted and why, or excused. Nil while nothing is final
+    /// (or a night nobody tapped for, when there never was a streak).
+    func sleepResult(habit id: Habit.ID) -> SleepNightResult? {
+        guard let h = habit(id), let sleep = h.sleep else { return nil }
+        let now = now()
+        let tonight = NightKey.night(for: now, in: timeZone)
+        let night = settler.settleTime(night: tonight.start(in: timeZone), settings: sleep) <= now ? tonight : tonight.adding(-1)
+        let tapped = (result(habit: id, member: AppData.meID, day: night)?.status ?? .none) != .none
+        let outcome = settler.outcome(night: night.start(in: timeZone), checkedIn: tapped, settings: sleep,
+                                      failed: nightStore.failedNights(habit: id), ended: nightStore.endedNights(habit: id), now: now)
+        return SleepNightResult.make(due: h.schedule.isDue(night), tapped: tapped, outcome: outcome,
+                                     excused: nightIsExcused(habit: id, night: night), accessOn: screenTime.isAuthorized,
+                                     hadStreak: best(habit: id) > 0)
+    }
+
+    /// The violation whose dying fire plays now, as "habit|day", else nil. Written by the Screen Time extension the moment the
+    /// limit passed; read here on open and each minute. One per violation (see `markFireShown`).
+    func pendingFireDeath() -> String? {
+        let fires = FireViolations()
+        for h in data.habits where h.sleep != nil || h.screenLimit != nil {
+            let excused = ExceptionRules.excusedDays(data.exceptions, habit: h.id)
+            let sleepHabit = h.sleep != nil
+            let today = sleepHabit ? NightKey.night(for: now(), in: timeZone) : limitToday
+            let day = FireViolations.pending(violations: fires.all(habit: h.id), shown: fires.shown(habit: h.id), today: today,
+                                             lit: { d in
+                guard sleepHabit else { return .always }
+                // The fire was lit by "Going to bed": a violation before that tap, or with no tap, has no fire to kill.
+                guard let r = self.result(habit: h.id, member: AppData.meID, day: d), r.status != .none else { return .never }
+                return .at(r.updatedAt)
+            }, excused: { excused.contains($0) })
+            if let day { return "\(h.id.uuidString)|\(day)" }
+        }
+        return nil
+    }
+
+    func markFireShown(_ token: String) {
+        let parts = token.split(separator: "|")
+        guard parts.count == 2, let habit = UUID(uuidString: String(parts[0])), let day = LocalDay(String(parts[1])) else { return }
+        FireViolations().markShown(day, habit: habit)
+    }
+
     /// Starts or stops the nightly Screen Time check for a habit. Returns a message when it could not start.
     func syncMonitoring(for habit: Habit, selection: FamilyActivitySelection) -> String? {
         if habit.sleep != nil || habit.screenLimit != nil { Task { @MainActor in await askForReminderPermissionIfNeeded() } }

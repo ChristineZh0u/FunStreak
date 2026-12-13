@@ -54,12 +54,16 @@ struct DeviceActivityScreenTime: ScreenTimeMonitoring {
             intervalStart: DateComponents(hour: settings.bedtimeMinutes / 60, minute: settings.bedtimeMinutes % 60),
             intervalEnd: DateComponents(hour: settings.wakeMinutes / 60, minute: settings.wakeMinutes % 60),
             repeats: true)
-        let event = DeviceActivityEvent(applications: selection.applicationTokens,
-                                        categories: selection.categoryTokens,
-                                        webDomains: selection.webDomainTokens,
-                                        threshold: DateComponents(minute: settings.thresholdMinutes))
-        try DeviceActivityCenter().startMonitoring(name(habitID), during: schedule,
-                                                   events: [DeviceActivityEvent.Name("phoneUsed"): event])
+        func event(_ minutes: Int) -> DeviceActivityEvent {
+            DeviceActivityEvent(applications: selection.applicationTokens, categories: selection.categoryTokens,
+                                webDomains: selection.webDomainTokens, threshold: DateComponents(minute: minutes))
+        }
+        var events = [DeviceActivityEvent.Name(ScreenLimitWarnings.phoneUsedEvent): event(settings.thresholdMinutes)]
+        // "Almost out of time" at 80% of the allowed phone use (4 of 5, 8 of 10, 12 of 15 min). Re-armed with the settings on every save.
+        if let warn = ScreenLimitWarnings.warnMinutes(settings.thresholdMinutes) {
+            events[DeviceActivityEvent.Name(ScreenLimitWarnings.phoneWarnEvent)] = event(warn)
+        }
+        try DeviceActivityCenter().startMonitoring(name(habitID), during: schedule, events: events)
     }
 
     func stopMonitoring(habitID: Habit.ID) {

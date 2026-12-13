@@ -26,6 +26,30 @@ final class TodaySwitchUITests: XCTestCase {
         shot("weekly-group-people")
     }
 
+    /// The fire tells the story: lit after "Going to bed"; after the phone check says "over", the next open plays the dying fire
+    /// once and the card says why.
+    func testTheFireIsLitThenDiesWithAReason() {
+        dismissSystemAlerts()
+        for mode in ["lit", "dying"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "demo", "-todayMode", "groups", "-fireDemo", mode]
+            app.launch()
+            XCTAssertTrue(app.staticTexts["My Groups"].waitForExistence(timeout: 10))
+            shot(mode == "lit" ? "fire-lit" : "fire-dying-playing")
+            let state = app.staticTexts["group-card-state"]
+            for _ in 0..<5 where !state.exists || !state.isHittable { app.swipeUp() }
+            XCTAssertTrue(state.waitForExistence(timeout: 5), "no state line on the sleep card")
+            XCTAssertTrue(state.label.contains(mode == "lit" ? "Goodnight" : "Phone used after bedtime. Last night did not count."), state.label)
+            shot(mode == "lit" ? "fire-lit-card" : "fire-dying-card")
+            if mode == "dying" {
+                for _ in 0..<5 { app.swipeDown() }
+                sleep(3)
+                shot("fire-dying-after")
+            }
+            app.terminate()
+        }
+    }
+
     func testPickAProfilePictureInSettings() {
         dismissSystemAlerts()
         let app = XCUIApplication()

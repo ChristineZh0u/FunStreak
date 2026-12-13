@@ -108,7 +108,7 @@ func sharedLineText(_ k: TodayViewModel.SharedLine.Kind) -> String {
 /// "Mia, checked in, 12 day streak" (plus "2/3" for a count goal, or "Starts soon" and the like).
 func sharedLineA11y(_ line: TodayViewModel.SharedLine, name: String) -> String {
     if case .progress(let done, let target) = line.kind {
-        let base = line.mark.accessibility(name: name, streak: line.streak)
+        let base = line.mark.accessibility(name: name, streak: line.streak, unit: line.unit)
         return target > 1 ? "\(base), \(done)/\(target)" : base
     }
     return "\(name), \(sharedLineText(line.kind))"
@@ -127,7 +127,7 @@ struct MemberNameMark: View {
             PersonAvatar(avatar: line.isMe ? model.myAvatar : line.avatar, name: name, seed: line.id.uuidString, size: avatarSize)
                 .padding(.trailing, 4)
             Text(verbatim: name).foregroundStyle(Theme.text)
-            let mark = line.mark.text(streak: line.streak)
+            let mark = line.mark.text(streak: line.streak, unit: line.unit)
             if !mark.isEmpty {
                 Text(verbatim: mark).font(.footnote.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("member-mark")

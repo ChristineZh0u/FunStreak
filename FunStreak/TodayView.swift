@@ -81,7 +81,8 @@ struct TodayView: View {
             .onAppear(perform: openPendingShared)
             .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
                 // Groups: each minute, so a card's status turns red inside the last hours without a reopen.
-                if vm.hour != lastHour || mode == .groups { lastHour = vm.hour; clockTick += 1 }
+                // Each minute also looks for a phone-check violation the Screen Time extension wrote while the app was open.
+                lastHour = vm.hour; clockTick += 1
             }
             .onChange(of: scenePhase) { _, p in if p == .active { clockTick += 1 } }
             .onChange(of: model.openSharedID) { _, _ in openPendingShared() }
@@ -105,8 +106,9 @@ struct TodayView: View {
         var value: (Int, TodayViewModel.Unit, Bool)?
         var heroHabit: UUID?
         if case .streak(let hid, _, _, let v, let u, _, let f) = vm.hero { value = (v, u, f == .done); heroHabit = hid }
-        return HeroScene(hour: vm.hour, allDone: c.habits > 0 && c.toGo == 0, lit: c.habits > c.toGo, hasHero: value != nil, habitID: heroHabit,
-                         value: value?.0 ?? 0, unit: value?.1 ?? .day, heroDone: value?.2 ?? false, reduceMotion: reduceMotion)
+        return HeroScene(hour: vm.hour, allDone: c.habits > 0 && c.toGo == 0, lit: vm.fireLit, hasHero: value != nil || vm.fireLit || vm.dyingToken != nil, habitID: heroHabit,
+                         value: value?.0 ?? 0, unit: value?.1 ?? .day, heroDone: value?.2 ?? false, reduceMotion: reduceMotion,
+                         dyingToken: vm.dyingToken, onDying: { if let t = vm.dyingToken { model.markFireShown(t) } })
     }
 
     private func header(top: CGFloat, height: CGFloat) -> some View {
