@@ -58,7 +58,7 @@ enum DemoSeed {
                 done(m.memberID, m.habitID, days[f.id] ?? [], status: status, settled: settled)
             }
             var s = SharedStreak(id: UUID(), goal: SharedStreakGoal(name: goalName, emoji: emoji, schedule: schedule, rule: .majority, startDay: started,
-                                                                    firstWeekday: 2),
+                                                                    firstWeekday: Calendar.current.firstWeekday),
                                  members: members, createdDay: started)
             var pub = PublicShare(myUserID: "_me", ownerUserID: "_me", ownerSigningKey: Data(count: 32), joinTag: "demo-\(goalName)",
                                   joinState: .joined, myRecordName: "demo-\(goalName)")
@@ -96,7 +96,7 @@ enum DemoSeed {
 
         // A weekly group, "Workout Crew": each person has their own target (me 3, Mia 3, Kai 2, Sam 4, Ava 3), mid-week
         // progress at any weekday, Ava has a break day (her target drops by 1) and Leo joined this week (counts from next week).
-        let weekStart = Schedule.periodStart(.week, of: today, firstWeekday: 2)
+        let weekStart = Schedule.periodStart(.week, of: today, firstWeekday: Calendar.current.firstWeekday)
         let n = weekStart.days(to: today)                                  // days into this week (Monday = 0)
         func back(_ week: Int, _ k: Int) -> Int? { week == 0 && k > n ? nil : n - k + 7 * week }
         func days(_ thisWeek: [Int], past: [Int]) -> [Int] {

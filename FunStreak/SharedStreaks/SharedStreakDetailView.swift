@@ -178,8 +178,11 @@ struct SharedStreakDetailView: View {
                 }
                 block(tr("Group progress")) {
                     // D8: the group streak, current first, best second (💯 on exactly 100).
-                    Text(verbatim: "\(st.current == 100 ? StreakMark.milestone(100) : s.goal.emoji) " + tr("Group streak: \(togetherDuration(st.current, card.unit))"))
+                    // The same flame as on the Groups card: 🔥, 💯 at exactly 100, nothing at 0 or while paused.
+                    let groupPaused: Bool = { if case .active = st.state { return false }; if case .broken = st.state { return false }; return true }()
+                    Text(verbatim: StreakMark.groupText(tr("Group streak: \(togetherDuration(st.current, card.unit))"), streak: st.current, paused: groupPaused))
                         .font(.title2.weight(.bold)).foregroundStyle(Theme.text)
+                        .accessibilityLabel(Text(verbatim: tr("Group streak, \(togetherDuration(st.current, card.unit))")))
                         .accessibilityIdentifier("group-streak")
                     Text(tr("Best together: \(st.best)")).font(.subheadline).foregroundStyle(Theme.textSecondary)
                     if let t = card.tally {

@@ -69,10 +69,14 @@ struct GroupCardView: View {
             .stroke(group.status.tone == .safe ? Color("WarmGreen").opacity(0.6) : .clear, lineWidth: 1.5))
     }
 
+    /// Fewer than 2 people count (or it ended / is unsupported): no flame.
+    private var isPaused: Bool { if case .active = s.state { false } else if case .broken = s.state { false } else { true } }
+
     private func streakBlock(big: Bool) -> some View {
         VStack(alignment: big ? .leading : .center, spacing: 2) {
             Text(tr("Group streak")).font(.caption).foregroundStyle(Theme.textSecondary)
-            Text(verbatim: togetherDuration(s.current, s.unit)).font(.title2.weight(.heavy)).foregroundStyle(Color("WarmGreenText"))
+            Text(verbatim: StreakMark.groupText(togetherDuration(s.current, s.unit), streak: s.current, paused: isPaused))
+                .font(.title2.weight(.heavy)).foregroundStyle(Color("WarmGreenText"))
                 .lineLimit(1).minimumScaleFactor(0.6)
             Text(verbatim: bestPhrase(s.best, s.unit)).font(.caption).foregroundStyle(Theme.textSecondary)
         }
@@ -159,7 +163,7 @@ struct GroupCardView: View {
             if l.kind == .joining { return "\(name), \(tr("Starts soon"))" }
             return l.met ? tr("\(name), checked in") : tr("\(name), not yet")
         }.joined(separator: "; ")
-        return [s.name, tr("\(group.members) members"), h.name, tr("Group streak: \(togetherDuration(s.current, s.unit))"),
+        return [s.name, tr("\(group.members) members"), h.name, tr("Group streak, \(togetherDuration(s.current, s.unit))"),
                 bestPhrase(s.best, s.unit), group.status.of > 0 ? countText : nil, lineText, h.isSleep ? h.stateLine : nil, people].compactMap { $0 }.joined(separator: ". ")
     }
 }

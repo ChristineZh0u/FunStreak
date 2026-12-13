@@ -16,6 +16,14 @@ enum StreakMark: Equatable {
     /// The emoji for a streak count that is checked in: 💯 on 100, else 🔥. Also used for a group streak badge.
     static func milestone(_ streak: Int) -> String { streak == 100 ? "💯" : "🔥" }
 
+    /// The mark in front of a GROUP streak ("🔥 8 days"): the same 🔥 / 💯 as for people, nothing at 0 or while the group is paused.
+    static func groupEmoji(streak: Int, paused: Bool) -> String? { streak >= 1 && !paused ? milestone(streak) : nil }
+
+    /// "🔥 8 days" or "8 days": the group streak as the card and the group page show it.
+    static func groupText(_ duration: String, streak: Int, paused: Bool) -> String {
+        groupEmoji(streak: streak, paused: paused).map { "\($0) \(duration)" } ?? duration
+    }
+
     static func isAtRisk(streak: Int, now: Date, deadline: Date) -> Bool {
         streak >= 1 && now < deadline && now >= deadline.addingTimeInterval(-nearWindow)
     }

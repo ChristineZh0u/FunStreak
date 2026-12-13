@@ -109,6 +109,18 @@ final class FireDiesTests: XCTestCase {
 
     // MARK: The unit after the flame number
 
+    func testTheGroupStreakGetsTheSameFlame() {
+        XCTAssertEqual(StreakMark.groupEmoji(streak: 8, paused: false), "🔥")
+        XCTAssertEqual(StreakMark.groupEmoji(streak: 100, paused: false), "💯")
+        XCTAssertEqual(StreakMark.groupEmoji(streak: 101, paused: false), "🔥", "🔥 again after 100")
+        XCTAssertNil(StreakMark.groupEmoji(streak: 0, paused: false), "no flame at 0")
+        XCTAssertNil(StreakMark.groupEmoji(streak: 8, paused: true), "no flame while paused")
+        XCTAssertEqual(StreakMark.groupText("8 days", streak: 8, paused: false), "🔥 8 days")
+        XCTAssertEqual(StreakMark.groupText("3 weeks", streak: 3, paused: false), "🔥 3 weeks")
+        XCTAssertEqual(StreakMark.groupText("0 days", streak: 0, paused: false), "0 days")
+        XCTAssertEqual(StreakMark.groupText("8 days", streak: 8, paused: true), "8 days")
+    }
+
     func testWeeklyStreaksShowTheirUnit() {
         XCTAssertEqual(StreakMark.flame.text(streak: 12), StreakMark.showsStreakNumber ? "🔥 12" : "🔥")
         guard StreakMark.showsStreakNumber else { return }

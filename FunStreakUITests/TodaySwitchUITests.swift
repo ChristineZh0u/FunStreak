@@ -15,6 +15,9 @@ final class TodaySwitchUITests: XCTestCase {
         app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "demo", "-todayMode", "groups"]
         app.launch()
         let weekly = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Workout Crew'")).firstMatch
+        // A "Did you forget to tap in?" sheet can open first (a demo week that just turned over): close it.
+        let notNow = app.buttons["Not now"]
+        if notNow.waitForExistence(timeout: 4) { notNow.tap() }
         XCTAssertTrue(app.staticTexts["My Groups"].waitForExistence(timeout: 10))
         shot("groups-list-top")
         for _ in 0..<6 where !weekly.isHittable { app.swipeUp() }
