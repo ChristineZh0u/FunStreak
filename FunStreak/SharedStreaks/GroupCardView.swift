@@ -160,7 +160,7 @@ struct GroupCardView: View {
     private var a11y: String {
         let people = s.lines.map { l in
             let name = l.isMe ? model.selfLabel : l.name
-            if l.kind == .joining { return "\(name), \(tr("Starts soon"))" }
+            if l.kind == .joining { return "\(name), \(sharedLineText(.joining, unit: l.unit))" }
             return l.met ? tr("\(name), checked in") : tr("\(name), not yet")
         }.joined(separator: "; ")
         return [s.name, tr("\(group.members) members"), h.name, tr("Group streak, \(togetherDuration(s.current, s.unit))"),

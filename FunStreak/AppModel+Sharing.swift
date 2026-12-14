@@ -60,6 +60,7 @@ extension AppModel {
                                           timeZone: TimeZone.autoupdatingCurrent, displayName: { [weak self] in self?.sendName ?? "Someone" })
             publicSync?.feedMarks = { [weak self] habit in self?.feedMarks(habit: habit) }
             publicSync?.nameReady = { [weak self] in self?.nameReady ?? false }
+            publicSync?.joinRequestArrived = { [weak self] _ in Task { @MainActor in self?.postJoinRequestNote() } }
             publicSync?.dayStartFrom = { [weak self] in self?.dayStartFromCache }
             // Only with the real public store (never in tests or -noCloud runs).
             if publicStore is CloudKitPublicStore { startHiddenPhotosSync(HiddenPhotosSync(store: NSUbiquitousKeyValueStore.default)) }
@@ -160,6 +161,14 @@ extension AppModel {
 
     /// The Feed, the shared streak list and the streak screen call this when they show. One poller for all of them; it backs off
     /// while nothing happens (30 s, 2 min, 5 min) and starts again at 30 s after the person acts.
+    /// A screen about shared streaks just opened: sync (every streak's friends) unless one ran in the last 20 seconds.
+    @MainActor
+    func syncOnOpen() async {
+        guard hasPublicStreaks else { return }
+        if let last = lastSyncAt, currentTime.timeIntervalSince(last) < 20 { return }
+        await syncGroups(force: true)
+    }
+
     @MainActor
     func watchStart() {
         watchers += 1

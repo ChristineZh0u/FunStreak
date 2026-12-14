@@ -79,6 +79,7 @@ struct TodayView: View {
             }
             // An accepted invitation (also on a cold launch) opens its group here.
             .onAppear(perform: openPendingShared)
+            .task(id: modeRaw) { if mode == .groups { await model.syncOnOpen() } }       // the Groups list shows the friends' newest check-ins
             .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
                 // Groups: each minute, so a card's status turns red inside the last hours without a reopen.
                 // Each minute also looks for a phone-check violation the Screen Time extension wrote while the app was open.

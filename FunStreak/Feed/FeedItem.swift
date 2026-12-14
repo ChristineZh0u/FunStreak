@@ -54,6 +54,9 @@ struct FeedMarks: Codable, Hashable {
     var cur: Int
     var best: Int
     var marks: [Mark]
+    /// Why `cur` does not include today's check-in yet: "sleep" = the night counts after waking and the phone check. Optional and
+    /// sealed like the rest; older builds ignore it. Never says why a night failed.
+    var pending: String? = nil
 
     static let window = 30
     static let maxMarks = 20

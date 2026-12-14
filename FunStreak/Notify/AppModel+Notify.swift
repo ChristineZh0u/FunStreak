@@ -46,6 +46,17 @@ extension AppModel {
         notificationsOff = s.authorizationStatus == .denied
     }
 
+    /// The visible join-request push was refused by the server, so the app says it itself when it finds a new request while it is
+    /// in the background (the silent push woke it). Nothing when the app is open: the group screen shows the request. Fixed text.
+    @MainActor
+    func postJoinRequestNote() {
+        guard UIApplication.shared.applicationState != .active else { return }
+        let c = UNMutableNotificationContent()
+        c.body = tr("Someone wants to join your shared streak. Open Fun Streak to answer.")
+        c.sound = .default
+        notifyCenter.add(UNNotificationRequest(identifier: "join-request-local", content: c, trigger: nil))
+    }
+
     /// A tapped push: open the group whose subscription it came from.
     @MainActor
     func openFromNotification() {

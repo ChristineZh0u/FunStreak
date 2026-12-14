@@ -64,7 +64,7 @@ struct SharedStreakCardView: View {
                     MemberNameMark(name: line.isMe ? model.selfLabel : line.name, line: line).font(.subheadline)
                     Spacer()
                     if line.showsCount {
-                        Text(verbatim: sharedLineText(line.kind)).font(.subheadline.monospacedDigit())
+                        Text(verbatim: sharedLineText(line.kind, unit: line.unit)).font(.subheadline.monospacedDigit())
                             .foregroundStyle(line.met ? Theme.good : Theme.textSecondary)
                         if line.met { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Theme.good) }
                     }
@@ -96,10 +96,10 @@ struct SharedStreakCardView: View {
 }
 
 /// "2/3", "Starts soon", "Excused", "Away" on the right of a person's row (the count only when the target is above 1).
-func sharedLineText(_ k: TodayViewModel.SharedLine.Kind) -> String {
+func sharedLineText(_ k: TodayViewModel.SharedLine.Kind, unit: TodayViewModel.Unit = .day) -> String {
     switch k {
     case .progress(let done, let target): "\(done)/\(target)"
-    case .joining: tr("Starts soon")
+    case .joining: unit == .day ? tr("Counts from tomorrow") : tr("Counts from next week")
     case .excused: tr("Excused")
     case .away: tr("Away")
     }
@@ -108,10 +108,11 @@ func sharedLineText(_ k: TodayViewModel.SharedLine.Kind) -> String {
 /// "Mia, checked in, 12 day streak" (plus "2/3" for a count goal, or "Starts soon" and the like).
 func sharedLineA11y(_ line: TodayViewModel.SharedLine, name: String) -> String {
     if case .progress(let done, let target) = line.kind {
-        let base = line.mark.accessibility(name: name, streak: line.streak, unit: line.unit)
+        var base = line.mark.accessibility(name: name, streak: line.streak, unit: line.unit)
+        if line.pending == "sleep" { base += ", " + tr("counts after waking") }
         return target > 1 ? "\(base), \(done)/\(target)" : base
     }
-    return "\(name), \(sharedLineText(line.kind))"
+    return "\(name), \(sharedLineText(line.kind, unit: line.unit))"
 }
 
 /// A person's name with the small mark right after it (Snapchat style): "Mia 🔥 12", "Kai ⌛", or the name alone.
@@ -131,6 +132,11 @@ struct MemberNameMark: View {
             if !mark.isEmpty {
                 Text(verbatim: mark).font(.footnote.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("member-mark")
+            }
+            // Checked in, but the number moves later: say when, instead of leaving an old number next to a new flame.
+            if line.pending == "sleep" {
+                Text(tr("counts after waking")).font(.caption2).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                    .accessibilityIdentifier("member-pending")
             }
         }
         .accessibilityElement(children: .ignore)

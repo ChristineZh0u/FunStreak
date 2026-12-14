@@ -4,7 +4,27 @@ import Foundation
 extension AppModel {
     /// My milestone facts for one habit, recomputed from my full local history (v2 #5).
     func feedMarks(habit: Habit.ID) -> FeedMarks {
-        FeedMarks.make(today: todayKey) { day in streakAsOf(habit: habit, day: day) }
+        var marks = FeedMarks.make(today: todayKey) { day in streakAsOf(habit: habit, day: day) }
+        // A sleep night after "Going to bed" counts only after waking and the phone check: friends see the flame now and the
+        // number later, so say so (no reason for a failed night is ever sent).
+        if isSleepWaiting(habit: habit) { marks.pending = "sleep" }
+        return marks
+    }
+
+    /// A sleep habit that went to bed and whose night is not settled yet.
+    func isSleepWaiting(habit: Habit.ID) -> Bool {
+        guard self.habit(habit)?.sleep != nil, isCheckedInToday(habit: habit) else { return false }
+        return sleepStatus(habit: habit) == .pending
+    }
+
+    /// Why someone's streak number is behind their flame, by member: mine from my phone, theirs from their published marks.
+    func memberPending(_ s: SharedStreak) -> [UUID: String] {
+        var out: [UUID: String] = [:]
+        for m in s.members where m.leftDay == nil {
+            if m.memberID == AppData.meID { if isSleepWaiting(habit: m.habitID) { out[m.memberID] = "sleep" } }
+            else if let u = m.userID, let p = s.feedMarks[u]?.pending { out[m.memberID] = p }
+        }
+        return out
     }
 
     /// Every Feed item across my shared streaks, newest day first.

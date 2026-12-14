@@ -49,6 +49,8 @@ protocol TodayModeling {
     func sharedStatus(_ s: SharedStreak) -> SharedStreakStatus
     /// Each person's own current streak by member ID (for the mark after their name).
     func memberStreaks(_ s: SharedStreak) -> [UUID: Int]
+    /// Who has checked in but whose number counts later ("sleep": after waking), by member ID.
+    func memberPending(_ s: SharedStreak) -> [UUID: String]
 }
 
 /// Pure presenter for the Today screen. Produces plain value types the views render without any streak maths.
@@ -372,6 +374,8 @@ struct TodayViewModel {
         var avatar: Int? = nil
         /// The group's period (day, week ...): the number after the flame carries it ("🔥 4w").
         var unit: Unit = .day
+        /// Checked in, but the number counts later ("sleep": after waking and the phone check).
+        var pending: String? = nil
 
         /// "2/3" only when the person's target is more than 1 per period; for 1 the mark says it.
         var showsCount: Bool { if case .progress(_, let t) = kind { return t > 1 }; return true }
@@ -404,7 +408,8 @@ struct TodayViewModel {
 
     /// - streaks: each person's own current streak by member ID (mine from my habit, others' from their published
     ///   FeedMarks), for the mark after their name.
-    static func sharedCard(_ s: SharedStreak, _ st: SharedStreakStatus, streaks: [UUID: Int] = [:], now: Date = Date()) -> SharedCard {
+    static func sharedCard(_ s: SharedStreak, _ st: SharedStreakStatus, streaks: [UUID: Int] = [:], pending: [UUID: String] = [:],
+                           now: Date = Date()) -> SharedCard {
         let rows = st.currentPeriod?.progress ?? []
         // A rejoin is a new row: show each person once (the newest row for the same user).
         var seen = Set<String>()
@@ -428,7 +433,7 @@ struct TodayViewModel {
             }
             return SharedLine(id: r.memberID, name: r.name, isMe: r.memberID == AppData.meID, kind: kind, met: r.met, mark: mark, streak: streak,
                               avatar: s.members.first { $0.memberID == r.memberID }?.avatar,
-                              unit: Unit(s.goal.schedule.period))
+                              unit: Unit(s.goal.schedule.period), pending: r.met ? pending[r.memberID] : nil)
         }
         let ordered = lines.filter(\.isMe) + lines.filter { !$0.isMe }
         var total: (Int, Int)?
@@ -448,7 +453,7 @@ struct TodayViewModel {
 
     /// The card as the app shows it: with each person's streak and the clock, for the marks after the names.
     static func sharedCard(_ s: SharedStreak, model: any TodayModeling) -> SharedCard {
-        sharedCard(s, model.sharedStatus(s), streaks: model.memberStreaks(s), now: model.todayNow)
+        sharedCard(s, model.sharedStatus(s), streaks: model.memberStreaks(s), pending: model.memberPending(s), now: model.todayNow)
     }
 
     /// Every shared streak, as cards in the user's order (the caller shows 3 and "See all").
@@ -511,6 +516,7 @@ extension TodayModeling {
     func pendingFireDeath() -> String? { nil }
     func markFireShown(_ token: String) {}
     func memberStreaks(_ s: SharedStreak) -> [UUID: Int] { [:] }
+    func memberPending(_ s: SharedStreak) -> [UUID: String] { [:] }
 }
 
 // MARK: Groups list (Today > Groups)

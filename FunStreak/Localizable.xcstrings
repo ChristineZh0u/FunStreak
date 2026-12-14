@@ -420,6 +420,22 @@
         }
       }
     },
+    "%@, checked in, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, checked in, %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，已打卡，%2$@"
+          }
+        }
+      }
+    },
     "%@, not yet" : {
       "localizations" : {
         "en" : {
@@ -1797,6 +1813,7 @@
       }
     },
     "📱 Over your limit today" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1808,6 +1825,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "📱 今天超过了上限"
+          }
+        }
+      }
+    },
+    "📱 Over your limit today. Your fire went out." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 Over your limit today. Your fire went out."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 今天超过上限了。你的火熄灭了。"
           }
         }
       }
@@ -1824,6 +1857,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "📱 就寝后使用了手机"
+          }
+        }
+      }
+    },
+    "📱 Phone used after bedtime. Last night did not count." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 Phone used after bedtime. Last night did not count."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "📱 就寝后用了手机。昨晚不算数。"
           }
         }
       }
@@ -2436,6 +2485,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "允许访问屏幕使用时间"
+          }
+        }
+      }
+    },
+    "Almost out of time" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Almost out of time"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时间快用完了"
           }
         }
       }
@@ -5622,6 +5687,22 @@
         }
       }
     },
+    "Group streak, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group streak, %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小组连胜，%@"
+          }
+        }
+      }
+    },
     "Group streak: %@" : {
       "localizations" : {
         "en" : {
@@ -6387,6 +6468,70 @@
         }
       }
     },
+    "Last night counted 🔥" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last night counted 🔥"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "昨晚算数了 🔥"
+          }
+        }
+      }
+    },
+    "Last night did not count" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last night did not count"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "昨晚不算数"
+          }
+        }
+      }
+    },
+    "Last night did not count. Streak reset" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last night did not count. Streak reset"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "昨晚不算数。连胜已重置"
+          }
+        }
+      }
+    },
+    "Last night was excused by your break." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last night was excused by your break."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "昨晚在你的休息日内，不计入。"
+          }
+        }
+      }
+    },
     "Latest bedtime" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6626,6 +6771,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "别人对你打卡的点赞和评论会显示在这里。"
+          }
+        }
+      }
+    },
+    "Limit passed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limit passed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已超过上限。"
           }
         }
       }
@@ -8511,6 +8672,38 @@
         }
       }
     },
+    "Phone used after bedtime." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone used after bedtime."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就寝后用了手机。"
+          }
+        }
+      }
+    },
+    "Phone used after bedtime. Last night did not count." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone used after bedtime. Last night did not count."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就寝后用了手机。昨晚不算数。"
+          }
+        }
+      }
+    },
     "Photo" : {
       "localizations" : {
         "en" : {
@@ -9457,6 +9650,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“屏幕使用时间”权限已关闭，所以手机使用检查没有运行。你的睡前打卡仍然有效。"
+          }
+        }
+      }
+    },
+    "Screen Time access is off. Last night did not count." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time access is off. Last night did not count."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕使用时间权限已关闭。昨晚不算数。"
           }
         }
       }
@@ -10507,6 +10716,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "即将开始"
+          }
+        }
+      }
+    },
+    "Streak %@ 🔥" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Streak %@ 🔥"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连胜 %@ 🔥"
           }
         }
       }
@@ -12605,6 +12830,38 @@
         }
       }
     },
+    "You did not tap Going to bed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You did not tap Going to bed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你没有点「去睡觉」。"
+          }
+        }
+      }
+    },
+    "You did not tap Going to bed. Last night did not count." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You did not tap Going to bed. Last night did not count."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你没有点「去睡觉」。昨晚不算数。"
+          }
+        }
+      }
+    },
     "You do not see their photos in any shared streak." : {
       "localizations" : {
         "en" : {
@@ -13114,6 +13371,38 @@
         }
       }
     },
+    "Your fire is about to go out 🔥" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your fire is about to go out 🔥"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的火快要熄灭了 🔥"
+          }
+        }
+      }
+    },
+    "Your fire went out 💨" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your fire went out 💨"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的火熄灭了 💨"
+          }
+        }
+      }
+    },
     "Your group habits are under Groups." : {
       "localizations" : {
         "en" : {
@@ -13502,290 +13791,50 @@
         }
       }
     },
-    "Almost out of time" : {
+    "counts after waking" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Almost out of time"
+            "value" : "counts after waking"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "时间快用完了"
+            "value" : "醒来后计入"
           }
         }
       }
     },
-    "Your fire is about to go out 🔥" : {
+    "Counts from tomorrow" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your fire is about to go out 🔥"
+            "value" : "Counts from tomorrow"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的火快要熄灭了 🔥"
+            "value" : "明天起计入"
           }
         }
       }
     },
-    "Your fire went out 💨" : {
+    "Counts from next week" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your fire went out 💨"
+            "value" : "Counts from next week"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的火熄灭了 💨"
-          }
-        }
-      }
-    },
-    "Limit passed." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Limit passed."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已超过上限。"
-          }
-        }
-      }
-    },
-    "Last night counted 🔥" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last night counted 🔥"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "昨晚算数了 🔥"
-          }
-        }
-      }
-    },
-    "Streak %@ 🔥" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Streak %@ 🔥"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连胜 %@ 🔥"
-          }
-        }
-      }
-    },
-    "Last night did not count. Streak reset" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last night did not count. Streak reset"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "昨晚不算数。连胜已重置"
-          }
-        }
-      }
-    },
-    "Last night did not count" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last night did not count"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "昨晚不算数"
-          }
-        }
-      }
-    },
-    "Phone used after bedtime." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Phone used after bedtime."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "就寝后用了手机。"
-          }
-        }
-      }
-    },
-    "You did not tap Going to bed." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You did not tap Going to bed."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你没有点「去睡觉」。"
-          }
-        }
-      }
-    },
-    "Last night was excused by your break." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last night was excused by your break."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "昨晚在你的休息日内，不计入。"
-          }
-        }
-      }
-    },
-    "Phone used after bedtime. Last night did not count." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Phone used after bedtime. Last night did not count."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "就寝后用了手机。昨晚不算数。"
-          }
-        }
-      }
-    },
-    "You did not tap Going to bed. Last night did not count." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You did not tap Going to bed. Last night did not count."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你没有点「去睡觉」。昨晚不算数。"
-          }
-        }
-      }
-    },
-    "Screen Time access is off. Last night did not count." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Screen Time access is off. Last night did not count."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "屏幕使用时间权限已关闭。昨晚不算数。"
-          }
-        }
-      }
-    },
-    "📱 Phone used after bedtime. Last night did not count." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "📱 Phone used after bedtime. Last night did not count."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "📱 就寝后用了手机。昨晚不算数。"
-          }
-        }
-      }
-    },
-    "📱 Over your limit today. Your fire went out." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "📱 Over your limit today. Your fire went out."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "📱 今天超过上限了。你的火熄灭了。"
-          }
-        }
-      }
-    },
-    "%@, checked in, %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, checked in, %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@，已打卡，%2$@"
-          }
-        }
-      }
-    },
-    "Group streak, %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Group streak, %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "小组连胜，%@"
+            "value" : "下周起计入"
           }
         }
       }

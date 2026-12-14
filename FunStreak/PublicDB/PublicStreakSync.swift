@@ -34,6 +34,13 @@ final class PublicStreakSync {
     let photos: PhotoFiles
     /// When each streak's join requests were last listed (in memory). While a flood is seen, the listing backs off.
     var requestsListedAt: [UUID: Date] = [:]
+    /// The visible "someone wants to join" push can be refused by Production (CKError 12). Then it is not asked again for this long,
+    /// the error is logged once, and join requests still arrive by polling and by a silent push (see `readRequests`).
+    var joinPushRetryAt: [UUID: Date] = [:]
+    static let joinPushBackoff: TimeInterval = 6 * 3600
+    /// A request that arrived while the visible push is refused: the app posts the local note itself (it was woken by the silent push
+    /// or is opened). Set by the app; nil in tests.
+    var joinRequestArrived: ((UUID) -> Void)?
     /// Feed F1: my milestone facts for one of my habits (set by the app; nil in tests that do not need them).
     var feedMarks: ((UUID) -> FeedMarks?)?
     /// Has the person chosen a valid name? (Set by the app; always true in tests that do not care.) Asked before sharing or asking to join.
@@ -620,7 +627,20 @@ final class PublicStreakSync {
         let reqTag = pub.requestTag ?? (try? inviteSecret(id))?.requestTag
         if let reqTag {
             if pub.requestTag == nil { edit(id) { $0.pub?.requestTag = reqTag } }
-            do { try await store.subscribe(tag: reqTag, alert: .joinRequest) } catch { pushError = "\(error)"; DebugErrorLog.record(error) }
+            if let retry = joinPushRetryAt[id], now() < retry {
+                pushError = pub.requestCheck?.push                       // refused a short while ago: do not ask on every sync
+            } else {
+                do {
+                    try await store.subscribe(tag: reqTag, alert: .joinRequest)
+                    joinPushRetryAt[id] = nil
+                } catch {
+                    pushError = "\(error)"
+                    if joinPushRetryAt[id] == nil { DebugErrorLog.record(error) }              // logged once per back-off window
+                    joinPushRetryAt[id] = now().addingTimeInterval(Self.joinPushBackoff)
+                    // The same silent subscription the check-ins use works in Production: it wakes the app, which finds the request.
+                    try? await store.subscribe(tag: reqTag, alert: nil)
+                }
+            }
         }
         defer { if let pushError { edit(id) { $0.pub?.requestCheck?.push = pushError } } }
         let ident = try identity(id)
@@ -660,6 +680,9 @@ final class PublicStreakSync {
             .sorted { ($0.wasRemoved == true ? 1 : 0, $0.userID) < ($1.wasRemoved == true ? 1 : 0, $1.userID) }
             .prefix(Self.requestCandidates))
         let check = RequestCheck(at: now(), listed: listing.count, shown: requests.count, skippedUnreadable: unreadable, skippedOther: other)
+        if joinPushRetryAt[id] != nil, requests.contains(where: { r in !pub.requests.contains { $0.userID == r.userID } }) {
+            joinRequestArrived?(id)                                           // no visible push for it: a local note instead
+        }
         edit(id) { $0.pub?.requests = requests; $0.pub?.requestsFlooded = flooded; $0.pub?.requestCheck = check }
     }
 
@@ -828,8 +851,14 @@ final class PublicStreakSync {
                                               leftDay: left, timeZoneID: tz, heartbeatDays: heartbeats, targets: targets))
             members[members.count - 1].avatar = avatar
         }
+        // Members not read this time keep what this phone had; people no longer approved drop out.
+        let approved = Set(pub.roster.filter { $0.state == .approved }.map(\.userID))
         local.update { d in
             guard let i = d.sharedStreaks.firstIndex(where: { $0.id == id }) else { return }
+            // A friend's streak number and flame come from the same record as their check-in, so they are written in the SAME
+            // update as the check-in (they used to follow after the photo fetch: the Feed showed the post, the old number stayed).
+            for (u, f) in feeds { d.sharedStreaks[i].feedMarks[u] = f ?? nil }
+            d.sharedStreaks[i].feedMarks = d.sharedStreaks[i].feedMarks.filter { approved.contains($0.key) }
             let mine = d.sharedStreaks[i].members.filter { $0.memberID == AppData.meID }
             d.sharedStreaks[i].members = (mine + members).sorted { $0.joinDay < $1.joinDay || ($0.joinDay == $1.joinDay && $0.isCreator) }
             d.exceptions.removeAll { e in e.ownerID.map(readIDs.contains) ?? false }
@@ -843,12 +872,6 @@ final class PublicStreakSync {
             }
         }
         await refreshPhotos(id, listed: listedPhotos)
-        // Members not read this time keep what this phone had; people no longer approved drop out.
-        let approved = Set(pub.roster.filter { $0.state == .approved }.map(\.userID))
-        edit(id) { st in
-            for (u, f) in feeds { st.feedMarks[u] = f ?? nil }
-            st.feedMarks = st.feedMarks.filter { approved.contains($0.key) }
-        }
         return leavers
     }
 }

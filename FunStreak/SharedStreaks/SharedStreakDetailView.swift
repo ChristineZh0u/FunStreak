@@ -74,6 +74,9 @@ struct SharedStreakDetailView: View {
         .onDisappear { model.sharingError = nil }
         // Push can be slow or lost: while this screen is open the model looks again (30 s, then 2 min, then 5 min).
         .task { await model.refreshNotifyStatus() }
+        // Opening the page looks for the friends' newest check-ins now (their records by name), not only at the first poll: a sync
+        // from less than 20 s ago is enough.
+        .task { await model.syncOnOpen() }
         .onAppear { model.watchStart() }
         .onDisappear { model.watchStop() }
     }
@@ -118,7 +121,7 @@ struct SharedStreakDetailView: View {
     }
 
     private func fullContent(_ s: SharedStreak, _ st: SharedStreakStatus) -> some View {
-        let card = TodayViewModel.sharedCard(s, st, streaks: model.memberStreaks(s), now: model.currentTime)
+        let card = TodayViewModel.sharedCard(s, st, streaks: model.memberStreaks(s), pending: model.memberPending(s), now: model.currentTime)
         let mine = s.members.last { $0.memberID == AppData.meID && $0.leftDay == nil }
         let myRow = st.currentPeriod?.progress.first { $0.memberID == AppData.meID }
         return ScrollView {
@@ -218,7 +221,7 @@ struct SharedStreakDetailView: View {
                             MemberNameMark(name: line.isMe ? model.selfLabel : line.name, line: line)
                             Spacer()
                             if line.showsCount {
-                                Text(verbatim: lineText(line.kind)).monospacedDigit()
+                                Text(verbatim: lineText(line.kind, unit: line.unit)).monospacedDigit()
                                     .foregroundStyle(line.met ? Theme.good : Theme.textSecondary)
                                     .accessibilityHidden(true)
                             }
@@ -306,7 +309,7 @@ struct SharedStreakDetailView: View {
                         AsyncButton(tr("Check for requests")) { model.pollRestart(); await model.checkForRequests() }
                             .buttonStyle(.campfireSecondary)
                             .accessibilityIdentifier("check-requests")
-                        if let c = pub.requestCheck { Text(verbatim: requestCheckSummary(c)).font(.caption).foregroundStyle(c.error == nil && c.push == nil ? Theme.textSecondary : Theme.warn) }
+                        if let c = pub.requestCheck { Text(verbatim: requestCheckSummary(c)).font(.caption).foregroundStyle(c.error == nil ? Theme.textSecondary : Theme.warn) }
                     }
                 }
                 if let pub = s.pub, !pub.isOwner, pub.joinState == .requested {
@@ -513,14 +516,7 @@ struct SharedStreakDetailView: View {
         }
     }
 
-    private func lineText(_ k: TodayViewModel.SharedLine.Kind) -> String {
-        switch k {
-        case .progress(let done, let target): "\(done)/\(target)"
-        case .joining: tr("Starts soon")
-        case .excused: tr("Excused")
-        case .away: tr("Away")
-        }
-    }
+    private func lineText(_ k: TodayViewModel.SharedLine.Kind, unit: TodayViewModel.Unit = .day) -> String { sharedLineText(k, unit: unit) }
 
     private func outcomeWord(_ o: SharedPeriodOutcome) -> String {
         switch o {
