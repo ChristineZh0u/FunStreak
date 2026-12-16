@@ -129,13 +129,19 @@ struct PublicJoinSheet: View {
                 }
                 Section(tr("Count my check-ins from")) {
                     ForEach(compatible) { h in
+                        // One habit counts for one group: a habit already in a group is shown, but cannot be picked.
+                        let taken = model.joinLinkProblem(habit: h.id)
                         Button { choice = h.id; makeNew = false } label: {
-                            HStack {
-                                Text(verbatim: "\(h.emoji) \(h.name)").foregroundStyle(Theme.text)
-                                Spacer()
-                                if !makeNew && choice == h.id { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    Text(verbatim: "\(h.emoji) \(h.name)").foregroundStyle(taken == nil ? Theme.text : Theme.textSecondary)
+                                    Spacer()
+                                    if !makeNew && choice == h.id { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
+                                }
+                                if let taken { Text(verbatim: taken).font(.caption).foregroundStyle(Theme.textSecondary) }
                             }
                         }
+                        .disabled(taken != nil)
                         .accessibilityAddTraits(!makeNew && choice == h.id ? .isSelected : [])
                     }
                     Button { makeNew = true } label: {
@@ -187,7 +193,8 @@ struct PublicJoinSheet: View {
             .onAppear {
                 model.joinError = nil
                 // "A new habit" is chosen every time; the best matching habit is kept ready for one tap.
-                choice = SharedStreakPeriods.defaultLink(habits: model.data.habits, goal: pending.goal)?.id
+                choice = SharedStreakPeriods.defaultLink(habits: model.data.habits.filter { model.joinLinkProblem(habit: $0.id) == nil },
+                                                         goal: pending.goal)?.id
                 makeNew = true
             }
         }

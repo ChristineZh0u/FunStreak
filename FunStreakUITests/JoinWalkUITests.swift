@@ -16,7 +16,7 @@ final class JoinWalkUITests: XCTestCase {
     }
     private func launch(_ mode: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-appLanguage", "en", "-noCloud", "-uiTestSeed", "empty", "-joinDemo", mode]
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "empty", "-joinDemo", mode]
         app.launch()
         closeAppleAlert()
         return app
@@ -59,15 +59,16 @@ final class JoinWalkUITests: XCTestCase {
         app.buttons["Close"].tap()
         XCTAssertTrue(app.buttons["Try again"].waitUntilHittable(), "back in the join sheet")
         app.buttons["Try again"].tap()
-        XCTAssertTrue(app.staticTexts["Waiting for Sam to say yes."].waitForExistence(timeout: 20), "the retry works")
+        let joined = app.staticTexts["Waiting for Sam to say yes."].waitForExistence(timeout: 20)
         shot("5-retry-joined")
+        XCTAssertTrue(joined, "the retry works")
     }
 
     /// "A new habit" is chosen when the sheet opens, also when the person already has a matching habit; they can switch.
     func testNewHabitIsChosenByDefaultEvenWithExistingHabits() {
         dismissSystemAlerts()
         let app = XCUIApplication()
-        app.launchArguments = ["-appLanguage", "en", "-noCloud", "-uiTestSeed", "one", "-joinDemo", "ok"]
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "one", "-joinDemo", "ok"]
         app.launch()
         closeAppleAlert()
         let newHabit = app.buttons["join-new-habit"]

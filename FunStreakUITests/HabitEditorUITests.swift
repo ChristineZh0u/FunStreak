@@ -306,6 +306,22 @@ final class SharedStreakUITests: XCTestCase {
         shot("habit-more-menu")
     }
 
+    /// Settings > All my habits lists personal and group habits together; a group habit shows its group.
+    func testAllMyHabitsListsGroupAndPersonalHabits() throws {
+        app.terminate()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "2", "-noCloud", "-uiTestSeed", "demo"]
+        app.launch()
+        let notNow = app.buttons["Not now"]
+        if notNow.waitForExistence(timeout: 4) { notNow.tap() }
+        XCTAssertTrue(app.tabBars.buttons["Settings"].tapUntil { app.staticTexts["settings-title"].exists })
+        let all = app.buttons["all-habits"]
+        for _ in 0..<6 where !all.isHittable { app.swipeUp() }
+        XCTAssertTrue(all.tapUntil { app.navigationBars["All my habits"].exists }, "All my habits did not open")
+        XCTAssertTrue(app.staticTexts["Drink water"].waitForExistence(timeout: 5) || app.staticTexts["Read 20 pages"].exists, "a personal habit")
+        XCTAssertTrue(app.descendants(matching: .any)["habit-group-badge"].firstMatch.waitForExistence(timeout: 5), "a group habit has its badge")
+        shot("all-my-habits")
+    }
+
     private func shot(_ name: String) {
         if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
             try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))

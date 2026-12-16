@@ -14159,6 +14159,70 @@
           }
         }
       }
+    },
+    "This habit is already in “%@”. Make a new habit for this group." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This habit is already in “%@”. Make a new habit for this group."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个习惯已经在“%@”里了。请为这个小组新建一个习惯。"
+          }
+        }
+      }
+    },
+    "All my habits" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All my habits"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的所有习惯"
+          }
+        }
+      }
+    },
+    "In %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在%@里"
+          }
+        }
+      }
+    },
+    "Personal and group habits in one list. Tap one to edit it, plan a break or delete it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal and group habits in one list. Tap one to edit it, plan a break or delete it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人习惯和小组习惯都在这里。点一个可以编辑、安排休息或删除。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

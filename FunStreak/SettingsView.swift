@@ -37,6 +37,14 @@ struct SettingsView: View {
                 .campfireRow()
 
                 Section {
+                    NavigationLink(value: AllHabitsRoute.list) { Text(tr("All my habits")) }
+                        .accessibilityIdentifier("all-habits")
+                } footer: {
+                    Text(tr("Personal and group habits in one list. Tap one to edit it, plan a break or delete it."))
+                }
+                .campfireRow()
+
+                Section {
                     Toggle(tr("Ask for a photo after check-in"), isOn: $askForPhoto).accessibilityIdentifier("ask-photo-toggle")
                     Toggle(tr("New posts from others"), isOn: $notifyPosts).accessibilityIdentifier("notify-posts-toggle")
                     Toggle(tr("Likes"), isOn: $notifyLikes).accessibilityIdentifier("notify-likes-toggle")
@@ -132,6 +140,12 @@ struct SettingsView: View {
             .campfireScreen()
             .contentMargins(.top, 0, for: .scrollContent)
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: AllHabitsRoute.self) { route in
+                switch route {
+                case .list: AllHabitsView()
+                case .habit(let id): HabitDetailView(habitID: id)
+                }
+            }
             .navigationDestination(for: TodayRoute.self) { route in
                 if case .shared(let id) = route { SharedStreakDetailView(streakID: id) } else { SharedStreaksListView() }
             }

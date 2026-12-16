@@ -78,6 +78,38 @@ struct HabitsView: View {
     }
 }
 
+/// Settings > All my habits: every habit, personal and group ones, with the group it counts for. Tap one to edit it, plan a
+/// break or delete it (behind its ··· menu, which asks first). No swipe-to-delete.
+struct AllHabitsView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        List {
+            if model.data.habits.isEmpty {
+                Text(tr("No habits yet")).foregroundStyle(Theme.textSecondary)
+            }
+            ForEach(model.data.habits) { habit in
+                NavigationLink(value: AllHabitsRoute.habit(habit.id)) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HabitRow(habit: habit)
+                        if let s = model.sharedStreak(linkedTo: habit.id), s.endedDay == nil {
+                            Label(tr("In \(s.goal.name)"), systemImage: "person.2.fill")
+                                .font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                                .accessibilityIdentifier("habit-group-badge")
+                        }
+                    }
+                }
+                .campfireRow()
+            }
+        }
+        .campfireScreen()
+        .navigationTitle(tr("All my habits"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+enum AllHabitsRoute: Hashable { case list, habit(Habit.ID) }
+
 struct HabitRow: View {
     @EnvironmentObject private var model: AppModel
     let habit: Habit

@@ -69,4 +69,16 @@ final class JoinNewUserTests: XCTestCase {
         XCTAssertNil(m.joinError)
         XCTAssertEqual(m.data.habits.count, 1, "one habit after Try again")
     }
+
+    /// One habit counts for one group: a habit already in a group cannot be linked to a second one (the join is not sent).
+    @MainActor func testAHabitAlreadyInAGroupCannotJoinASecondGroup() async {
+        let m = AppModel(repository: InMemoryRepository(), nightStore: InMemoryNightStore(), screenTime: NoScreenTime())
+        let read = m.addHabit(name: "Read", emoji: "📖")
+        let other = m.addHabit(name: "Walk", emoji: "🚶")
+        XCTAssertNil(m.joinLinkProblem(habit: read.id))
+        let s = m.createSharedStreak(habit: read.id, startDay: m.todayKey)
+        XCTAssertNotNil(s)
+        XCTAssertEqual(m.joinLinkProblem(habit: read.id), tr("This habit is already in \u{201C}\(s?.goal.name ?? "")\u{201D}. Make a new habit for this group."))
+        XCTAssertNil(m.joinLinkProblem(habit: other.id), "a free habit can be linked")
+    }
 }
