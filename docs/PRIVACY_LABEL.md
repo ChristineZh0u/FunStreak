@@ -143,3 +143,9 @@ not linked, no tracking".
   (fixed text; Apple holds the device token), photo retention, the hidden-people list (own iCloud key-value storage), personal posts
   (stay on the device).
 - Age rating: answer **Yes** to user-generated content. Keep the app out of the Kids category.
+
+### Build 157: dual camera (Share a Moment)
+
+A dual post is still ONE photo (the selfie is drawn into the corner on the phone), stripped of metadata, sealed, seen only by
+the group. No face detection, no Vision, no depth data, no microphone. **We believe the label does not change**: it is still
+User Content > Photos or Videos (not linked, App Functionality). Christine confirms in App Store Connect when submitting.

@@ -21,6 +21,7 @@ enum DualPhotoCompositor {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
+        format.preferredRange = .standard
         return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
             draw(back, filling: CGRect(origin: .zero, size: size))
             guard let selfie else { return }
@@ -34,6 +35,22 @@ enum DualPhotoCompositor {
             UIBezierPath(roundedRect: r, cornerRadius: radius).addClip()
             draw(selfie, filling: r)
             ctx.cgContext.restoreGState()
+        }
+    }
+
+    /// A front-camera picture flipped left to right, so the post looks like the preview did (our choice, plan D11).
+    /// Also downscaled to at most 1600 px (our photos end there), so a 12 MP front picture never sits in memory twice.
+    static func mirrored(_ image: UIImage) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .standard
+        let k = min(1, 1600 / max(image.size.width, image.size.height, 1))
+        let size = CGSize(width: (image.size.width * k).rounded(), height: (image.size.height * k).rounded())
+        return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            ctx.cgContext.translateBy(x: size.width, y: 0)
+            ctx.cgContext.scaleBy(x: -1, y: 1)
+            image.draw(in: CGRect(origin: .zero, size: size))
         }
     }
 

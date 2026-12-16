@@ -54,4 +54,15 @@ final class FeedRestyleTests: XCTestCase {
         XCTAssertEqual(FeedText.subline(item, time: "9:41 AM", streak: s), "9:41 AM · 🌙 Sleep Early")
         XCTAssertEqual(FeedText.subline(item, time: nil, streak: s), "🌙 Sleep Early")
     }
+
+    /// The selfie is mirrored like the front preview: left becomes right.
+    func testTheSelfieIsMirrored() {
+        let img = UIGraphicsImageRenderer(size: CGSize(width: 100, height: 100)).image { ctx in
+            UIColor.red.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 50, height: 100))
+            UIColor.blue.setFill(); ctx.fill(CGRect(x: 50, y: 0, width: 50, height: 100))
+        }
+        let m = DualPhotoCompositor.mirrored(img)
+        XCTAssertGreaterThan(pixel(m, 10, 50).b, 200, "left is now blue")
+        XCTAssertGreaterThan(pixel(m, 90, 50).r, 200, "right is now red")
+    }
 }

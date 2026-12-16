@@ -60,7 +60,10 @@ struct PostSheet: View {
     @State private var imageData: Data?
     @State private var preview: UIImage?
     @State private var item: PhotosPickerItem?
-    @State private var showCamera = false
+    @State private var cameraMode: CaptureMode?
+    /// How the photo on screen was taken (the pill on the photo); Dual by default for the next shot.
+    @State private var shotMode: CaptureMode = .dual
+    @State private var posted: PostedView.Result?
     @State private var cameraDenied = false
     @State private var showRules = false
     @State private var working = false
@@ -78,97 +81,57 @@ struct PostSheet: View {
     /// A streak that was never invited to goes public with its first post, which needs a name other people can see.
     private var needsName: Bool { !isPersonal && !model.nameReady && (model.sharedStreak(streakID).map(model.isLocalOnly) ?? false) }
 
-    private var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+    private var cameraAvailable: Bool { MomentCamera.hasCamera }
+    private var habit: Habit? {
+        if case .personal(let id) = target { return model.habit(id) }
+        return myHabit.flatMap { model.habit($0) }
+    }
     private var empty: Bool { (imageData == nil && caption.trimmingCharacters(in: .whitespaces).isEmpty) || (needsName && NameRule.check(name) == nil) }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    Text(tr("Add a photo or a few words?")).font(.title3.bold()).foregroundStyle(Theme.text)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(isPersonal ? tr("Only you see this. It stays on this iPhone. You can skip it.")
-                                    : tr("Only the people in this shared streak see it. You can skip this.")).font(.subheadline).foregroundStyle(Theme.textSecondary)
-                    if let preview {
-                        ZStack(alignment: .topTrailing) {
-                            Image(uiImage: preview).resizable().scaledToFit().frame(maxHeight: 220)
-                                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.chip))
-                                .accessibilityLabel(Text(tr("Photo")))
-                            Button { imageData = nil; self.preview = nil } label: {
-                                Image(systemName: "xmark.circle.fill").font(.title2).symbolRenderingMode(.palette)
-                                    .foregroundStyle(.white, .black.opacity(0.6)).frame(width: 44, height: 44)
-                            }
-                            .accessibilityLabel(Text(tr("Remove photo")))
+            if let done = posted {
+                PostedView(result: done) { dismiss() }
+            } else {
+                ScrollView { compose.padding(Theme.Space.l) }
+                    .background(Theme.page.ignoresSafeArea())
+                    .navigationTitle(tr("Share a Moment"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(tr("Cancel")) { dismiss() }.disabled(working).accessibilityIdentifier("post-skip")
                         }
-                    }
-                    HStack(spacing: Theme.Space.s) {
-                        if cameraAvailable {
-                            Button { openCamera() } label: { Label(tr("Take photo"), systemImage: "camera").frame(maxWidth: .infinity) }
-                                .buttonStyle(.campfireSecondary).accessibilityIdentifier("post-camera")
-                        }
-                        PhotosPicker(selection: $item, matching: .images) {
-                            Label(tr("Choose photo"), systemImage: "photo.on.rectangle").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.campfireSecondary).accessibilityIdentifier("post-choose")
-                    }
-                    .disabled(working)
-                    if needsName { NameField(name: $name) }
-                    if !isPersonal, groups.count >= 2 {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(tr("Post to")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                            ForEach(groups) { g in
-                                Toggle(isOn: Binding(get: { postTo.contains(g.id) },
-                                                     set: { on in if on { postTo.insert(g.id) } else if postTo.count > 1 { postTo.remove(g.id) } })) {
-                                    Text(verbatim: "\(g.goal.emoji) \(g.goal.name)").foregroundStyle(Theme.text)
+                        ToolbarItem(placement: .confirmationAction) {
+                            if savedLocal {
+                                Button(tr("OK")) { dismiss() }.accessibilityIdentifier("post-ok")
+                            } else {
+                                Button { attemptPost() } label: {
+                                    HStack(spacing: 4) {
+                                        if working { ProgressView().controlSize(.small).accessibilityHidden(true) }
+                                        Text(failed ? tr("Retry") : tr("Post")).bold()
+                                    }
                                 }
-                                .accessibilityIdentifier("post-to-\(g.goal.name)")
+                                .disabled(empty || working)
+                                .accessibilityValue(working ? Text(tr("Sending")) : Text(verbatim: ""))
+                                .accessibilityIdentifier("post-send")
                             }
                         }
                     }
-                    VStack(alignment: .leading, spacing: 4) {
-                        TextField(tr("A few words about today (optional)"), text: $caption, axis: .vertical)
-                            .lineLimit(1...4)
-                            .padding(Theme.Space.m)
-                            .background(RoundedRectangle(cornerRadius: Theme.Radius.chip).fill(Theme.row))
-                            .foregroundStyle(Theme.text)
-                            .onChange(of: caption) { _, new in
-                                if new.count > PublicStreakSync.captionMaxChars { caption = String(new.prefix(PublicStreakSync.captionMaxChars)) }
-                                notice = nil
-                            }
-                            .accessibilityIdentifier("post-caption")
-                        HStack {
-                            if let notice { Text(verbatim: notice).font(.footnote.weight(.semibold)).foregroundStyle(savedLocal ? Theme.text : Theme.warn) }
-                            Spacer()
-                            Text(verbatim: "\(caption.count)/\(PublicStreakSync.captionMaxChars)").font(.caption.monospacedDigit())
-                                .foregroundStyle(Theme.textSecondary)
-                                .accessibilityLabel(Text(tr("\(caption.count) of \(PublicStreakSync.captionMaxChars) characters")))
-                        }
-                    }
-                    if savedLocal {
-                        Button(tr("OK")) { dismiss() }.buttonStyle(.campfirePrimary).accessibilityIdentifier("post-ok")
-                    } else {
-                        Button { attemptPost() } label: {
-                            HStack(spacing: Theme.Space.s) {
-                                if working { ProgressView().controlSize(.small).accessibilityHidden(true) }
-                                Text(failed ? tr("Retry") : tr("Post"))
-                            }
-                        }
-                            .buttonStyle(.campfirePrimary)
-                            .accessibilityValue(working ? Text(tr("Sending")) : Text(verbatim: ""))
-                            .disabled(empty || working)
-                            .accessibilityIdentifier("post-send")
-                        Button(tr("Skip")) { dismiss() }
-                            .buttonStyle(.campfireSecondary)
-                            .disabled(working)
-                            .accessibilityIdentifier("post-skip")
-                    }
-                }
-                .padding(Theme.Space.xl)
             }
-            .background(Theme.page.ignoresSafeArea())
         }
         .presentationDetents([.large])
         .onAppear {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-sharePhoto"), preview == nil,
+               let demo = DemoSeed.photo(SharedPhoto(userID: "_me", day: model.todayKey, name: "demo-img-dual", gen: 1, createdAt: Date(), rev: 1,
+                                                    caption: nil, hasImage: true)) {
+                preview = demo; imageData = demo.jpegData(compressionQuality: 0.9); shotMode = .dual
+                caption = "In bed early today 💤"
+                if ProcessInfo.processInfo.arguments.contains("-postedDemo") {          // screenshots of Posted! (no real upload)
+                    posted = PostedView.Result(habit: habit, groups: groups.isEmpty ? [streakID] : [groups[0].id], image: demo, caption: caption)
+                }
+            }
+            #endif
             guard !isPersonal else { return }
             let off = Set((UserDefaults.standard.stringArray(forKey: PostTargets.key(myHabit)) ?? []).compactMap(UUID.init))
             let all = Set(groups.map(\.id))
@@ -184,12 +147,15 @@ struct PostSheet: View {
             }
         }
         .sheet(isPresented: $showRules) { PhotoRulesSheet { model.acceptPhotoRules(); showRules = false; post() } }
-        .fullScreenCover(isPresented: $showCamera) {
-            CameraPicker { data in
-                showCamera = false
-                if let data { setImage(data) }
+        .fullScreenCover(item: $cameraMode) { mode in
+            MomentCameraView(mode: mode) { shot in
+                cameraMode = nil
+                guard let shot else { return }
+                let image = DualPhotoCompositor.compose(back: shot.main, selfie: shot.selfie)
+                preview = image
+                shotMode = shot.selfie != nil ? .dual : mode
+                imageData = image.jpegData(compressionQuality: 0.9)        // PhotoPrep strips it and fits 150 KB on Post
             }
-            .ignoresSafeArea()
         }
         .alert(tr("Camera access is off"), isPresented: $cameraDenied) {
             Button(tr("Open Settings")) { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
@@ -200,13 +166,11 @@ struct PostSheet: View {
     private func setImage(_ data: Data) {
         imageData = data
         preview = UIImage(data: data)
+        shotMode = .photo
     }
 
-    private func openCamera() {
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .denied, .restricted: cameraDenied = true
-        default: showCamera = true
-        }
+    private func openCamera(_ mode: CaptureMode) {
+        if MomentCamera.accessDenied { cameraDenied = true } else { cameraMode = mode }
     }
 
     /// The group rules come once, before the first post (App Review 1.2).
@@ -237,8 +201,13 @@ struct PostSheet: View {
             working = false
             UIAccessibility.post(notification: .announcement, argument: r == .posted || r == .savedOnPhone ? tr("Done") : tr("Could not send"))
             switch r {
-            case .posted: dismiss()
-            case .savedOnPhone: savedLocal = true; notice = tr("Saved on this iPhone only.")
+            case .posted:
+                let ids = isPersonal ? [] : (groups.count >= 2 ? groups.map(\.id).filter { postTo.contains($0) } : [streakID])
+                posted = PostedView.Result(habit: habit, groups: ids, image: preview, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines))
+            case .savedOnPhone:
+                if isPersonal {
+                    posted = PostedView.Result(habit: habit, groups: [], image: preview, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines))
+                } else { savedLocal = true; notice = tr("Saved on this iPhone only.") }
             case .saveFailed: failed = true; notice = tr("Could not save. Tap Retry.")
             case .notSentYet:                                              // stays open: plain error and Retry (it also retries by itself)
                 failed = true
@@ -307,4 +276,176 @@ struct CaptionView: View {
 /// Which groups a habit's posts go to, remembered on this iPhone (the ones switched off; a new group starts on).
 enum PostTargets {
     static func key(_ habit: Habit.ID?) -> String { "postToOff.\(habit?.uuidString ?? "-")" }
+}
+
+extension PostSheet {
+    /// Share a Moment (Christine's design): what it is for, the photo with Retake, the four ways to take it, the note, emoji.
+    @ViewBuilder var compose: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            targetRow
+            photoArea
+            modeRow
+            if needsName { NameField(name: $name) }
+            VStack(alignment: .leading, spacing: 4) {
+                TextField(tr("A few words about today (optional)"), text: $caption, axis: .vertical)
+                    .lineLimit(2...5)
+                    .padding(Theme.Space.m)
+                    .background(RoundedRectangle(cornerRadius: Theme.Radius.chip).fill(Theme.row))
+                    .foregroundStyle(Theme.text)
+                    .onChange(of: caption) { _, new in
+                        if new.count > PublicStreakSync.captionMaxChars { caption = String(new.prefix(PublicStreakSync.captionMaxChars)) }
+                        notice = nil
+                    }
+                    .accessibilityIdentifier("post-caption")
+                HStack {
+                    if let notice { Text(verbatim: notice).font(.footnote.weight(.semibold)).foregroundStyle(savedLocal ? Theme.text : Theme.warn) }
+                    Spacer()
+                    Text(verbatim: "\(caption.count) / \(PublicStreakSync.captionMaxChars)").font(.caption.monospacedDigit())
+                        .foregroundStyle(Theme.textSecondary)
+                        .accessibilityLabel(Text(tr("\(caption.count) of \(PublicStreakSync.captionMaxChars) characters")))
+                }
+            }
+            emojiRow
+            Text(isPersonal ? tr("Only you see this. It stays on this iPhone. You can skip it.")
+                            : tr("Only the people in your group see it. You can skip this."))
+                .font(.footnote).foregroundStyle(Theme.textSecondary)
+        }
+        .disabled(working)
+    }
+
+    /// Which habit this is for, and the group or groups it goes to. With several groups, a switch for each.
+    @ViewBuilder private var targetRow: some View {
+        let shown = groups.isEmpty ? model.sharedStreak(streakID).map { [$0] } ?? [] : groups
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack(spacing: Theme.Space.m) {
+                Text(verbatim: shown.first?.goal.emoji ?? habit?.emoji ?? "🔥").font(.largeTitle)
+                    .frame(width: 56, height: 56).background(RoundedRectangle(cornerRadius: 14).fill(Theme.accent.opacity(0.14)))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: isPersonal ? tr("Only me") : ListFormatter.localizedString(byJoining: shown.map(\.goal.name)))
+                        .font(.headline).foregroundStyle(Theme.text).lineLimit(2)
+                    Text(verbatim: "\(habit?.emoji ?? "") \(habit?.name ?? "") · \(tr("Check-in"))")
+                        .font(.subheadline).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("post-target")
+            if !isPersonal, groups.count >= 2 {
+                Divider()
+                Text(tr("Post to")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                ForEach(groups) { g in
+                    Toggle(isOn: Binding(get: { postTo.contains(g.id) },
+                                         set: { on in if on { postTo.insert(g.id) } else if postTo.count > 1 { postTo.remove(g.id) } })) {
+                        Text(verbatim: "\(g.goal.emoji) \(g.goal.name)").foregroundStyle(Theme.text)
+                    }
+                    .tint(Theme.accent)
+                    .accessibilityIdentifier("post-to-\(g.goal.name)")
+                }
+            }
+        }
+        .padding(Theme.Space.m)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Theme.row))
+    }
+
+    /// One 3:4 frame: the photo (a dual photo has the selfie inside it), × to remove, Retake, and how it was taken.
+    @ViewBuilder private var photoArea: some View {
+        Color.clear.aspectRatio(3 / 4, contentMode: .fit).frame(maxWidth: .infinity)
+            .overlay {
+                if let preview {
+                    Image(uiImage: preview).resizable().scaledToFill().accessibilityLabel(Text(tr("Your photo")))
+                } else {
+                    Button { if cameraAvailable { openCamera(shotMode == .photo ? .dual : shotMode) } } label: {
+                        VStack(spacing: Theme.Space.s) {
+                            Image(systemName: "camera.fill").font(.largeTitle)
+                            Text(cameraAvailable ? tr("Take a moment") : tr("Choose a photo below")).font(.headline)
+                        }
+                        .foregroundStyle(Theme.textSecondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("post-take")
+                }
+            }
+            .background(Theme.row)
+            .clipShape(RoundedRectangle(cornerRadius: 22))
+            .overlay(alignment: .topTrailing) {
+                if preview != nil {
+                    Button { imageData = nil; preview = nil } label: {
+                        Image(systemName: "xmark").font(.headline).foregroundStyle(Theme.text)
+                            .frame(width: 36, height: 36).background(Circle().fill(.white.opacity(0.9)))
+                            .frame(width: 44, height: 44)
+                    }
+                    .padding(8)
+                    .accessibilityLabel(Text(tr("Remove photo")))
+                    .accessibilityIdentifier("post-remove-photo")
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if preview != nil {
+                    HStack {
+                        if cameraAvailable && shotMode != .photo {
+                            Button { openCamera(shotMode) } label: { Label(tr("Retake"), systemImage: "arrow.triangle.2.circlepath") }
+                                .frame(minHeight: 44)
+                                .accessibilityIdentifier("post-retake")
+                        }
+                        Spacer()
+                        Label(shotMode.title, systemImage: shotMode.symbol).accessibilityLabel(Text(tr("Taken with \(shotMode.title)")))
+                    }
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                    .labelStyle(.titleAndIcon)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(Capsule().fill(.black.opacity(0.35)))
+                    .padding(12)
+                }
+            }
+    }
+
+    /// Dual, Front, Back (the camera) and Photo (the library).
+    @ViewBuilder private var modeRow: some View {
+        HStack(spacing: Theme.Space.s) {
+            ForEach([CaptureMode.dual, .front, .back]) { m in
+                Button { openCamera(m) } label: { modeLabel(m, selected: preview != nil && shotMode == m) }
+                    .buttonStyle(.plain)
+                    .disabled(!cameraAvailable)
+                    .accessibilityAddTraits(preview != nil && shotMode == m ? .isSelected : [])
+                    .accessibilityIdentifier("post-mode-\(m.rawValue)")
+            }
+            PhotosPicker(selection: $item, matching: .images) { modeLabel(.photo, selected: preview != nil && shotMode == .photo) }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(preview != nil && shotMode == .photo ? .isSelected : [])
+                .accessibilityIdentifier("post-choose")
+        }
+    }
+
+    private func modeLabel(_ m: CaptureMode, selected: Bool) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: m.symbol).font(.title3)
+            Text(verbatim: m.title).font(.caption.weight(.semibold))
+        }
+        .foregroundStyle(selected ? Theme.accent : Theme.text)
+        .frame(maxWidth: .infinity, minHeight: 64)
+        .background(RoundedRectangle(cornerRadius: 14).fill(selected ? Theme.accent.opacity(0.12) : Theme.row))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(selected ? Theme.accent : .clear, lineWidth: 2))
+    }
+
+    /// The habit's emoji first, then a few more; a tap adds it to the note (no stickers, no effects).
+    @ViewBuilder private var emojiRow: some View {
+        let list = [habit?.emoji ?? "🔥"] + ["🔥", "⛰️", "☕️", "🌱", "🌙", "💪", "📚", "🎉"].filter { $0 != habit?.emoji }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Theme.Space.s) {
+                ForEach(list, id: \.self) { e in
+                    Button {
+                        let next = caption + e
+                        if next.count <= PublicStreakSync.captionMaxChars { caption = next }
+                    } label: {
+                        Text(verbatim: e).font(.title2).frame(width: 52, height: 52)
+                            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.row))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(tr("Add \(e)")))
+                }
+            }
+        }
+        .accessibilityIdentifier("post-emoji-row")
+    }
 }

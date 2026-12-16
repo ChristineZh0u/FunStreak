@@ -26,6 +26,9 @@ struct FunStreakApp: App {
             if ProcessInfo.processInfo.arguments.contains("demo") {
                 let m = AppModel(repository: repo, backend: nil, publicStore: InMemoryPublicDB().store(for: "_me"), keyStore: InMemoryKeyStore())
                 DemoSeed.addSocial(m)
+                // Screenshots of Share a Moment: the post sheet for the sleep habit (in two groups) opens at launch.
+                if ProcessInfo.processInfo.arguments.contains("-openShare"),
+                   let s = m.data.sharedStreaks.first(where: { $0.goal.name == "Bed by 11" }) { m.postPrompt = PostPrompt(id: s.id) }
                 return m
             }
             #endif

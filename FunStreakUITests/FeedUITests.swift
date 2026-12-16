@@ -98,4 +98,27 @@ extension FeedUITests {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Comments ('")).firstMatch.exists)
         shot(app, "post-page")
     }
+
+    /// Build A: Share a Moment (a demo dual photo, the simulator has no camera) for a habit in two groups, then Posted!.
+    func testShareAMomentAndPosted() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "demo", "-openShare", "-sharePhoto"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Share a Moment"].waitForExistence(timeout: 15), "Share a Moment opened")
+        XCTAssertTrue(app.descendants(matching: .any)["post-target"].exists, "the group and habit row")
+        XCTAssertTrue(app.switches["post-to-Work Friends"].exists, "a habit in two groups: Post to each")
+        XCTAssertTrue(app.buttons["post-choose"].exists, "Photo from the library")
+        XCTAssertTrue(app.buttons["post-mode-dual"].exists)
+        XCTAssertTrue(app.buttons["post-remove-photo"].exists, "the photo is there")
+        shot(app, "share-a-moment")
+        app.terminate()
+        app.launchArguments += ["-postedDemo"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["posted-title"].waitForExistence(timeout: 15), "Posted!")
+        XCTAssertTrue(app.descendants(matching: .any)["posted-streak"].firstMatch.exists, "the group streak")
+        XCTAssertTrue(app.buttons["posted-view-group"].exists)
+        shot(app, "posted")
+        app.buttons["posted-view-group"].tap()
+        XCTAssertTrue(app.staticTexts["group-streak"].waitForExistence(timeout: 10), "View in Group opens the group")
+    }
 }
