@@ -136,6 +136,7 @@ struct PublicJoinSheet: View {
                                 if !makeNew && choice == h.id { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
                             }
                         }
+                        .accessibilityAddTraits(!makeNew && choice == h.id ? .isSelected : [])
                     }
                     Button { makeNew = true } label: {
                         HStack {
@@ -144,6 +145,8 @@ struct PublicJoinSheet: View {
                             if makeNew { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
                         }
                     }
+                    .accessibilityAddTraits(makeNew ? .isSelected : [])
+                    .accessibilityIdentifier("join-new-habit")
                     // D7: my own count for a new habit on a weekly goal (a linked habit keeps its own).
                     if makeNew, pending.goal.usesMajority, case .timesPerPeriod(let per, let n) = pending.goal.schedule {
                         Stepper(value: Binding(get: { myTarget ?? n }, set: { myTarget = $0 }), in: 1...Schedule.maxTimes(per)) {
@@ -183,8 +186,9 @@ struct PublicJoinSheet: View {
             .sheet(isPresented: $model.showDebugReport) { DebugReportSheet().environmentObject(model) }
             .onAppear {
                 model.joinError = nil
+                // "A new habit" is chosen every time; the best matching habit is kept ready for one tap.
                 choice = SharedStreakPeriods.defaultLink(habits: model.data.habits, goal: pending.goal)?.id
-                makeNew = compatible.isEmpty
+                makeNew = true
             }
         }
     }

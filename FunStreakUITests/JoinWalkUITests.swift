@@ -62,4 +62,23 @@ final class JoinWalkUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Waiting for Sam to say yes."].waitForExistence(timeout: 20), "the retry works")
         shot("5-retry-joined")
     }
+
+    /// "A new habit" is chosen when the sheet opens, also when the person already has a matching habit; they can switch.
+    func testNewHabitIsChosenByDefaultEvenWithExistingHabits() {
+        dismissSystemAlerts()
+        let app = XCUIApplication()
+        app.launchArguments = ["-appLanguage", "en", "-noCloud", "-uiTestSeed", "one", "-joinDemo", "ok"]
+        app.launch()
+        closeAppleAlert()
+        let newHabit = app.buttons["join-new-habit"]
+        XCTAssertTrue(newHabit.waitForExistence(timeout: 20), "the join sheet")
+        let existing = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Exercise'")).firstMatch
+        XCTAssertTrue(existing.exists, "the person's own daily habit is offered")
+        XCTAssertTrue(newHabit.isSelected, "A new habit is the default")
+        XCTAssertFalse(existing.isSelected)
+        shot("6-join-default-new-habit")
+        existing.tap()
+        XCTAssertTrue(existing.isSelected, "switching to an existing habit works")
+        XCTAssertFalse(newHabit.isSelected)
+    }
 }
