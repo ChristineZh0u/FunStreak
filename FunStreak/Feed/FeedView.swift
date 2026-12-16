@@ -52,7 +52,10 @@ struct FeedView: View {
                         }
                     }
                     if let at = model.lastSyncAt {
-                        Text(tr("Updated \(DateText.shortTime(at))")).font(.caption2).foregroundStyle(Theme.textSecondary)
+                        TimelineView(.periodic(from: .now, by: 10)) { ctx in
+                            Text(verbatim: FeedText.updated(ctx.date.timeIntervalSince(at))).font(.caption2).foregroundStyle(Theme.textSecondary)
+                                .accessibilityIdentifier("feed-updated")
+                        }
                     }
                 }
                 .padding([.horizontal, .bottom], Theme.Space.l)
@@ -102,7 +105,7 @@ struct FeedView: View {
             .onDisappear { model.watchStop() }
             .task {
                 // First open per launch, or back after 60 s: everyone's likes too (plan 3.2).
-                if model.feedRefreshedAt.map({ Date().timeIntervalSince($0) >= 60 }) ?? true { await model.refreshFeed() }
+                if model.feedRefreshedAt.map({ Date().timeIntervalSince($0) >= 15 }) ?? true { await model.refreshFeed() }
                 try? await Task.sleep(for: .seconds(2))           // seen once the tab was open for 2 s
                 model.markFeedSeen()
             }
@@ -341,6 +344,14 @@ enum FeedText {
     static func note(_ i: FeedItem) -> String? {
         guard let text = i.photo?.caption, i.isMe || !CommentFilter.blocks(text) else { return nil }
         return text
+    }
+
+    /// "Updated just now", "Updated 40 s ago", "Updated 3 min ago".
+    static func updated(_ ago: TimeInterval) -> String {
+        let s = max(0, Int(ago))
+        if s < 10 { return tr("Updated just now") }
+        if s < 60 { return tr("Updated \(String(s)) s ago") }
+        return tr("Updated \(String(s / 60)) min ago")
     }
 
     static func likes(_ n: Int) -> String { n == 1 ? tr("1 like") : tr("\(n) likes") }

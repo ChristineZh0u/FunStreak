@@ -119,4 +119,55 @@ final class PublicStreakAppTests: XCTestCase {
         await b.leaveSharedStreak(s.id)
         XCTAssertFalse(b.todaySharedStreaks.contains { $0.id == s.id }, "out of sight while the leave finishes")
     }
+
+    // MARK: Speed (docs: performance bug, build 159)
+
+    /// Two friends in one group (A owner, B member), both synced.
+    private func pair() async throws -> (AppModel, AppModel, SharedStreak, Habit) {
+        let readA = Habit(name: "Read", emoji: "📖"), readB = Habit(name: "Read", emoji: "📖")
+        let a = model("_a", habits: [readA]), b = model("_b", habits: [readB])
+        let s = try XCTUnwrap(a.createSharedStreak(habit: readA.id, startDay: a.todayKey))
+        guard case .link(let link) = await a.startInvite(sharedStreak: s.id) else { throw XCTSkip("no link") }
+        await b.openJoinLink(link)
+        await b.finishPublicJoin(linking: readB.id)
+        await a.syncGroups(force: true)
+        await a.answerJoinRequest(s.id, user: "_b", yes: true)
+        for _ in 0..<2 { await b.syncGroups(force: true); await a.syncGroups(force: true) }
+        return (a, b, s, readB)
+    }
+
+    /// B checks in; one sync on B sends it. A gets the push for that group: its Feed shows B's check-in at once (in place,
+    /// no pull to refresh), and the push names the right group.
+    func testAFriendsCheckInIsInMyFeedAfterOnePush() async throws {
+        let (a, b, s, readB) = try await pair()
+        b.toggleToday(habit: readB.id)
+        XCTAssertNotNil(b.checkInSendingSince, "shown as Sending")
+        now = now.addingTimeInterval(5)
+        await b.syncGroups(force: true)
+        XCTAssertNil(b.checkInSendingSince, "and then Sent")
+        let pub = try XCTUnwrap(a.sharedStreak(s.id)?.pub)
+        let tag = try XCTUnwrap(a.publicSync?.streakKey(s.id, generation: pub.generation).tag)
+        XCTAssertEqual(a.publicSync?.streakIDs(forSubscription: "ss-" + tag), [s.id], "the push is about this group")
+        XCTAssertFalse(a.feedItems.contains { $0.kind == .checkin && $0.userID == "_b" && $0.day == a.todayKey })
+        await a.refreshForPush(subscription: "ss-" + tag)
+        XCTAssertTrue(a.feedItems.contains { $0.kind == .checkin && $0.userID == "_b" && $0.day == a.todayKey },
+                      "B's check-in is in A's Feed after one push")
+    }
+
+    /// How many store calls one sync costs (each is a round trip to CloudKit on a phone), for 1 and 3 groups.
+    func testSyncCostPerGroup() async throws {
+        let (a, b, _, readB) = try await pair()
+        b.toggleToday(habit: readB.id)
+        db.resetCalls(); await b.syncGroups(force: true); let writer1 = db.calls
+        db.resetCalls(); await a.refreshFeed(); let reader1 = db.calls
+        for name in ["Walk", "Water"] {                          // two more groups that A owns alone
+            let h = Habit(name: name, emoji: "💧")
+            a.upsertHabit(h)
+            if let g = a.createSharedStreak(habit: h.id, startDay: a.todayKey) { _ = await a.startInvite(sharedStreak: g.id) }
+        }
+        await a.syncGroups(force: true)
+        db.resetCalls(); await a.refreshFeed(); let reader3 = db.calls
+        print("SYNC-COST writer(1 group)=\(writer1) reader-refresh(1 group)=\(reader1) reader-refresh(3 groups)=\(reader3)")
+        XCTAssertGreaterThan(reader3, reader1, "every group costs calls on each refresh")
+    }
 }

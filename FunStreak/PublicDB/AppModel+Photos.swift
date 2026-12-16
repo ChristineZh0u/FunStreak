@@ -81,7 +81,10 @@ extension AppModel {
                 catch PublicSyncError.nameRequired { return .needsName }
                 catch { return await saveAsPersonal(s, image: image, caption: note) }
             }
-            try await withSharingGate { try await ps.post(id, image: image, caption: note) }
+            try await withSharingGate {
+                try await ps.post(id, image: image, caption: note)
+                await ps.publishNow(id)                              // readers find a post through my member record
+            }
             sharingError = nil
             objectWillChange.send()
             return .posted

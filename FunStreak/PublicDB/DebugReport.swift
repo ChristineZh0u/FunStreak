@@ -91,7 +91,8 @@ enum DebugReport {
 
     static func subject(_ e: Environment) -> String { "Fun Streak debug report \(e.version) (\(e.build))" }
 
-    static func text(_ env: Environment, streaks: [SharedStreak], errors: [String], salt: String, now: Date = Date()) -> String {
+    static func text(_ env: Environment, streaks: [SharedStreak], errors: [String], salt: String, now: Date = Date(),
+                     sync: [String] = []) -> String {
         var out = ["Fun Streak debug report", clock(now), "",
                    "App: \(env.version) (\(env.build))", "System: \(env.os), \(env.device)",
                    "Locale: \(env.locale), time zone \(env.timeZone)",
@@ -111,6 +112,7 @@ enum DebugReport {
                 out.append("  no check yet")
             }
         }
+        if !sync.isEmpty { out.append(""); out.append("Sync:"); out += sync.map { "- " + $0 } }
         out.append("")
         out.append("Push subscriptions:")
         out += PushLog.lines.isEmpty ? ["- none saved yet"] : PushLog.lines.map { scrub($0) }
@@ -132,7 +134,9 @@ extension AppModel {
         case .unavailable: status = "unavailable"
         }
         let env = DebugReport.environment(cloudStatus: status)
-        return DebugReport.text(env, streaks: data.sharedStreaks, errors: DebugErrorLog.all, salt: DebugReport.salt())
+        var sync = [lastSyncAt.map { "last synced \(DebugReport.clock($0)) (\(Int(currentTime.timeIntervalSince($0))) s ago)" } ?? "not synced yet"]
+        sync += SyncTiming.lines
+        return DebugReport.text(env, streaks: data.sharedStreaks, errors: DebugErrorLog.all, salt: DebugReport.salt(), sync: sync)
     }
 }
 
@@ -202,5 +206,19 @@ struct DebugReportSheet: View {
             }
         }
         .onAppear { report = model.debugReportText }
+    }
+}
+
+/// How long my last check-ins took from the tap until the sync that sent them finished (no content, numbers only).
+enum SyncTiming {
+    private static let key = "syncTimingCheckIns"
+    static func noteCheckInSent(after seconds: TimeInterval) {
+        var list = UserDefaults.standard.array(forKey: key) as? [Double] ?? []
+        list.append((seconds * 10).rounded() / 10)
+        UserDefaults.standard.set(Array(list.suffix(5)), forKey: key)
+    }
+    static var lines: [String] {
+        let list = UserDefaults.standard.array(forKey: key) as? [Double] ?? []
+        return list.isEmpty ? [] : ["last check-ins sent after (s): " + list.map { String(format: "%.1f", $0) }.joined(separator: ", ")]
     }
 }

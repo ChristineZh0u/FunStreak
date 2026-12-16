@@ -67,19 +67,21 @@ extension AppModel {
 
     /// Pull to refresh, first open, back after 60 s: the normal sync, then everyone's likes (1 + N queries per streak).
     @MainActor
-    func refreshFeed(poller: Bool = false) async {
+    func refreshFeed(poller: Bool = false, first: Set<UUID> = []) async {
+        syncFirst.formUnion(first)
         // Owned by the model and shared: a second pull joins the first instead of cancelling it.
         if let run = feedRun { await run.value; return }
         let token = UUID()
         feedToken = token
         let run = Task { @MainActor [weak self] in
             guard let self else { return }
-            await syncGroups(force: true)
+            await syncGroups(force: true, first: syncFirst)
             if let ps = publicSync {
                 ps.skipMissingLimit = !poller                       // a pull, a push or opening the Feed asks old-build people too
                 defer { ps.skipMissingLimit = false }
                 await withSharingGate {
-                    for s in data.sharedStreaks where s.pub != nil {
+                    let all = data.sharedStreaks.filter { $0.pub != nil }
+                    for s in all.filter({ first.contains($0.id) }) + all.filter({ !first.contains($0.id) }) {
                         await ps.readReactions(s.id)
                         await ps.readComments(s.id)
                     }
@@ -101,18 +103,22 @@ extension AppModel {
 
     /// A silent push: pushes that arrive within a few seconds of each other (every like and comment of a busy streak) share ONE refresh.
     @MainActor
-    func refreshForPush() async {
+    func refreshForPush(subscription: String? = nil) async {
+        if let sid = subscription, let ps = publicSync { pushFirst.formUnion(ps.streakIDs(forSubscription: sid)) }
         if pushRun == nil {
             pushRun = Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(Self.pushCoalesce))
                 guard let self else { return }
                 pushRun = nil
-                await refreshFeed()
+                let first = pushFirst
+                pushFirst = []
+                await refreshFeed(first: first)                    // the pushed group first; the Feed updates in place
             }
         }
         await pushRun?.value
     }
-    static let pushCoalesce: TimeInterval = 5
+    /// Pushes within this many seconds share one refresh (a burst of likes); short, so one check-in shows almost at once.
+    static let pushCoalesce: TimeInterval = 2
 
     /// Can I nudge this person now (in the group, not me, not hidden, not done today, not on a break, not nudged today)?
     func canNudge(_ s: SharedStreak, member m: SharedStreakMember) -> Bool {

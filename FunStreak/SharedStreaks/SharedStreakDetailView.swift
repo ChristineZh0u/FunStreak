@@ -169,6 +169,13 @@ struct SharedStreakDetailView: View {
                                 .accessibilityLabel(Text(verbatim: "\(doneToday ? tr("Completed") : tr("Complete")), \(model.habit(mine.habitID)?.name ?? s.goal.name)"))
                                 .accessibilityIdentifier("shared-checkin")
                         }
+                        if model.checkInSendingSince != nil {
+                            Label(tr("Sending to your group…"), systemImage: "arrow.up.circle").font(.footnote).foregroundStyle(Theme.textSecondary)
+                                .accessibilityIdentifier("checkin-sending")
+                        } else if let at = model.lastCheckInSentAt, model.currentTime.timeIntervalSince(at) < 30 {
+                            Label(tr("Sent"), systemImage: "checkmark.circle").font(.footnote).foregroundStyle(Theme.accent)
+                                .accessibilityIdentifier("checkin-sent")
+                        }
                         // My own settings (name, emoji, sleep times, Screen Time apps) live in my habit; the days are shared.
                         if mine.habitID != SharedStreakSharing.noHabit, let myHabit = model.habit(mine.habitID) {
                             Button { editingMine = myHabit } label: { Label(tr("Edit my habit"), systemImage: "slider.horizontal.3") }

@@ -107,9 +107,9 @@ extension AppModel {
 
     /// Reconcile every public-DB streak (called from `syncGroups`).
     @MainActor
-    func syncPublicStreaks() async {
+    func syncPublicStreaks(first: Set<UUID> = []) async {
         guard let ps = publicSync, hasPublicStreaks, remoteConfig?.syncEnabled != false, !UITestSeed.active else { return }
-        let failures = await withSharingGate { await ps.reconcileAll() }
+        let failures = await withSharingGate { await ps.reconcileAll(first: first) }
         let realEntry = failures.first { _, e in
             if Self.isCancellation(e) { return false }              // our own cancel is never a banner
             if let b = e as? BackendError { return !b.isTransient && b != .notSignedIn }

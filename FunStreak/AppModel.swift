@@ -49,6 +49,7 @@ final class AppModel: ObservableObject, LocalStore {
     var syncToken = UUID()                                    // which sync run owns `syncRun` (see the watchdog in syncGroups)
     var feedToken = UUID()
     var pushRun: Task<Void, Never>?                           // a silent push waiting a few seconds to join the others
+    var pushFirst: Set<UUID> = []                             // the groups the waiting pushes named
     /// A shared streak the Today screen should open (set after a join, also on a cold launch).
     @Published var openSharedID: UUID?
     /// Join notifications: the question to show now, the one waiting for a sheet to close, and whether the system has them off.
@@ -71,6 +72,11 @@ final class AppModel: ObservableObject, LocalStore {
     /// The sync that is running now (owned by the model, not by a screen) and whether another was asked for meanwhile.
     var syncRun: Task<Void, Never>?
     var syncAgain = false
+    /// Groups to sync before the others in the next round (my check-in's groups, a push's group).
+    var syncFirst: Set<UUID> = []
+    /// A check-in waiting to reach its group(s): when it was tapped (the debug report says how long it took).
+    @Published var checkInSendingSince: Date?
+    @Published var lastCheckInSentAt: Date?
     var feedRun: Task<Void, Never>?
     /// Light polling while a sharing screen is open (watchers), with backoff; and the remote switch (see RemoteConfig).
     var pollTask: Task<Void, Never>?
@@ -613,6 +619,9 @@ final class AppModel: ObservableObject, LocalStore {
             Task { @MainActor [weak self] in for id in ids { await self?.withSharingGate { await ps.removePhoto(id, day: day) } } }
         }
         settleSharedLedgers()
+        if !isUndo, !linkedGroups.isEmpty, publicSync != nil, linkedGroups.contains(where: { $0.pub != nil }) {
+            checkInSendingSince = checkInSendingSince ?? now()
+        }
         var shown = false
         for g in linkedGroups {
             guard let b = before[g.id], let now = sharedStreak(g.id) else { continue }
@@ -623,7 +632,7 @@ final class AppModel: ObservableObject, LocalStore {
                 sharedCompletion = nil                     // an undo takes the moment back
             }
         }
-        scheduleSharingSync()
+        scheduleSharingSync(first: Set(linkedGroups.map(\.id)))
     }
 
     // MARK: Streak saves (the ice-flame pool)

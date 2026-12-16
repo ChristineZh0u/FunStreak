@@ -124,7 +124,8 @@ extension AppModel {
     /// showed as "Operation Cancelled" on every refresh). A call while one is running joins it; a forced call asks for one more
     /// round so a change made meanwhile is still sent.
     @MainActor
-    func syncGroups(force: Bool = false) async {
+    func syncGroups(force: Bool = false, first: Set<UUID> = []) async {
+        syncFirst.formUnion(first)
         if !force, let last = lastSyncAt, currentTime.timeIntervalSince(last) < 2 { return }
         if let run = syncRun {
             if force { syncAgain = true }
@@ -137,8 +138,15 @@ extension AppModel {
             guard let self else { return }
             repeat {
                 syncAgain = false
-                if !sharingBusy { await syncPublicStreaks() }
+                let firstIDs = syncFirst
+                syncFirst = []
+                if !sharingBusy { await syncPublicStreaks(first: firstIDs) }
                 lastSyncAt = currentTime
+                if let t = checkInSendingSince, sharingError == nil {
+                    SyncTiming.noteCheckInSent(after: currentTime.timeIntervalSince(t))
+                    checkInSendingSince = nil
+                    lastCheckInSentAt = currentTime
+                }
                 if hasPublicStreaks { noteFeedItems(); await notifyAboutActivity() }
                 refresh()    // finished shared periods are written to the ledger
             } while syncAgain
@@ -156,9 +164,12 @@ extension AppModel {
 
     // MARK: Light polling while a sharing screen is open
 
-    static let pollDelays: [Double] = [30, 120, 300]
+    /// While the Feed or a group page is on screen: often at first, slower while nothing new comes (Low Power: as before).
+    static let pollDelays: [Double] = [10, 20, 30, 60, 120]
+    static let lowPowerPollDelays: [Double] = [30, 120, 300]
     static let syncWatchdog: TimeInterval = 90
-    static let foregroundSyncEvery: TimeInterval = 60
+    /// Back in the app: a full sync unless one ran this recently.
+    static let foregroundSyncEvery: TimeInterval = 15
 
     /// The Feed, the shared streak list and the streak screen call this when they show. One poller for all of them; it backs off
     /// while nothing happens (30 s, 2 min, 5 min) and starts again at 30 s after the person acts.
@@ -195,12 +206,14 @@ extension AppModel {
         pollTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                var delays = Self.pollDelays
-                if let poll = remoteConfig?.pollSeconds, poll >= 10 { delays[0] = Double(poll) }
+                var delays = ProcessInfo.processInfo.isLowPowerModeEnabled ? Self.lowPowerPollDelays : Self.pollDelays
+                if let poll = remoteConfig?.pollSeconds, poll >= 10 { delays[0] = max(delays[0], Double(poll)) }
                 try? await Task.sleep(for: .seconds(delays[min(pollStep, delays.count - 1)]))
                 if Task.isCancelled { return }
                 pollStep += 1
+                let seenBefore = data.feedFirstSeen.count
                 if hasPublicStreaks { await refreshFeed(poller: true) }
+                if data.feedFirstSeen.count > seenBefore { pollStep = 0 }     // something new came: keep looking often
             }
         }
     }
@@ -228,12 +241,13 @@ extension AppModel {
     }
 
     /// After a local change, send it soon (not on every tap).
-    func scheduleSharingSync() {
+    func scheduleSharingSync(first: Set<UUID> = []) {
         guard publicSync != nil && hasPublicStreaks else { return }
-        Task { @MainActor [weak self] in self?.pollRestart() }          // the person acted: polling starts again at 30 s
+        Task { @MainActor [weak self] in self?.pollRestart() }          // the person acted: polling starts again, often
+        syncFirst.formUnion(first)
         syncTask?.cancel()
         syncTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(1.5))
+            try? await Task.sleep(for: .seconds(first.isEmpty ? 1.5 : 0.5))   // a check-in goes out almost at once
             if !Task.isCancelled { await self?.syncGroups(force: true) }
         }
     }

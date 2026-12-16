@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // The handler runs as soon as the sync is done (the app reports back), at the latest after 25 s: no fixed 20 s wait on
         // every push, which used up the background budget (review 1.10).
         let once = OnceCompletion(completionHandler)
-        NotificationCenter.default.post(name: .publicStreakPush, object: once)
+        NotificationCenter.default.post(name: .publicStreakPush, object: once, userInfo: ["sid": sid])
         DispatchQueue.main.asyncAfter(deadline: .now() + 25) { once.finish(.newData) }
     }
 }
