@@ -85,7 +85,7 @@ struct SharedStreakDetailView: View {
 
     /// One plain line for the last check: when it ran, or that it failed. The details (counts, raw errors) are in the debug report.
     private func requestCheckSummary(_ c: RequestCheck) -> String {
-        c.error == nil ? tr("Checked \(c.at.formatted(date: .omitted, time: .shortened))") : tr("Could not check. Pull down to try again.")
+        c.error == nil ? tr("Checked \(DateText.shortTime(c.at))") : tr("Could not check. Pull down to try again.")
     }
 
     /// The joiner waiting for the owner's Yes: one clear card, nothing else (no progress, no people, no past periods).

@@ -25,7 +25,17 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         return bundle
     }
 
-    var locale: Locale { self == .system ? .current : Locale(identifier: rawValue) }
+    /// The chosen language with this phone's own region and 12/24-hour setting: Chinese on a 24-hour US phone shows
+    /// "17:00", English on a phone in China keeps its region. `Locale(identifier: "zh-Hans")` alone dropped both.
+    var locale: Locale {
+        guard self != .system else { return .current }
+        var c = Locale.Components(locale: .current)
+        var language = Locale.Language.Components(identifier: rawValue)
+        language.region = Locale.current.region
+        c.languageComponents = language
+        c.hourCycle = Locale.current.hourCycle
+        return Locale(components: c)
+    }
 }
 
 /// The one place every user-facing string goes through, so a language change

@@ -109,4 +109,17 @@ final class FeedVsGroupPathTests: XCTestCase {
         XCTAssertTrue(Limits.plausibleDay(today.adding(2), joinDay: today, today: today))
         XCTAssertFalse(Limits.plausibleDay(today.adding(3), joinDay: today, today: today))
     }
+
+    /// A US + China group: 07:00 in LA is 23:00 the same date in Shanghai, so it counts today; 18:00 in LA is 10:00 the
+    /// next day in Shanghai, so the row says "checked in for tomorrow".
+    func testAChinaFriendInTheirEveningCountsToday() async throws {
+        let evening = try await run(bZone: "Asia/Shanghai", hour: 7)
+        XCTAssertTrue(evening.feed); XCTAssertTrue(evening.met, "their evening is the same date as my morning")
+    }
+
+    func testAChinaFriendInTheirMorningIsADayAhead() async throws {
+        let morning = try await run(bZone: "Asia/Shanghai", hour: 18)
+        XCTAssertTrue(morning.feed); XCTAssertFalse(morning.met)
+        XCTAssertEqual(morning.note, tr("checked in for tomorrow (their time)"))
+    }
 }
