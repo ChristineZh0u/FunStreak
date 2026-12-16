@@ -41,13 +41,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Take a photo to show your check-in to the people in your shared streak."
+            "value": "Take a photo to show your check-in to the people in your group."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拍一张照片，向共同打卡的伙伴展示你的打卡。"
+            "value": "拍一张照片，向小组里的伙伴展示你的打卡。"
           }
         }
       }
