@@ -128,6 +128,9 @@ extension AppModel {
     func photoThumb(_ id: UUID, _ p: SharedPhoto) -> UIImage? {
         let key = "\(p.name)#\(p.rev ?? 0)" as NSString
         if let hit = Self.thumbs.object(forKey: key) { return hit }
+        #if DEBUG
+        if let demo = DemoSeed.photo(p) { Self.thumbs.setObject(demo, forKey: key); return demo }
+        #endif
         guard let data = publicSync?.thumb(id, p),
               let cg = SafeImage.decode(data, maxSide: PhotoLimits.maxThumbPixels,
                                         maxArea: PhotoLimits.maxThumbPixels * PhotoLimits.maxThumbPixels, displayPixels: 256) else { return nil }
@@ -136,12 +139,33 @@ extension AppModel {
         return image
     }
 
+    /// Full photos seen in the Feed, kept in memory only (never written anywhere in plain form). A few dozen at most.
+    private static let fullImages: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>(); c.countLimit = 20; c.totalCostLimit = 60_000_000; return c
+    }()
+    private static func remember(_ image: UIImage, _ key: String) {
+        let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
+        fullImages.setObject(image, forKey: key as NSString, cost: cost)
+    }
+
+    func cachedFullPhoto(_ id: UUID, _ p: SharedPhoto) -> UIImage? { Self.fullImages.object(forKey: "\(p.name)#\(p.rev ?? 0)" as NSString) }
+
     @MainActor
     func fullPhoto(_ id: UUID, _ p: SharedPhoto) async -> UIImage? {
-        guard let ps = publicSync, let data = try? await ps.fullPhoto(id, p),
-              let cg = SafeImage.decode(data, maxSide: PhotoLimits.maxPhotoPixels, maxArea: PhotoLimits.maxPhotoArea,
-                                        displayPixels: 2048) else { return nil }
-        return UIImage(cgImage: cg)
+        let key = "\(p.name)#\(p.rev ?? 0)"
+        if let hit = cachedFullPhoto(id, p) { return hit }
+        #if DEBUG
+        if let demo = DemoSeed.photo(p) { Self.remember(demo, key); return demo }
+        #endif
+        guard let ps = publicSync, let data = try? await ps.fullPhoto(id, p) else { return nil }
+        // Decoded off the main thread, so scrolling the Feed stays smooth.
+        let cg = await Task.detached(priority: .userInitiated) {
+            SafeImage.decode(data, maxSide: PhotoLimits.maxPhotoPixels, maxArea: PhotoLimits.maxPhotoArea, displayPixels: 2048)
+        }.value
+        guard let cg else { return nil }
+        let image = UIImage(cgImage: cg)
+        Self.remember(image, key)
+        return image
     }
 
     /// The photo as it was sealed (about 150 KB HEIC or JPEG, metadata already stripped), for Save to Photos.

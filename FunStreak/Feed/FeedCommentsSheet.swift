@@ -14,6 +14,7 @@ struct FeedCommentsSheet: View {
     @State private var revealed = Set<String>()
     @FocusState private var focused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var openingPhoto = false
 
     private var rows: [FeedCommentRow] { model.comments(item) }
     private var count: Int { draft.count }
@@ -22,8 +23,23 @@ struct FeedCommentsSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Text(verbatim: FeedText.title(item)).font(.headline).foregroundStyle(Theme.text)
-                    if let sub = FeedText.detail(item) { Text(verbatim: sub).font(.subheadline).foregroundStyle(Theme.textSecondary) }
+                    VStack(alignment: .leading, spacing: Theme.Space.m) {
+                        FeedPostHeader(item: item)
+                        if let sub = FeedText.detail(item) { Text(verbatim: sub).font(.subheadline).foregroundStyle(Theme.textSecondary) }
+                        if let photo = item.photo, let note = photo.caption { CaptionView(item: item, photo: photo, text: note) }
+                        if let photo = item.photo, photo.showsImage {
+                            FeedBigPhoto(item: item, photo: photo, height: 420, opening: $openingPhoto)
+                        }
+                        if item.kind == .checkin { FeedStreakChips(item: item) }
+                        HStack(spacing: Theme.Space.l) {
+                            Label(FeedText.likes(model.likers(item).count), systemImage: model.iLike(item) ? "heart.fill" : "heart")
+                                .foregroundStyle(model.iLike(item) ? Theme.warn : Theme.textSecondary)
+                            Label(FeedText.comments(rows.count), systemImage: "bubble.left").foregroundStyle(Theme.textSecondary)
+                        }
+                        .font(.subheadline.monospacedDigit())
+                        .accessibilityElement(children: .combine)
+                    }
+                    .padding(.vertical, Theme.Space.s)
                 }
                 .campfireRow()
                 Section {
@@ -32,14 +48,18 @@ struct FeedCommentsSheet: View {
                             .accessibilityIdentifier("comment-empty")
                     }
                     ForEach(rows) { row in commentRow(row) }
+                } header: {
+                    Text(tr("Comments (\(String(rows.count)))")).font(.headline).foregroundStyle(Theme.text).textCase(nil)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 .campfireRow()
             }
             .campfireScreen()
-            .navigationTitle(tr("Comments"))
+            .navigationTitle(tr("Post details"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
             .safeAreaInset(edge: .bottom) { composer }
+            .sheet(isPresented: $openingPhoto) { if let photo = item.photo { PhotoViewer(streakID: item.streakID, photo: photo).environmentObject(model) } }
             .sheet(isPresented: $showRules) {
                 PhotoRulesSheet { model.acceptPhotoRules(); showRules = false; send() }
             }
@@ -111,6 +131,9 @@ struct FeedCommentsSheet: View {
             // At the largest text sizes the field and Send stack, so neither is squeezed.
             (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s))
                                           : AnyLayout(HStackLayout(alignment: .bottom, spacing: Theme.Space.s))) {
+                if !typeSize.isAccessibilitySize {
+                    PersonAvatar(avatar: model.myAvatar, name: tr("You"), seed: "me", size: 36).padding(.bottom, 6)
+                }
                 TextField(tr("Add a comment"), text: $draft, axis: .vertical)
                     .lineLimit(1...4)
                     .focused($focused)
@@ -124,6 +147,7 @@ struct FeedCommentsSheet: View {
                     .accessibilityIdentifier("feed-comment-field")
                 Button(tr("Send")) { attemptSend() }
                     .buttonStyle(.campfirePrimary)
+                    .fixedSize()
                     .frame(minWidth: 44, minHeight: 44)
                     .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || !model.canComment(item))
                     .accessibilityIdentifier("feed-send")

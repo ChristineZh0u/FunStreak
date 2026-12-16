@@ -71,4 +71,31 @@ extension FeedUITests {
         app.buttons["Delete comment"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["comment-empty"].waitForExistence(timeout: 5), "taken back")
     }
+
+    private func shot(_ app: XCUIApplication, _ name: String) {
+        if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
+            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
+        }
+    }
+
+    /// Build B: a card with the big photo (selfie inset inside it), the streak chip and the group; a tap opens the post page.
+    func testACardShowsTheBigPhotoAndOpensThePostPage() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "1", "-noCloud", "-uiTestSeed", "demo"]
+        app.launch()
+        if app.buttons["Not now"].waitForExistence(timeout: 3) { app.buttons["Not now"].tap() }
+        XCTAssertTrue(app.tabBars.buttons["Feed"].waitForExistence(timeout: 10))
+        let photo = app.buttons["feed-photo"].firstMatch
+        for _ in 0..<8 where !(photo.exists && photo.isHittable) { app.swipeUp() }
+        XCTAssertTrue(photo.waitForExistence(timeout: 5), "a big photo in the Feed")
+        XCTAssertTrue(app.staticTexts["feed-streak-chip"].firstMatch.exists, "the poster's streak chip")
+        shot(app, "feed-card")
+        let mia = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Mia checked in'")).firstMatch
+        for _ in 0..<4 where !(mia.exists && mia.isHittable) { app.swipeUp() }
+        XCTAssertTrue(mia.waitForExistence(timeout: 5))
+        let bar = app.navigationBars["Post details"]
+        XCTAssertTrue(mia.tapUntil { bar.exists }, "the post page did not open")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Comments ('")).firstMatch.exists)
+        shot(app, "post-page")
+    }
 }

@@ -204,35 +204,13 @@ struct FeedCard: View {
         CampfireCard(tint: highlight ? Theme.warn.opacity(0.14) : nil) {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(alignment: .top, spacing: Theme.Space.m) {
-                if item.userID != nil || item.isMe {
-                    PersonAvatar(avatar: item.isMe ? model.myAvatar : model.avatar(user: item.userID), name: item.name,
-                                 seed: item.userID ?? "", size: 40)
-                } else {
-                    Text(verbatim: String(item.name.prefix(1)).uppercased())
-                        .font(.headline).foregroundStyle(Theme.text)
-                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)        // a decoration: keep the letter inside its 40 pt circle
-                        .frame(width: 40, height: 40)
-                        .background(Circle().fill(highlight ? Theme.warn.opacity(0.2) : Theme.row))
-                        .accessibilityHidden(true)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: FeedText.title(item)).font(highlight ? .headline : .subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.text)
-                    if let sub = FeedText.detail(item) {
-                        Text(verbatim: sub).font(.subheadline).foregroundStyle(highlight ? Theme.warn : Theme.textSecondary)
-                    }
-                    if let s = streak {
-                        Text(verbatim: "\(s.goal.emoji) \(s.goal.name)").font(.caption).foregroundStyle(Theme.textSecondary)
-                    }
-                    if let time { Text(verbatim: time).font(.caption2).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("feed-time") }
-                }
+                FeedPostHeader(item: item, highlight: highlight)
                 Spacer(minLength: 0)
                 if highlight { FlameImage(state: .done, size: 36).accessibilityHidden(true) }
-                if let photo = item.photo, photo.showsImage {
-                    PhotoThumb(streakID: item.streakID, photo: photo, size: 56, blurred: !item.isMe)
-                }
                 FeedMoreMenu(item: item, reportingPhoto: $reportingPhoto, reportingNote: $reportingNote, confirmHide: $confirmHide)
             }
+            .contentShape(Rectangle())
+            .onTapGesture { showComments = true }                      // the post page
             // One element with the full sentence, and the heart as its own button (finding 19).
             .accessibilityElement(children: .combine)
             .accessibilityLabel(Text(verbatim: FeedText.sentence(item, streak: streak?.goal.name, time: time, likes: model.likers(item).count,
@@ -240,10 +218,18 @@ struct FeedCard: View {
                                                                  comments: model.commentCount(item))))
             .accessibilityAction(named: Text(model.iLike(item) ? tr("Unlike") : tr("Like"))) { if model.canLike(item) { model.toggleLike(item) } }
             .accessibilityAction(named: Text(tr("Who liked it"))) { showLikes = true }
+            .accessibilityAction(named: Text(tr("Open post"))) { showComments = true }
             .modifier(CardPhotoActions(item: item, opening: $openingPhoto, reportingPhoto: $reportingPhoto,
                                        reportingNote: $reportingNote, confirmHide: $confirmHide))
             .accessibilityIdentifier("feed-item")
+            if let sub = FeedText.detail(item) {
+                Text(verbatim: sub).font(.subheadline).foregroundStyle(highlight ? Theme.warn : Theme.textSecondary)
+            }
             if let photo = item.photo, let note = photo.caption { CaptionView(item: item, photo: photo, text: note) }
+            if let photo = item.photo, photo.showsImage {
+                FeedBigPhoto(item: item, photo: photo, opening: $openingPhoto)
+            }
+            if item.kind == .checkin { FeedStreakChips(item: item) }
             likeRow
             }
         }
