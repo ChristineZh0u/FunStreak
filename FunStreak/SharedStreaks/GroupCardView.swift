@@ -33,12 +33,7 @@ struct GroupCardView: View {
                                 Text(verbatim: s.name).font(.headline).foregroundStyle(Theme.text).lineLimit(2)
                                 Label(s.lines.count == 1 ? tr("1 member") : tr("\(group.members) members"), systemImage: "person.2.fill")
                                     .font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                                if h.name != s.name {                       // my habit's own name, when it differs
-                                    HStack(spacing: 4) {
-                                        Text(verbatim: h.name).font(.subheadline).foregroundStyle(Theme.text).lineLimit(2)
-                                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
-                                    }
-                                }
+
                             }
                             .layoutPriority(1)
                         }
@@ -58,6 +53,20 @@ struct GroupCardView: View {
             .accessibilityLabel(Text(verbatim: a11y))
             .accessibilityHint(Text(tr("Opens the group")))
             .accessibilityIdentifier("group-card")
+            // My habit for this group: its own page (it used to sit inside the card's link and opened the group page again).
+            NavigationLink(value: h.id) {
+                HStack(spacing: 4) {
+                    Text(tr("My habit")).font(.caption).foregroundStyle(Theme.textSecondary)
+                    Text(verbatim: h.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(tr("My habit: \(h.name)")))
+            .accessibilityHint(Text(tr("Opens your habit")))
+            .accessibilityIdentifier("group-card-my-habit")
             if let line = h.isSleep ? h.stateLine : nil {
                 Text(verbatim: line).font(.footnote).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("group-card-state")
             }

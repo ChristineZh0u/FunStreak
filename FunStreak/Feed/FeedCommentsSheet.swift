@@ -11,6 +11,7 @@ struct FeedCommentsSheet: View {
     @State private var showRules = false
     @State private var reporting: FeedCommentRow?
     @State private var hiding: FeedCommentRow?
+    @State private var deleting: FeedCommentRow?
     @State private var revealed = Set<String>()
     @FocusState private var focused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -77,6 +78,10 @@ struct FeedCommentsSheet: View {
                 }
                 Button(SharingTexts.no, role: .cancel) { hiding = nil }
             } message: { Text(tr("You will not see their photos or comments in any shared streak on this phone.")) }
+            .alert(tr("Delete this comment?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+                Button(tr("Delete"), role: .destructive) { if let r = deleting { model.deleteComment(item, comment: r.id) }; deleting = nil }
+                Button(tr("Cancel"), role: .cancel) { deleting = nil }
+            } message: { Text(tr("It goes for everyone in the group.")) }
         }
         .presentationDetents([.large])
     }
@@ -109,16 +114,16 @@ struct FeedCommentsSheet: View {
         .accessibilityLabel(Text(verbatim: hidden ? "\(name), \(tr("Hidden comment"))" : "\(name), \(row.text)"))
         .accessibilityIdentifier("comment-row")
         .contextMenu { actions(row) }
-        .accessibilityAction(named: Text(tr("Delete comment"))) { if row.mine { model.deleteComment(item, comment: row.id) } }
+        .accessibilityAction(named: Text(tr("Delete comment"))) { if row.mine { deleting = row } }
         .accessibilityAction(named: Text(tr("Report comment"))) { if !row.mine { reporting = row } }
         .accessibilityAction(named: Text(tr("Hide \(name)"))) { if !row.mine { hiding = row } }
-        .swipeActions(edge: .trailing) { actions(row) }
+
     }
 
     @ViewBuilder
     private func actions(_ row: FeedCommentRow) -> some View {
         if row.mine {
-            Button(role: .destructive) { model.deleteComment(item, comment: row.id) } label: { Label(tr("Delete comment"), systemImage: "trash") }
+            Button(role: .destructive) { deleting = row } label: { Label(tr("Delete comment"), systemImage: "trash") }
         } else {
             Button { reporting = row } label: { Label(tr("Report comment"), systemImage: "exclamationmark.bubble") }
             Button(role: .destructive) { hiding = row } label: { Label(tr("Hide \(model.commentAuthor(row, in: item.streakID))"), systemImage: "eye.slash") }

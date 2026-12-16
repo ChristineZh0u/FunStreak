@@ -28,6 +28,8 @@ struct SharedStreakDetailView: View {
     @State private var checkGate = TapGate()
     @State private var renameDraft = ""
     @State private var renameNotice: String?
+    @State private var renameEmoji = ""
+    @State private var changingHabit = false
     static let pollDelays: [Double] = [30, 120, 300]
     @State private var removing: SharedStreakMember?
     @State private var inviting = false
@@ -103,7 +105,12 @@ struct SharedStreakDetailView: View {
                     if let c = pub.requestCheck {
                         Text(verbatim: requestCheckSummary(c)).font(.caption).foregroundStyle(c.error == nil ? Theme.textSecondary : Theme.warn)
                     }
-                    Button(tr("Cancel request")) { confirmForget = true }.buttonStyle(.campfireSecondary)
+                    HStack {
+                        Spacer()
+                        MoreMenu(identifier: "request-more") {
+                            Button(tr("Cancel request"), systemImage: "xmark.circle", role: .destructive) { confirmForget = true }
+                        }
+                    }
                 }
             }
             .padding(Theme.Space.l)
@@ -129,10 +136,8 @@ struct SharedStreakDetailView: View {
                 if model.isMyHabitMissing(s) {
                     block(tr("Your habit")) {
                         Text(tr("Your habit for this was deleted. Link another one or leave.")).foregroundStyle(Theme.warn)
-                        let options = model.data.habits.filter { SharedStreakPeriods.isCompatible($0, s.goal) }
-                        ForEach(options) { h in
-                            Button(tr("Link \(h.name)")) { model.relinkSharedStreak(streakID, habit: h.id) }.buttonStyle(.campfireSecondary)
-                        }
+                        Button(tr("Choose a habit")) { changingHabit = true }.buttonStyle(.campfireSecondary)
+                            .accessibilityIdentifier("change-my-habit")
                     }
                 } else if let mine {
                     // One block, one streak with two numbers: mine and the one we have together.
@@ -169,6 +174,14 @@ struct SharedStreakDetailView: View {
                             Button { editingMine = myHabit } label: { Label(tr("Edit my habit"), systemImage: "slider.horizontal.3") }
                                 .buttonStyle(.campfireSecondary)
                                 .accessibilityIdentifier("edit-my-habit")
+                            if s.endedDay == nil {
+                                Button { changingHabit = true } label: {
+                                    Label(tr("Counts from: \(myHabit.name) · Change"), systemImage: "arrow.left.arrow.right")
+                                        .font(.subheadline)
+                                }
+                                .frame(minHeight: 44)
+                                .accessibilityIdentifier("change-my-habit")
+                            }
                             Text(tr("Your name, emoji and sleep times are yours. Days are shared with friends."))
                                 .font(.footnote).foregroundStyle(Theme.textSecondary)
                         }
@@ -359,7 +372,7 @@ struct SharedStreakDetailView: View {
             }
             if model.canRenameSharedStreak(s) {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { renameDraft = s.goal.name; renameNotice = nil; renaming = true } label: { Image(systemName: "pencil") }
+                    Button { renameDraft = s.goal.name; renameEmoji = s.goal.emoji; renameNotice = nil; renaming = true } label: { Image(systemName: "pencil") }
                         .frame(width: 44, height: 44)
                         .accessibilityLabel(Text(tr("Edit name")))
                         .accessibilityIdentifier("rename-shared")
@@ -376,6 +389,7 @@ struct SharedStreakDetailView: View {
                                 renameNotice = nil
                             }
                             .accessibilityIdentifier("rename-field")
+                        EmojiPickerRow(emoji: $renameEmoji)
                     } footer: {
                         VStack(alignment: .leading, spacing: 4) {
                             if let renameNotice { Text(verbatim: renameNotice).foregroundStyle(Theme.warn) }
@@ -392,7 +406,7 @@ struct SharedStreakDetailView: View {
                     ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { renaming = false } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(tr("Save")) {
-                            switch model.renameSharedStreak(streakID, to: renameDraft) {
+                            switch model.renameSharedStreak(streakID, to: renameDraft, emoji: renameEmoji) {
                             case .ok: renaming = false
                             case .empty: renameNotice = tr("Type a name.")
                             case .filtered: renameNotice = tr("This name can't be used.")
@@ -405,6 +419,7 @@ struct SharedStreakDetailView: View {
             }
             .presentationDetents([.medium])
         }
+        .sheet(isPresented: $changingHabit) { ChangeMyHabitSheet(streakID: streakID).environmentObject(model) }
         .alert(tr("Take back this check-in?"), isPresented: $confirmUndo) {
             Button(tr("Take back"), role: .destructive) {
                 if let h = undoHabit { model.toggleToday(habit: h) }

@@ -14,7 +14,7 @@ final class TodaySwitchUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "demo", "-todayMode", "groups"]
         app.launch()
-        let weekly = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Workout Crew'")).firstMatch
+        let weekly = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'group-card' AND label BEGINSWITH 'Workout Crew'")).firstMatch
         // A "Did you forget to tap in?" sheet can open first (a demo week that just turned over): close it.
         let notNow = app.buttons["Not now"]
         if notNow.waitForExistence(timeout: 4) { notNow.tap() }
@@ -81,7 +81,7 @@ final class TodaySwitchUITests: XCTestCase {
         shot("today-personal")
         // Groups: the two group habits and "New group streak".
         modes.buttons["Groups"].tap()
-        let read = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Read Together'")).firstMatch
+        let read = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'group-card' AND label BEGINSWITH 'Read Together'")).firstMatch
         XCTAssertTrue(read.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Drink water'")).firstMatch.exists)
         app.swipeUp()
@@ -106,7 +106,7 @@ final class TodaySwitchUITests: XCTestCase {
         shot("group-marks")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         // The sleep group: Kai has not checked in, so he can be nudged once; Sam was nudged already.
-        let sleep = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Bed by 11'")).firstMatch
+        let sleep = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'group-card' AND label BEGINSWITH 'Bed by 11'")).firstMatch
         for _ in 0..<4 where !sleep.isHittable { app.swipeUp() }
         let nudge = app.buttons["nudge-button"].firstMatch
         XCTAssertTrue(sleep.tapUntil { app.staticTexts["group-streak"].exists || nudge.exists }, "the group page did not open")

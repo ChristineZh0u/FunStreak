@@ -59,10 +59,7 @@ struct HabitsView: View {
                         ForEach(model.data.habits) { habit in
                             NavigationLink(value: habit.id) { HabitRow(habit: habit) }
                         }
-                        .onDelete { offsets in
-                            let ids = offsets.map { model.data.habits[$0].id }
-                            ids.forEach(model.deleteHabit)
-                        }
+
                     }
                 }
             }

@@ -50,16 +50,16 @@ struct InviteLinkSheet: View {
                     Text(tr("If the link is not tappable in a chat app, they can copy it and use Settings > Paste invite link."))
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
                     if streakID != nil {
-                        Button(role: .destructive) { confirmReset = true } label: {
-                            HStack(spacing: Theme.Space.s) {
-                                if resetting { ProgressView().controlSize(.small).accessibilityHidden(true) }
-                                Label(tr("Reset invite link"), systemImage: "arrow.triangle.2.circlepath")
+                        HStack {
+                            Text(tr("Invite link")).font(.footnote).foregroundStyle(Theme.textSecondary)
+                            Spacer()
+                            if resetting { ProgressView().controlSize(.small).accessibilityHidden(true) }
+                            MoreMenu(identifier: "invite-more") {
+                                Button(tr("Reset invite link"), systemImage: "arrow.triangle.2.circlepath", role: .destructive) { confirmReset = true }
+                                    .accessibilityIdentifier("invite-reset")
                             }
-                            .frame(maxWidth: .infinity)
+                            .disabled(resetting)
                         }
-                        .buttonStyle(.campfireDestructive)
-                        .disabled(resetting)
-                        .accessibilityIdentifier("invite-reset")
                         if let resetFailed {
                             Text(verbatim: resetFailed).font(.footnote).foregroundStyle(Theme.textSecondary)
                         }

@@ -85,8 +85,14 @@ struct SettingsView: View {
                     }
                     .campfireRow()
                     Section {
-                        Button(SharingTexts.deleteAllTitle, role: .destructive) { confirmDeleteAll = true }
+                        HStack {
+                            Text(tr("Shared data")).foregroundStyle(Theme.text)
+                            Spacer()
+                            MoreMenu(identifier: "shared-data-more") {
+                                Button(SharingTexts.deleteAllTitle, systemImage: "trash", role: .destructive) { confirmDeleteAll = true }
+                            }
                             .disabled(model.sharingBusy)
+                        }
                         if let e = model.sharingError { Text(verbatim: e).font(.footnote).foregroundStyle(Theme.warn) }
                     } header: {
                         Text(tr("Shared Streaks")).foregroundStyle(Theme.textSecondary)

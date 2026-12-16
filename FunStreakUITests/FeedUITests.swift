@@ -67,8 +67,13 @@ extension FeedUITests {
         agree.tap()
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Nice one'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), "my comment shows at once")
-        row.swipeLeft()
+        // Delete is behind ··· (More actions) and asks first.
+        XCTAssertTrue(app.buttons["comment-more"].firstMatch.tapUntil { app.buttons["Delete comment"].exists })
+        shot(app, "comment-more-menu")
         app.buttons["Delete comment"].firstMatch.tap()
+        let confirm = app.alerts["Delete this comment?"].buttons["Delete"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "it asks first")
+        confirm.tap()
         XCTAssertTrue(app.descendants(matching: .any)["comment-empty"].waitForExistence(timeout: 5), "taken back")
     }
 

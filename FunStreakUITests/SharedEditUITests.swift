@@ -14,7 +14,7 @@ final class SharedEditUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "demo", "-todayMode", "groups"]
         app.launch()
-        let card = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Bed by 11'")).firstMatch
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'group-card' AND label BEGINSWITH 'Bed by 11'")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))
         for _ in 0..<4 where !card.isHittable { app.swipeUp() }
         let edit = app.buttons["edit-my-habit"]
