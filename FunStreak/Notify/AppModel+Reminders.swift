@@ -79,7 +79,10 @@ extension AppModel {
     func writeLimitWarningConfigs() {
         let today = todayKey
         for h in data.habits {
-            guard h.screenLimit != nil || h.sleep != nil else { ScreenLimitWarnings.remove(habit: h.id); continue }
+            guard h.screenLimit != nil || h.sleep != nil else {
+                if ScreenLimitWarnings.load(habit: h.id) != nil { ScreenLimitWarnings.remove(habit: h.id) }    // cheap on every change
+                continue
+            }
             let excused = ExceptionRules.excusedDays(data.exceptions, habit: h.id)
             let quiet = (-2..<14).map { today.adding($0) }.filter { excused.contains($0) || !h.schedule.isDue($0) }
             let streak = current(habit: h.id)

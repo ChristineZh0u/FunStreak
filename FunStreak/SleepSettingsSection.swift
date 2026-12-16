@@ -33,6 +33,7 @@ struct SleepSection: View {
                     Text(tr("Screen Time access is off, so the phone check is not running. Your bedtime tap still counts."))
                         .font(.caption).foregroundStyle(Theme.warn)
                 }
+                ScreenTimeCheckRow(draft: draft, limitMinutes: draft.sleep.thresholdMinutes)
             }
         } header: {
             Text(tr("Sleep"))
@@ -86,6 +87,7 @@ struct ScreenLimitSection: View {
                     Text(tr("Screen Time access is off, so the limit is paused. Days are not counted until it is on."))
                         .font(.caption).foregroundStyle(Theme.warn)
                 }
+                ScreenTimeCheckRow(draft: draft, limitMinutes: draft.limit.limitMinutes)
             }
         } header: {
             Text(tr("Screen Time"))
@@ -96,6 +98,35 @@ struct ScreenLimitSection: View {
         }
         .campfireRow()
     }
+}
+
+/// Whether the habit's Screen Time check runs (or the exact reason it does not), and "Test the alert" to check it on the phone.
+struct ScreenTimeCheckRow: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var draft: HabitEditorState
+    let limitMinutes: Int
+    @State private var testNote: String?
+    /// Read from iOS when the editor opens (the saved habit's check); the rest follows the draft.
+    @State private var registered = false
+
+    var body: some View {
+        let chosen = draft.selection.applicationTokens.count + draft.selection.categoryTokens.count + draft.selection.webDomainTokens.count
+        let status = ScreenTimeArm.status(authorized: model.screenTime.isAuthorized, chosen: chosen, registered: registered, limitMinutes: limitMinutes)
+        Text(verbatim: ScreenTimeArm.text(status))
+            .font(.caption).foregroundStyle(isOn(status) ? Theme.textSecondary : Theme.warn)
+            .accessibilityIdentifier("screen-time-status")
+            .onAppear { registered = model.screenTimeRegistered(habitID: draft.habitID, limit: draft.limitOn) }
+        if model.screenTime.isAuthorized, chosen > 0 {
+            Button(tr("Test the alert")) {
+                testNote = model.startScreenTimeTest(habitID: draft.habitID, selection: draft.selection)
+                    ?? tr("Now use one of the chosen apps for 1 minute. A test alert should arrive within 15 minutes.")
+            }
+            .accessibilityIdentifier("screen-time-test")
+            if let testNote { Text(verbatim: testNote).font(.caption).foregroundStyle(Theme.textSecondary) }
+        }
+    }
+
+    private func isOn(_ s: ScreenTimeArm.Status) -> Bool { if case .on = s { return true } else { return false } }
 }
 
 #if !NO_SCREEN_TIME

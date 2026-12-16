@@ -3905,6 +3905,22 @@
         }
       }
     },
+    "counts after waking" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "counts after waking"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "醒来后计入"
+          }
+        }
+      }
+    },
     "Counts for the group from %@. Until then your check-ins count for your own streak." : {
       "localizations" : {
         "en" : {
@@ -3949,6 +3965,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "明天起计入小组。在那之前，你的打卡只计入你自己的连胜。"
+          }
+        }
+      }
+    },
+    "Counts from next week" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counts from next week"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下周起计入"
+          }
+        }
+      }
+    },
+    "Counts from tomorrow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counts from tomorrow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天起计入"
           }
         }
       }
@@ -10705,6 +10753,7 @@
       }
     },
     "Starts soon" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11089,6 +11138,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "副本里有其他人的名字和结果。请只留给自己。"
+          }
+        }
+      }
+    },
+    "The email could not be opened. Copy the report or share it instead." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The email could not be opened. Copy the report or share it instead."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法打开邮件。请复制报告或分享出去。"
           }
         }
       }
@@ -13791,66 +13856,130 @@
         }
       }
     },
-    "counts after waking" : {
+    "Screen Time check: on. Watching %@ chosen, limit %@ min." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "counts after waking"
+            "value" : "Screen Time check: on. Watching %@ chosen, limit %@ min."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "醒来后计入"
+            "value" : "屏幕使用时间检查：已开启。正在关注 %@ 项，限额 %@ 分钟。"
           }
         }
       }
     },
-    "Counts from tomorrow" : {
+    "Screen Time check: off. Screen Time access is off." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Counts from tomorrow"
+            "value" : "Screen Time check: off. Screen Time access is off."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "明天起计入"
+            "value" : "屏幕使用时间检查：未开启。屏幕使用时间权限已关闭。"
           }
         }
       }
     },
-    "Counts from next week" : {
+    "Screen Time check: off. No apps chosen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Counts from next week"
+            "value" : "Screen Time check: off. No apps chosen."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下周起计入"
+            "value" : "屏幕使用时间检查：未开启。还没有选择 App。"
           }
         }
       }
     },
-    "The email could not be opened. Copy the report or share it instead." : {
+    "Screen Time check: off. It starts when you save the habit." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The email could not be opened. Copy the report or share it instead."
+            "value" : "Screen Time check: off. It starts when you save the habit."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法打开邮件。请复制报告或分享出去。"
+            "value" : "屏幕使用时间检查：未开启。保存习惯后开始。"
+          }
+        }
+      }
+    },
+    "Test the alert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test the alert"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试提醒"
+          }
+        }
+      }
+    },
+    "Now use one of the chosen apps for 1 minute. A test alert should arrive within 15 minutes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now use one of the chosen apps for 1 minute. A test alert should arrive within 15 minutes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在使用一个已选的 App 1 分钟。15 分钟内应该会收到一条测试提醒。"
+          }
+        }
+      }
+    },
+    "Screen Time test" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Time test"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕使用时间测试"
+          }
+        }
+      }
+    },
+    "The Screen Time check works. This test does not change your streak." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Screen Time check works. This test does not change your streak."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕使用时间检查正常。这次测试不会影响你的连续记录。"
           }
         }
       }

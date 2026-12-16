@@ -15,6 +15,14 @@ enum ScreenLimitWarnings {
     /// The sleep check's events: the 80% warning and the limit itself (named as before).
     static let phoneWarnEvent = "phoneWarn"
     static let phoneUsedEvent = "phoneUsed"
+    /// "Test the alert" (activity "test.<habit>"): one note after a minute of use, texts written by the app.
+    static let testEvent = "test"
+    private static let testTextKey = "screenTimeTestText"
+    static func saveTestText(title: String, body: String) { defaults?.set([title, body], forKey: testTextKey) }
+    static func testText() -> (title: String, body: String) {
+        let t = defaults?.stringArray(forKey: testTextKey) ?? []
+        return t.count == 2 ? (t[0], t[1]) : ("Fun Streak", "Screen Time check works.")
+    }
 
     /// Minutes for the first warning, or nil when the limit is too short for one before the limit itself.
     static func warnMinutes(_ limitMinutes: Int) -> Int? {

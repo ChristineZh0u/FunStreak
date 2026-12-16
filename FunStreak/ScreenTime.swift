@@ -27,6 +27,10 @@ protocol ScreenTimeMonitoring {
     func startLimitMonitoring(habitID: Habit.ID, limitMinutes: Int, selection: FamilyActivitySelection, countPastUse: Bool) throws -> Bool
     /// Whether iOS can count use from before the monitor started (iOS 17.4+).
     var countsPastUse: Bool { get }
+    /// What iOS has registered for this habit's check of that kind, or nil when nothing is.
+    func registeredPlan(habitID: Habit.ID, limit: Bool) -> ScreenTimeArm.Plan?
+    /// "Test the alert": a one-off 15-minute check that posts a test note after 1 minute of use of the chosen apps.
+    func startTest(habitID: Habit.ID, selection: FamilyActivitySelection) throws
 }
 
 #if NO_SCREEN_TIME
@@ -48,22 +52,44 @@ struct DeviceActivityScreenTime: ScreenTimeMonitoring {
 
     private func name(_ id: Habit.ID) -> DeviceActivityName { DeviceActivityName("sleep.\(id.uuidString)") }
 
+    private func testName(_ id: Habit.ID) -> DeviceActivityName { DeviceActivityName("test.\(id.uuidString)") }
+
+    private func schedule(_ plan: ScreenTimeArm.Plan) -> DeviceActivitySchedule {
+        DeviceActivitySchedule(intervalStart: ScreenTimeArm.components(plan.start), intervalEnd: ScreenTimeArm.components(plan.end),
+                               repeats: plan.repeats)
+    }
+
     func startMonitoring(habitID: Habit.ID, settings: SleepSettings, selection: FamilyActivitySelection) throws {
-        // Bedtime to wake time, every night. The event fires once the chosen apps were used for the limit.
-        let schedule = DeviceActivitySchedule(
-            intervalStart: DateComponents(hour: settings.bedtimeMinutes / 60, minute: settings.bedtimeMinutes % 60),
-            intervalEnd: DateComponents(hour: settings.wakeMinutes / 60, minute: settings.wakeMinutes % 60),
-            repeats: true)
-        func event(_ minutes: Int) -> DeviceActivityEvent {
-            DeviceActivityEvent(applications: selection.applicationTokens, categories: selection.categoryTokens,
-                                webDomains: selection.webDomainTokens, threshold: DateComponents(minute: minutes))
+        // Bedtime to wake time, every night: "almost out of time" at 80% of the allowed phone use, and the limit itself.
+        // Registered again on every save and on open when iOS has something else (ScreenTimeArm).
+        let plan = ScreenTimeArm.sleep(settings)
+        let events = plan.events.reduce(into: [DeviceActivityEvent.Name: DeviceActivityEvent]()) { out, e in
+            out[DeviceActivityEvent.Name(e.key)] = DeviceActivityEvent(applications: selection.applicationTokens, categories: selection.categoryTokens,
+                                                                       webDomains: selection.webDomainTokens, threshold: ScreenTimeArm.components(e.value))
         }
-        var events = [DeviceActivityEvent.Name(ScreenLimitWarnings.phoneUsedEvent): event(settings.thresholdMinutes)]
-        // "Almost out of time" at 80% of the allowed phone use (4 of 5, 8 of 10, 12 of 15 min). Re-armed with the settings on every save.
-        if let warn = ScreenLimitWarnings.warnMinutes(settings.thresholdMinutes) {
-            events[DeviceActivityEvent.Name(ScreenLimitWarnings.phoneWarnEvent)] = event(warn)
+        let center = DeviceActivityCenter()
+        center.stopMonitoring([limitName(habitID)])                 // a habit switched from a limit leaves no old check behind
+        try center.startMonitoring(name(habitID), during: schedule(plan), events: events)
+    }
+
+    func registeredPlan(habitID: Habit.ID, limit: Bool) -> ScreenTimeArm.Plan? {
+        let center = DeviceActivityCenter()
+        let n = limit ? limitName(habitID) : name(habitID)
+        guard let s = center.schedule(for: n) else { return nil }
+        let events = center.events(for: n).reduce(into: [String: Int]()) { $0[$1.key.rawValue] = ScreenTimeArm.seconds($1.value.threshold) }
+        return ScreenTimeArm.Plan(start: ScreenTimeArm.seconds(s.intervalStart), end: ScreenTimeArm.seconds(s.intervalEnd),
+                                  repeats: s.repeats, events: events)
+    }
+
+    func startTest(habitID: Habit.ID, selection: FamilyActivitySelection) throws {
+        let plan = ScreenTimeArm.test(now: Date())
+        let events = plan.events.reduce(into: [DeviceActivityEvent.Name: DeviceActivityEvent]()) { out, e in
+            out[DeviceActivityEvent.Name(e.key)] = DeviceActivityEvent(applications: selection.applicationTokens, categories: selection.categoryTokens,
+                                                                       webDomains: selection.webDomainTokens, threshold: ScreenTimeArm.components(e.value))
         }
-        try DeviceActivityCenter().startMonitoring(name(habitID), during: schedule, events: events)
+        let center = DeviceActivityCenter()
+        center.stopMonitoring([testName(habitID)])
+        try center.startMonitoring(testName(habitID), during: schedule(plan), events: events)
     }
 
     func stopMonitoring(habitID: Habit.ID) {
@@ -76,9 +102,7 @@ struct DeviceActivityScreenTime: ScreenTimeMonitoring {
 
     func startLimitMonitoring(habitID: Habit.ID, limitMinutes: Int, selection: FamilyActivitySelection, countPastUse: Bool) throws -> Bool {
         // The app's day: 04:00 to 03:59:59 the next morning, every day (an interval may span midnight, like the sleep one).
-        let schedule = DeviceActivitySchedule(intervalStart: DateComponents(hour: DayClock.startHour, minute: 0, second: 0),
-                                              intervalEnd: DateComponents(hour: DayClock.startHour - 1, minute: 59, second: 59),
-                                              repeats: true)
+        let plan = ScreenTimeArm.limit(limitMinutes)
         // shortcut: the threshold is the limit plus one second, so exactly the limit still passes; iOS may only sample by
         // the minute (unverified), then "over 15" means "16 or more".
         func event(_ threshold: DateComponents) -> DeviceActivityEvent {
@@ -91,13 +115,11 @@ struct DeviceActivityScreenTime: ScreenTimeMonitoring {
         }
         var counted = false
         if #available(iOS 17.4, *) { counted = countPastUse }
-        var events = [DeviceActivityEvent.Name(ScreenLimitWarnings.overEvent): event(DateComponents(minute: limitMinutes, second: 1))]
-        // The "nearly there" warning (12 of 15 min). Re-armed with the limit on every save, so a changed limit or app
-        // list is followed at once.
-        if let warn = ScreenLimitWarnings.warnMinutes(limitMinutes) {
-            events[DeviceActivityEvent.Name(ScreenLimitWarnings.warnEvent)] = event(DateComponents(minute: warn))
-        }
-        try DeviceActivityCenter().startMonitoring(limitName(habitID), during: schedule, events: events)
+        // The "nearly there" warning (12 of 15 min) and the limit. Re-armed on every save and on open when iOS has something else.
+        let events = plan.events.reduce(into: [DeviceActivityEvent.Name: DeviceActivityEvent]()) { $0[DeviceActivityEvent.Name($1.key)] = event(ScreenTimeArm.components($1.value)) }
+        let center = DeviceActivityCenter()
+        center.stopMonitoring([name(habitID)])                      // a habit switched from sleep leaves no old check behind
+        try center.startMonitoring(limitName(habitID), during: schedule(plan), events: events)
         return counted || !countPastUse
     }
 
@@ -105,7 +127,7 @@ struct DeviceActivityScreenTime: ScreenTimeMonitoring {
     func pruneOrphans(keep: Set<Habit.ID>) {
         let names = DeviceActivityCenter().activities.filter { a in
             let raw = a.rawValue
-            for prefix in ["sleep.", "limit."] where raw.hasPrefix(prefix) {
+            for prefix in ["sleep.", "limit.", "test."] where raw.hasPrefix(prefix) {
                 if let id = UUID(uuidString: String(raw.dropFirst(prefix.count))) { return !keep.contains(id) }
             }
             return false
@@ -120,6 +142,8 @@ extension ScreenTimeMonitoring {
     var isDenied: Bool { false }
     var countsPastUse: Bool { true }
     func startLimitMonitoring(habitID: Habit.ID, limitMinutes: Int, selection: FamilyActivitySelection, countPastUse: Bool) throws -> Bool { true }
+    func registeredPlan(habitID: Habit.ID, limit: Bool) -> ScreenTimeArm.Plan? { nil }
+    func startTest(habitID: Habit.ID, selection: FamilyActivitySelection) throws {}
 }
 
 /// Does nothing. Used by tests.

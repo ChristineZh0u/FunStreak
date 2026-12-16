@@ -37,6 +37,11 @@ class FunStreakMonitor: DeviceActivityMonitor {
     override func eventDidReachThreshold(_ event: DeviceActivityEvent.Name, activity: DeviceActivityName) {
         super.eventDidReachThreshold(event, activity: activity)
         let now = Date()
+        if activity.rawValue.hasPrefix("test.") {                           // "Test the alert": changes nothing, only says it works
+            let t = ScreenLimitWarnings.testText()
+            post(title: t.title, body: t.body, id: "fire-test-\(activity.rawValue)")
+            return
+        }
         if let id = limitHabit(activity) {
             // The day of the running interval (a callback delivered after 04:00 for use before it names the right day).
             let day = limits.currentDay(habit: id) ?? DayClock.day(for: now.addingTimeInterval(-5 * 60))

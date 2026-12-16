@@ -123,6 +123,9 @@ final class AppModel: ObservableObject, LocalStore {
         guard !loadFailed else { return }
         // A failed save (disk full, file protection) is no longer silent: one line says so, and the next change tries again.
         do { try repository.save(data); if saveFailed { saveFailed = false } } catch { if !saveFailed { saveFailed = true } }
+        // At once, not after the reminder refresh: a "Going to bed" tap lights the fire for the Screen Time extension, and the
+        // phone is often locked right after (a delayed write then never ran, so the 80% and "fire went out" notes stayed quiet).
+        if Self.writesExtensionConfig { writeLimitWarningConfigs() }
         scheduleReminderRefresh()            // a check-in, a break, an edited bedtime or limit: the reminders follow at once
     }
 
@@ -487,6 +490,35 @@ final class AppModel: ObservableObject, LocalStore {
         guard !selection.applicationTokens.isEmpty || !selection.categoryTokens.isEmpty || !selection.webDomainTokens.isEmpty
         else { return tr("Choose the apps to watch to turn the phone check on.") }
         do { try screenTime.startMonitoring(habitID: habit.id, settings: sleep, selection: selection); return nil }
+        catch { return tr("Screen Time could not start. Try again on a real iPhone.") }
+    }
+
+    /// The Screen Time extension's config is written on every change; unit tests turn it on only where they check it.
+    static var writesExtensionConfig = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+
+    /// On open: registers each habit's Screen Time check again when iOS has none or an older one (a habit set up before the
+    /// 80% warning existed, or edited where the editor did not re-arm it). An identical registration is left alone, because
+    /// registering again inside the window starts the count from zero.
+    func rearmScreenTimeIfNeeded() {
+        guard screenTime.isAuthorized else { return }
+        for h in data.habits where h.isPhoneJudged {
+            let selection = SelectionStore.load(h.id)
+            guard !selection.applicationTokens.isEmpty || !selection.categoryTokens.isEmpty || !selection.webDomainTokens.isEmpty else { continue }
+            let expected = h.screenLimit.map { ScreenTimeArm.limit($0.limitMinutes) } ?? h.sleep.map(ScreenTimeArm.sleep)
+            guard let expected, ScreenTimeArm.needsRearm(expected: expected, registered: screenTime.registeredPlan(habitID: h.id, limit: h.screenLimit != nil),
+                                                         lastArmed: ScreenTimeArm.lastArmed(h.id), now: now()) else { continue }
+            if syncMonitoring(for: h, selection: selection) == nil { ScreenTimeArm.noteArmed(h.id, plan: expected, at: now()) }
+        }
+    }
+
+    /// Whether iOS has this habit's check registered (read once when the editor opens, not on every redraw).
+    func screenTimeRegistered(habitID: Habit.ID, limit: Bool) -> Bool { screenTime.registeredPlan(habitID: habitID, limit: limit) != nil }
+
+    /// "Test the alert": a note arrives after 1 minute of use of the chosen apps, within 15 minutes. Nothing about the streak changes.
+    func startScreenTimeTest(habitID: Habit.ID, selection: FamilyActivitySelection) -> String? {
+        ScreenLimitWarnings.saveTestText(title: tr("Screen Time test"), body: tr("The Screen Time check works. This test does not change your streak."))
+        Task { @MainActor in await askForReminderPermissionIfNeeded() }
+        do { try screenTime.startTest(habitID: habitID, selection: selection); return nil }
         catch { return tr("Screen Time could not start. Try again on a real iPhone.") }
     }
 

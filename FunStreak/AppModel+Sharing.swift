@@ -76,6 +76,7 @@ extension AppModel {
         retryLoadIfNeeded()
         notePausedScreenLimits()                 // access revoked: today of each limit habit is paused, never passed
         (screenTime as? DeviceActivityScreenTime)?.pruneOrphans(keep: Set(data.habits.filter(\.isPhoneJudged).map(\.id)))
+        rearmScreenTimeIfNeeded()                // a check from an older build (no 80% warning) or missing: registered again
         refresh()
         prepareGroupsMigration()
         await resumeGroupsMigration()
