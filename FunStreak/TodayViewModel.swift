@@ -433,7 +433,8 @@ struct TodayViewModel {
             }
             return SharedLine(id: r.memberID, name: r.name, isMe: r.memberID == AppData.meID, kind: kind, met: r.met, mark: mark, streak: streak,
                               avatar: s.members.first { $0.memberID == r.memberID }?.avatar,
-                              unit: Unit(s.goal.schedule.period), pending: r.met ? pending[r.memberID] : nil)
+                              unit: Unit(s.goal.schedule.period),
+                              pending: r.state == .joining && r.met ? "joining" : (r.met || pending[r.memberID] == "ahead" ? pending[r.memberID] : nil))
         }
         let ordered = lines.filter(\.isMe) + lines.filter { !$0.isMe }
         var total: (Int, Int)?

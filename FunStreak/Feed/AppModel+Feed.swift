@@ -20,9 +20,20 @@ extension AppModel {
     /// Why someone's streak number is behind their flame, by member: mine from my phone, theirs from their published marks.
     func memberPending(_ s: SharedStreak) -> [UUID: String] {
         var out: [UUID: String] = [:]
+        let index = ResultIndex.index(data.results)
         for m in s.members where m.leftDay == nil {
             if m.memberID == AppData.meID { if isSleepWaiting(habit: m.habitID) { out[m.memberID] = "sleep" } }
-            else if let u = m.userID, let p = s.feedMarks[u]?.pending { out[m.memberID] = p }
+            else if let u = m.userID {
+                if let p = s.feedMarks[u]?.pending { out[m.memberID] = p }
+                // Their day is already tomorrow (a time zone ahead, or an older build whose day starts at midnight): the
+                // check-in is in my Feed under Today, but counts for the group's next day. Say so on the row. Up to 2 days:
+                // UTC+14 against my 4 AM day, before 4 AM here, is 2 days ahead (seen in the simulator).
+                if case .timesPerPeriod = s.goal.schedule {} else if (1...2).contains(where: {
+                    index[ResultIndex.Key(memberID: m.memberID, habitID: m.habitID, day: todayKey.adding($0))]?.isSuccess == true
+                }) {
+                    out[m.memberID] = "ahead"
+                }
+            }
         }
         return out
     }
@@ -125,7 +136,8 @@ extension AppModel {
         guard let user = m.userID, m.leftDay == nil, let ps = publicSync, ps.canNudge(s.id, user: user) else { return false }
         let row = sharedStatus(s).currentPeriod?.progress.first { $0.memberID == m.memberID }
         guard let row, row.state == .active, !row.met else { return false }
-        return true
+        // Already checked in on their own (later) day: a nudge would ask for something they did.
+        return memberPending(s)[m.memberID] != "ahead"
     }
 
     func nudgedToday(_ s: SharedStreak, user: UserID?) -> Bool {

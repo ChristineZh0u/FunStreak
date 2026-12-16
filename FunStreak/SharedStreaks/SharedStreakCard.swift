@@ -105,13 +105,25 @@ func sharedLineText(_ k: TodayViewModel.SharedLine.Kind, unit: TodayViewModel.Un
     }
 }
 
+/// The small note after a name when the check-in is there but counts later or elsewhere.
+func memberPendingText(_ pending: String?) -> String? {
+    switch pending {
+    case "sleep": tr("counts after waking")
+    case "ahead": tr("checked in for tomorrow (their time)")
+    case "joining": tr("checked in")
+    default: nil
+    }
+}
+
 /// "Mia, checked in, 12 day streak" (plus "2/3" for a count goal, or "Starts soon" and the like).
 func sharedLineA11y(_ line: TodayViewModel.SharedLine, name: String) -> String {
     if case .progress(let done, let target) = line.kind {
         var base = line.mark.accessibility(name: name, streak: line.streak, unit: line.unit)
         if line.pending == "sleep" { base += ", " + tr("counts after waking") }
+        if line.pending == "ahead" { base = "\(name), " + tr("checked in for tomorrow (their time)") }
         return target > 1 ? "\(base), \(done)/\(target)" : base
     }
+    if line.pending == "joining" { return "\(name), \(tr("checked in")), \(sharedLineText(line.kind, unit: line.unit))" }
     return "\(name), \(sharedLineText(line.kind, unit: line.unit))"
 }
 
@@ -134,8 +146,8 @@ struct MemberNameMark: View {
                     .accessibilityIdentifier("member-mark")
             }
             // Checked in, but the number moves later: say when, instead of leaving an old number next to a new flame.
-            if line.pending == "sleep" {
-                Text(tr("counts after waking")).font(.caption2).foregroundStyle(Theme.textSecondary).lineLimit(1)
+            if let note = memberPendingText(line.pending) {
+                Text(verbatim: note).font(.caption2).foregroundStyle(Theme.textSecondary).lineLimit(1)
                     .accessibilityIdentifier("member-pending")
             }
         }

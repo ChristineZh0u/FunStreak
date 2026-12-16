@@ -185,8 +185,10 @@ enum Limits {
     }
 
     /// A result day is plausible if it is not far in the future and not absurdly far before the person joined.
+    /// Up to 2 days ahead: UTC+14 against UTC-12 is 26 hours, and a 4 AM day start against a midnight one adds 4 more
+    /// (the simulator dropped a Kiritimati check-in at +2 while the Feed showed it).
     static func plausibleDay(_ day: LocalDay, joinDay: LocalDay, today: LocalDay) -> Bool {
-        day <= today.adding(1) && day >= joinDay.adding(-400)
+        day <= today.adding(2) && day >= joinDay.adding(-400)
     }
 
     /// Whether the local day has ended in the given time zone, so a "settled" claim for it is possible.

@@ -15199,6 +15199,38 @@
           }
         }
       }
+    },
+    "checked in for tomorrow (their time)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "checked in for tomorrow (their time)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已为明天打卡（对方的时间）"
+          }
+        }
+      }
+    },
+    "checked in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "checked in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已打卡"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

@@ -23,6 +23,7 @@ struct FunStreakApp: App {
             // The Feed seed gets a local fake public database, so a like can be tapped (it stays "Not sent yet").
             #if DEBUG
             if let mode = DebugJoinDemo.mode { return DebugJoinDemo.makeModel(repo: repo, mode: mode) }
+            if DebugFriendDemo.active { return DebugFriendDemo.makeModel(repo: repo) }
             if ProcessInfo.processInfo.arguments.contains("demo") {
                 let m = AppModel(repository: repo, backend: nil, publicStore: InMemoryPublicDB().store(for: "_me"), keyStore: InMemoryKeyStore())
                 DemoSeed.addSocial(m)
