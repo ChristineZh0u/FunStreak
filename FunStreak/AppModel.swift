@@ -31,6 +31,8 @@ final class AppModel: ObservableObject, LocalStore {
     @Published var pendingPublicJoin: PendingPublicJoin?
     /// Why opening, pasting or joining an invite did not work. Shown as an alert by the root view.
     @Published var joinError: String?
+    /// A "Going to bed" tap waiting for "Tap anyway": the phone was already used past the limit tonight.
+    @Published var sleepTapWarning: Habit.ID?
     /// Opens the debug report from a join error (the join sheet or the root alert).
     @Published var showDebugReport = false
     @Published var cloudStatus: CloudStatus = .unknown
@@ -451,6 +453,14 @@ final class AppModel: ObservableObject, LocalStore {
                                      hadStreak: best(habit: id) > 0)
     }
 
+    /// Tonight (a due, not excused sleep night) the phone was already used past the limit since bedtime, so it cannot count.
+    func sleepAlreadyFailedTonight(_ id: Habit.ID) -> Bool {
+        guard let h = habit(id), h.sleep != nil else { return false }
+        let night = dayKey(for: id, sleep: true)
+        guard h.schedule.isDue(night), !nightIsExcused(habit: id, night: night) else { return false }
+        return nightStore.failedNights(habit: id).contains(night.start(in: timeZone))
+    }
+
     /// The violation whose dying fire plays now, as "habit|day", else nil. Written by the Screen Time extension the moment the
     /// limit passed; read here on open and each minute. One per violation (see `markFireShown`).
     func pendingFireDeath() -> String? {
@@ -546,7 +556,7 @@ final class AppModel: ObservableObject, LocalStore {
     }
 
     /// Check in for today (tonight for sleep), or undo it. An undo is stored as `none` so it wins a later merge.
-    func toggleToday(habit: Habit.ID, member: UUID = AppData.meID) {
+    func toggleToday(habit: Habit.ID, member: UUID = AppData.meID, confirmed: Bool = false) {
         // Only my own check-ins are made here; other people check in on their own phones.
         guard member == AppData.meID else { return }
         if self.habit(habit)?.screenLimit != nil { return }        // the phone judges a Screen Time limit day; there is no tap
@@ -555,6 +565,8 @@ final class AppModel: ObservableObject, LocalStore {
         let tz = timeZone.identifier
         // An undo turns a done day back to none; it may take back a save the check-in earned.
         let isUndo = (data.results.first { $0.habitID == habit && $0.memberID == member && $0.day == day }?.status ?? .none) != .none
+        // "Going to bed" after the phone was already used past the limit tonight: say so first; the person may still tap.
+        if !confirmed, !isUndo, sleepAlreadyFailedTonight(habit) { sleepTapWarning = habit; return }
         let shared = member == AppData.meID ? sharedStreak(linkedTo: habit) : nil
         let sharedBefore = shared.map(sharedStatus)
         commit { d in

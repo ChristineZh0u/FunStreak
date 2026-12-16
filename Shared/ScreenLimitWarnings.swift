@@ -44,6 +44,25 @@ enum ScreenLimitWarnings {
         var litDays: [LocalDay]? = nil
         /// Sleep habits: the morning note, when the night is over.
         var result: Result? = nil
+        /// Sleep habits: the notes for a night "Going to bed" was not tapped yet (no fire to put out, but the night still
+        /// fails). Nil in configs from before build 153: then nothing is posted before the tap, as before.
+        var unlit: Texts? = nil
+    }
+
+    struct Texts: Codable, Equatable {
+        var warnTitle: String
+        var warnBody: String
+        var overTitle: String
+        var overBody: String
+    }
+
+    /// The title and body for a note: the fire texts once "Going to bed" was tapped (or for a limit habit), else the
+    /// not-tapped-yet texts.
+    static func text(_ kind: Kind, day: LocalDay, config c: Config) -> (title: String, body: String) {
+        if let lit = c.litDays, !lit.contains(day), let u = c.unlit {
+            return kind == .warn ? (u.warnTitle, u.warnBody) : (u.overTitle, u.overBody)
+        }
+        return kind == .warn ? (c.warnTitle, c.warnBody) : (c.overTitle, c.overBody)
     }
 
     /// The morning note for a sleep night (texts in the app's language; reasons stay on this phone).
@@ -71,7 +90,8 @@ enum ScreenLimitWarnings {
     /// once the limit was already reached that day.
     static func shouldPost(_ kind: Kind, day: LocalDay, config: Config?, alreadyPosted: Set<String>, overDay: Bool) -> Bool {
         guard let c = config, c.enabled, !c.quietDays.contains(day) else { return false }
-        if let lit = c.litDays, !lit.contains(day) { return false }                       // never lit: no fire to warn about or kill
+        // Not tapped yet: only with the not-tapped texts (build 153 on); the night fails all the same, so it is said.
+        if let lit = c.litDays, !lit.contains(day), c.unlit == nil { return false }
         if alreadyPosted.contains(postedKey(kind, day)) { return false }
         if kind == .warn && overDay { return false }
         return true

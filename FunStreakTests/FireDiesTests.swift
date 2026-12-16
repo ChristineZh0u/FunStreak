@@ -75,6 +75,25 @@ final class FireDiesTests: XCTestCase {
         XCTAssertFalse(ScreenLimitWarnings.shouldPost(.over, day: d(9), config: config(enabled: false, lit: [d(9)]), alreadyPosted: [], overDay: false))
     }
 
+    /// Build 153: before "Going to bed" the notes still come (the night fails all the same), with their own words, once a night,
+    /// never on a break or non-due night, never with the switch off.
+    func testNotTappedYetStillGetsItsOwnNotes() {
+        var c = config(lit: [d(9)])
+        c.unlit = .init(warnTitle: "uw", warnBody: "uwb", overTitle: "uo", overBody: "uob")
+        XCTAssertTrue(ScreenLimitWarnings.shouldPost(.warn, day: d(10), config: c, alreadyPosted: [], overDay: false))
+        XCTAssertTrue(ScreenLimitWarnings.shouldPost(.over, day: d(10), config: c, alreadyPosted: [], overDay: false))
+        XCTAssertEqual(ScreenLimitWarnings.text(.over, day: d(10), config: c).title, "uo", "not tapped: its own words")
+        XCTAssertEqual(ScreenLimitWarnings.text(.warn, day: d(10), config: c).body, "uwb")
+        XCTAssertEqual(ScreenLimitWarnings.text(.over, day: d(9), config: c).title, "o", "tapped: the fire words")
+        XCTAssertFalse(ScreenLimitWarnings.shouldPost(.over, day: d(10), config: c,
+                                                     alreadyPosted: [ScreenLimitWarnings.postedKey(.over, d(10))], overDay: false), "once a night")
+        var quiet = c; quiet.quietDays = [d(10)]
+        XCTAssertFalse(ScreenLimitWarnings.shouldPost(.over, day: d(10), config: quiet, alreadyPosted: [], overDay: false), "break or not due")
+        var off = c; off.enabled = false
+        XCTAssertFalse(ScreenLimitWarnings.shouldPost(.over, day: d(10), config: off, alreadyPosted: [], overDay: false), "switch off")
+        XCTAssertEqual(ScreenLimitWarnings.text(.over, day: d(10), config: config(lit: nil)).title, "o", "a limit habit is always lit")
+    }
+
     func testTheMorningNote() {
         let c = config(lit: [d(9)])
         func note(_ night: LocalDay, failed: Bool = false, cfg: ScreenLimitWarnings.Config? = nil, posted: Set<String> = []) -> String? {

@@ -61,6 +61,27 @@ final class ScreenTimeArmTests: XCTestCase {
         XCTAssertTrue(ScreenTimeArm.text(.on(chosen: 2, limitMinutes: 10)).contains("10"))
     }
 
+    /// Build 153: "Going to bed" after the phone was already used past the limit tonight asks first; "Tap anyway" taps.
+    @MainActor func testGoingToBedAfterTheLimitAsksFirst() {
+        let nights = InMemoryNightStore()
+        let model = AppModel(repository: InMemoryRepository(), nightStore: nights, screenTime: NoScreenTime())
+        let h = model.addHabit(name: "Sleep", emoji: "😴", sleep: SleepSettings())
+        let tonight = model.dayKey(for: h.id)
+        XCTAssertFalse(model.sleepAlreadyFailedTonight(h.id))
+        nights.markFailed(tonight.start(in: model.timeZone), habit: h.id)
+        XCTAssertTrue(model.sleepAlreadyFailedTonight(h.id))
+        model.toggleToday(habit: h.id)
+        XCTAssertEqual(model.sleepTapWarning, h.id, "asks first")
+        XCTAssertFalse(model.isCheckedInToday(habit: h.id), "no tap yet")
+        model.toggleToday(habit: h.id, confirmed: true)
+        XCTAssertTrue(model.data.results.contains { $0.habitID == h.id && $0.day == tonight && $0.status != .none }, "Tap anyway taps")
+        // The extension's config has the not-tapped-yet words.
+        AppModel.writesExtensionConfig = true
+        defer { AppModel.writesExtensionConfig = false; ScreenLimitWarnings.remove(habit: h.id) }
+        model.writeLimitWarningConfigs()
+        XCTAssertNotNil(ScreenLimitWarnings.load(habit: h.id)?.unlit)
+    }
+
     /// "Going to bed" lights the fire for the extension in the same change, not after a delayed refresh the locked phone never ran.
     @MainActor func testGoingToBedLightsTheFireForTheExtensionAtOnce() {
         AppModel.writesExtensionConfig = true

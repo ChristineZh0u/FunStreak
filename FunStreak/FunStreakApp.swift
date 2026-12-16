@@ -92,6 +92,14 @@ struct RootView: View {
             Button(tr("Send report")) { model.joinError = nil; model.showDebugReport = true }
             Button(tr("OK"), role: .cancel) { model.joinError = nil }
         } message: { Text(verbatim: model.joinError ?? "") }
+        .alert(tr("Phone already used past the limit tonight"),
+               isPresented: Binding(get: { model.sleepTapWarning != nil }, set: { if !$0 { model.sleepTapWarning = nil } })) {
+            Button(tr("Tap anyway")) {
+                if let h = model.sleepTapWarning { model.toggleToday(habit: h, confirmed: true) }
+                model.sleepTapWarning = nil
+            }
+            Button(tr("Cancel"), role: .cancel) { model.sleepTapWarning = nil }
+        } message: { Text(tr("So tonight won't count. You can still tap Going to bed.")) }
 
         .sheet(isPresented: Binding(get: { model.showDebugReport && model.pendingPublicJoin == nil }, set: { model.showDebugReport = $0 })) {
             DebugReportSheet().environmentObject(model)

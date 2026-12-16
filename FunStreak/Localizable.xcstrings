@@ -14047,6 +14047,118 @@
           }
         }
       }
+    },
+    "Almost at your sleep limit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Almost at your sleep limit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "睡眠限额快到了"
+          }
+        }
+      }
+    },
+    "Phone use after bedtime is almost at your limit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone use after bedtime is almost at your limit."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "睡觉后的手机使用快到限额了。"
+          }
+        }
+      }
+    },
+    "Phone used past your sleep limit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone used past your sleep limit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机使用已超过睡眠限额"
+          }
+        }
+      }
+    },
+    "Tonight will not count." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tonight will not count."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今晚不会算数。"
+          }
+        }
+      }
+    },
+    "Phone already used past the limit tonight" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone already used past the limit tonight"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今晚手机使用已经超过限额"
+          }
+        }
+      }
+    },
+    "So tonight won't count. You can still tap Going to bed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So tonight won't count. You can still tap Going to bed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所以今晚不会算数。你仍然可以点“去睡觉”。"
+          }
+        }
+      }
+    },
+    "Tap anyway" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap anyway"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仍然点"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

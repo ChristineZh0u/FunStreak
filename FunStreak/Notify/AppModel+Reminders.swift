@@ -98,6 +98,11 @@ extension AppModel {
                 config.litDays = (-2...1).map { today.adding($0) }.filter { d in
                     (data.results.first { $0.habitID == h.id && $0.memberID == AppData.meID && $0.day == d }?.status ?? .none) != .none
                 }
+                config.unlit = ScreenLimitWarnings.Texts(
+                    warnTitle: tr("Almost at your sleep limit"),
+                    warnBody: tr("Phone use after bedtime is almost at your limit."),
+                    overTitle: tr("Phone used past your sleep limit"),
+                    overBody: tr("Tonight will not count."))
                 config.result = ScreenLimitWarnings.Result(
                     countedTitle: tr("Last night counted 🔥"),
                     countedBody: tr("Streak \(String(streak + 1)) 🔥"),

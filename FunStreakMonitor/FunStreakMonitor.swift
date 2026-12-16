@@ -86,8 +86,8 @@ class FunStreakMonitor: DeviceActivityMonitor {
         guard ScreenLimitWarnings.shouldPost(kind, day: day, config: config, alreadyPosted: ScreenLimitWarnings.posted(habit: habit), overDay: over),
               let c = config else { return }
         ScreenLimitWarnings.markPosted(kind, day: day, habit: habit)
-        post(title: kind == .warn ? c.warnTitle : c.overTitle, body: kind == .warn ? c.warnBody : c.overBody,
-             id: "fire-\(kind.rawValue)-\(habit.uuidString)-\(day)")
+        let t = ScreenLimitWarnings.text(kind, day: day, config: c)
+        post(title: t.title, body: t.body, id: "fire-\(kind.rawValue)-\(habit.uuidString)-\(day)")
     }
 
     private func post(title: String, body: String, id: String) {
