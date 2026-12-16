@@ -20,6 +20,8 @@ struct FeedItem: Identifiable, Hashable {
     var personal: PersonalPost? = nil
     /// The real time of the event when the data carries one (a join: the roster's `joinedAt`). Never changes after the fact.
     var at: Date? = nil
+    /// The person's habit behind a check-in (theirs, from their member record): the same habit in two groups is one event.
+    var habitID: UUID? = nil
 
     /// Order inside one day (finding 20): milestones and bests, then joins, then check-ins with a photo, then the rest.
     var rank: Int {
@@ -125,10 +127,12 @@ enum FeedBuilder {
             if pub.joinState == .ended, let end = s.endedDay, end.adding(window) < input.today { continue }
             let unit = TodayViewModel.Unit(s.goal.schedule.period)
             let photos = input.photos[s.id] ?? []
-            func add(_ kind: FeedItem.Kind, user: UserID?, stint: Int, day: LocalDay, n: Int, name: String, isMe: Bool, at: Date? = nil) {
+            func add(_ kind: FeedItem.Kind, user: UserID?, stint: Int, day: LocalDay, n: Int, name: String, isMe: Bool, at: Date? = nil,
+                     habit: UUID? = nil) {
                 guard day >= from, day <= to, user.map({ !input.hidden.contains($0) }) ?? true else { return }
                 var item = FeedItem(id: FeedKey.make(s.id, kind, user: user, stint: stint, day: day, n: n, unit: unit), kind: kind,
                                     streakID: s.id, userID: user, name: name, day: day, n: n, unit: unit, isMe: isMe, at: at)
+                item.habitID = habit
                 if kind == .checkin, let user { item.photo = photos.last { $0.userID == user && $0.day == day } }
                 out.append(item)
             }
@@ -140,7 +144,7 @@ enum FeedBuilder {
                 let name = isMe ? input.meName : m.name
                 for r in input.results where r.memberID == m.memberID && r.habitID == m.habitID && r.isSuccess
                     && r.day >= m.joinDay && (m.leftDay.map { r.day <= $0 } ?? true) {
-                    add(.checkin, user: user, stint: stint, day: r.day, n: 0, name: name, isMe: isMe)
+                    add(.checkin, user: user, stint: stint, day: r.day, n: 0, name: name, isMe: isMe, habit: m.habitID)
                 }
                 // Personal milestones and bests: my marks from this phone, others' from their member record.
                 let marks = isMe ? input.myMarks[s.id] : s.feedMarks[user]

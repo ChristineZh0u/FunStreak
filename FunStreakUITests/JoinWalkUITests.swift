@@ -82,4 +82,20 @@ final class JoinWalkUITests: XCTestCase {
         XCTAssertTrue(existing.isSelected, "switching to an existing habit works")
         XCTAssertFalse(newHabit.isSelected)
     }
+
+    /// A habit with another schedule (weekly Gym for a daily group) is shown, not pickable, with the reason.
+    func testAHabitWithAnotherScheduleIsShownAsNotPickable() {
+        dismissSystemAlerts()
+        let app = XCUIApplication()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "campfire", "-joinDemo", "ok"]
+        app.launch()
+        closeAppleAlert()
+        XCTAssertTrue(app.buttons["join-new-habit"].waitForExistence(timeout: 20), "the join sheet")
+        let blocked = app.descendants(matching: .any)["join-incompatible"].firstMatch
+        for _ in 0..<3 where !blocked.exists { app.swipeUp() }
+        XCTAssertTrue(blocked.waitForExistence(timeout: 5), "the weekly habit is listed as not pickable")
+        XCTAssertTrue(blocked.label.contains("different schedule"))
+        XCTAssertTrue(app.buttons["join-new-habit"].isSelected, "A new habit stays the default")
+        shot("join-blocked-schedule")
+    }
 }

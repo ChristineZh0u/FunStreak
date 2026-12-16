@@ -66,6 +66,14 @@ extension AppModel {
         data.sharedStreaks.first { s in s.members.contains { $0.memberID == AppData.meID && $0.habitID == habit && $0.leftDay == nil } }
     }
 
+    /// Every group this habit counts for (one habit may feed several groups; each group judges its own majority from the same
+    /// day results, docs/MULTI_GROUP_HABIT_PLAN.md). Ended groups are left out.
+    func sharedStreaks(linkedTo habit: Habit.ID) -> [SharedStreak] {
+        data.sharedStreaks.filter { s in
+            s.endedDay == nil && s.members.contains { $0.memberID == AppData.meID && $0.habitID == habit && $0.leftDay == nil }
+        }
+    }
+
     /// Makes a shared streak from one of my habits: the goal copies its name, emoji and schedule. I am the creator.
     /// Starts at 0 whatever my personal streak is. Returns nil when the habit cannot be shared or is already linked.
     @discardableResult
@@ -145,7 +153,7 @@ extension AppModel {
     /// My habit for this shared streak was deleted (or I want another): link a compatible one instead.
     func relinkSharedStreak(_ id: UUID, habit: Habit.ID) {
         guard let s = sharedStreak(id), let h = self.habit(habit), SharedStreakPeriods.isCompatible(h, s.goal),
-              sharedStreak(linkedTo: habit) == nil else { return }
+              !sharedStreaks(linkedTo: habit).contains(where: { $0.id == id }) else { return }
         commit { d in
             guard let i = d.sharedStreaks.firstIndex(where: { $0.id == id }),
                   let m = d.sharedStreaks[i].members.lastIndex(where: { $0.memberID == AppData.meID && $0.leftDay == nil }) else { return }

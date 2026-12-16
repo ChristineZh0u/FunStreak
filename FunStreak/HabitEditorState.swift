@@ -44,12 +44,13 @@ final class HabitEditorState: ObservableObject {
     func save(into model: AppModel) -> Bool {
         // A habit in a shared streak must keep matching it: it cannot become a Screen Time limit habit or change schedule.
         // Sleep on or off is fine (each member keeps their own bedtime).
-        if let linked = model.sharedStreak(linkedTo: habitID) {
+        let linkedAll = model.sharedStreaks(linkedTo: habitID)
+        if !linkedAll.isEmpty {
             if limitOn { problem = tr("This habit is in a shared streak, so it can't be a Screen Time limit habit."); return false }
             // Only a schedule the person changed is checked: an old link that never matched exactly must not lock the
-            // habit (its own bedtime and wake time are always editable).
+            // habit (its own bedtime and wake time are always editable). Every group it counts for must still match.
             let probe = Habit(id: habitID, name: name, emoji: emoji, schedule: schedule)
-            if schedule != model.habit(habitID)?.schedule, !SharedStreakPeriods.isCompatible(probe, linked.goal) {
+            if schedule != model.habit(habitID)?.schedule, linkedAll.contains(where: { !SharedStreakPeriods.isCompatible(probe, $0.goal) }) {
                 problem = tr("This habit is in a shared streak, so its schedule must stay the same as the streak's."); return false
             }
         }

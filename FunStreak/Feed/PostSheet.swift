@@ -68,6 +68,12 @@ struct PostSheet: View {
     @State private var failed = false
     @State private var savedLocal = false
     @State private var name = ""
+    /// The groups this post goes to (a habit in several groups): all on the first time, remembered per habit.
+    @State private var postTo: Set<UUID> = []
+    private var myHabit: Habit.ID? {
+        model.sharedStreak(streakID)?.members.last { $0.memberID == AppData.meID && $0.leftDay == nil }?.habitID
+    }
+    private var groups: [SharedStreak] { myHabit.map { model.sharedStreaks(linkedTo: $0) } ?? [] }
 
     /// A streak that was never invited to goes public with its first post, which needs a name other people can see.
     private var needsName: Bool { !isPersonal && !model.nameReady && (model.sharedStreak(streakID).map(model.isLocalOnly) ?? false) }
@@ -107,6 +113,18 @@ struct PostSheet: View {
                     }
                     .disabled(working)
                     if needsName { NameField(name: $name) }
+                    if !isPersonal, groups.count >= 2 {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(tr("Post to")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                            ForEach(groups) { g in
+                                Toggle(isOn: Binding(get: { postTo.contains(g.id) },
+                                                     set: { on in if on { postTo.insert(g.id) } else if postTo.count > 1 { postTo.remove(g.id) } })) {
+                                    Text(verbatim: "\(g.goal.emoji) \(g.goal.name)").foregroundStyle(Theme.text)
+                                }
+                                .accessibilityIdentifier("post-to-\(g.goal.name)")
+                            }
+                        }
+                    }
                     VStack(alignment: .leading, spacing: 4) {
                         TextField(tr("A few words about today (optional)"), text: $caption, axis: .vertical)
                             .lineLimit(1...4)
@@ -150,6 +168,13 @@ struct PostSheet: View {
             .background(Theme.page.ignoresSafeArea())
         }
         .presentationDetents([.large])
+        .onAppear {
+            guard !isPersonal else { return }
+            let off = Set((UserDefaults.standard.stringArray(forKey: PostTargets.key(myHabit)) ?? []).compactMap(UUID.init))
+            let all = Set(groups.map(\.id))
+            postTo = all.subtracting(off).isEmpty ? all : all.subtracting(off)
+            if postTo.isEmpty { postTo = [streakID] }
+        }
         .onChange(of: item) { _, new in
             guard let new else { return }
             Task {
@@ -195,7 +220,20 @@ struct PostSheet: View {
         Task {
             let r: AppModel.PostResult
             if case .personal(let habit) = target { r = await model.postPersonal(habit: habit, image: imageData, caption: caption) }
-            else { r = await model.post(streakID, image: imageData, caption: caption) }
+            else {
+                // One check-in, one post: each chosen group gets its own sealed copy. The first problem is the one shown.
+                let ids = groups.count >= 2 ? groups.map(\.id).filter { postTo.contains($0) } : [streakID]
+                if groups.count >= 2 {
+                    let off = groups.map(\.id).filter { !postTo.contains($0) }.map(\.uuidString)
+                    UserDefaults.standard.set(off, forKey: PostTargets.key(myHabit))
+                }
+                var result = AppModel.PostResult.posted
+                for id in ids {
+                    let one = await model.post(id, image: imageData, caption: caption)
+                    if one != .posted, result == .posted { result = one }
+                }
+                r = result
+            }
             working = false
             UIAccessibility.post(notification: .announcement, argument: r == .posted || r == .savedOnPhone ? tr("Done") : tr("Could not send"))
             switch r {
@@ -264,4 +302,9 @@ struct CaptionView: View {
         Button { reporting = true } label: { Label(tr("Report note"), systemImage: "exclamationmark.bubble") }
         Button(role: .destructive) { confirmHide = true } label: { Label(tr("Hide \(item.name)"), systemImage: "eye.slash") }
     }
+}
+
+/// Which groups a habit's posts go to, remembered on this iPhone (the ones switched off; a new group starts on).
+enum PostTargets {
+    static func key(_ habit: Habit.ID?) -> String { "postToOff.\(habit?.uuidString ?? "-")" }
 }

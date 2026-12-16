@@ -320,6 +320,14 @@ final class SharedStreakUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Drink water"].waitForExistence(timeout: 5) || app.staticTexts["Read 20 pages"].exists, "a personal habit")
         XCTAssertTrue(app.descendants(matching: .any)["habit-group-badge"].firstMatch.waitForExistence(timeout: 5), "a group habit has its badge")
         shot("all-my-habits")
+        // One habit in two groups: its page lists both with members, completed and the group streak, and the one-line rule.
+        let bed = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Bed by 11'")).firstMatch
+        XCTAssertTrue(bed.tapUntil { app.descendants(matching: .any)["in-groups"].exists }, "the habit page has no In groups")
+        let rows = app.descendants(matching: .any)["in-groups"]
+        XCTAssertTrue(rows.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Work Friends'")).firstMatch.exists
+                      || app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Work Friends'")).firstMatch.exists, "the second group")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'counts for each group'")).firstMatch.exists, "the one-line rule")
+        shot("habit-in-groups")
     }
 
     private func shot(_ name: String) {

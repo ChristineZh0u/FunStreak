@@ -110,6 +110,8 @@ struct PublicJoinSheet: View {
     private var nameOK: Bool { model.nameReady || NameRule.check(name) != nil }
 
     private var compatible: [Habit] { model.data.habits.filter { SharedStreakPeriods.isCompatible($0, pending.goal) } }
+    /// My habits that cannot count here (another schedule; limit habits stay personal): shown, not pickable, with the reason.
+    private var other: [Habit] { model.data.habits.filter { $0.screenLimit == nil && !SharedStreakPeriods.isCompatible($0, pending.goal) } }
 
     var body: some View {
         NavigationStack {
@@ -129,20 +131,31 @@ struct PublicJoinSheet: View {
                 }
                 Section(tr("Count my check-ins from")) {
                     ForEach(compatible) { h in
-                        // One habit counts for one group: a habit already in a group is shown, but cannot be picked.
-                        let taken = model.joinLinkProblem(habit: h.id)
+                        // A habit already in another group may count here too: one check-in counts for each group.
+                        let groups = model.sharedStreaks(linkedTo: h.id).map(\.goal.name)
                         Button { choice = h.id; makeNew = false } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack {
-                                    Text(verbatim: "\(h.emoji) \(h.name)").foregroundStyle(taken == nil ? Theme.text : Theme.textSecondary)
+                                    Text(verbatim: "\(h.emoji) \(h.name)").foregroundStyle(Theme.text)
                                     Spacer()
                                     if !makeNew && choice == h.id { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
                                 }
-                                if let taken { Text(verbatim: taken).font(.caption).foregroundStyle(Theme.textSecondary) }
+                                if !groups.isEmpty {
+                                    Text(tr("Also in \(ListFormatter.localizedString(byJoining: groups)). One check-in counts for each."))
+                                        .font(.caption).foregroundStyle(Theme.textSecondary)
+                                }
                             }
                         }
-                        .disabled(taken != nil)
                         .accessibilityAddTraits(!makeNew && choice == h.id ? .isSelected : [])
+                    }
+                    ForEach(other) { h in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: "\(h.emoji) \(h.name)").foregroundStyle(Theme.textSecondary)
+                            Text(tr("This habit has a different schedule. Make a new habit for this group.")).font(.caption)
+                                .foregroundStyle(Theme.textSecondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("join-incompatible")
                     }
                     Button { makeNew = true } label: {
                         HStack {
@@ -193,8 +206,7 @@ struct PublicJoinSheet: View {
             .onAppear {
                 model.joinError = nil
                 // "A new habit" is chosen every time; the best matching habit is kept ready for one tap.
-                choice = SharedStreakPeriods.defaultLink(habits: model.data.habits.filter { model.joinLinkProblem(habit: $0.id) == nil },
-                                                         goal: pending.goal)?.id
+                choice = SharedStreakPeriods.defaultLink(habits: model.data.habits, goal: pending.goal)?.id
                 makeNew = true
             }
         }

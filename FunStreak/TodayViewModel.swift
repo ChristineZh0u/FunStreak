@@ -560,10 +560,14 @@ extension TodayViewModel {
     /// One card per running group I am in, in the order of my habits.
     var groupCards: [GroupCard] {
         let me = model.myMemberID()
-        return model.todayHabits.compactMap { h -> GroupCard? in
-            guard let s = model.todaySharedStreaks.first(where: { s in
+        return model.todayHabits.flatMap { h -> [GroupCard] in
+            model.todaySharedStreaks.filter { s in
                 s.endedDay == nil && s.members.contains { $0.memberID == me && $0.habitID == h.id && $0.leftDay == nil }
-            }) else { return nil }
+            }.map { s in groupCard(s, habit: h) }
+        }
+    }
+
+    private func groupCard(_ s: SharedStreak, habit h: Habit) -> GroupCard {
             let st = model.sharedStatus(s)
             let shared = Self.sharedCard(s, st, streaks: model.memberStreaks(s), now: model.todayNow)
             var weekly = false
@@ -572,7 +576,6 @@ extension TodayViewModel {
             return GroupCard(shared: shared, habit: groupHabitCard(h), members: shared.lines.count,
                              status: GroupStatus.make(state: shared.state, tally: shared.tally, now: model.todayNow, deadline: deadline),
                              weekly: weekly)
-        }
     }
 
     /// "3 groups · Daily streaks together".

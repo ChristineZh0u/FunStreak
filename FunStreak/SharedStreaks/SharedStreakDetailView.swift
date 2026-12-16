@@ -129,7 +129,7 @@ struct SharedStreakDetailView: View {
                 if model.isMyHabitMissing(s) {
                     block(tr("Your habit")) {
                         Text(tr("Your habit for this was deleted. Link another one or leave.")).foregroundStyle(Theme.warn)
-                        let options = model.data.habits.filter { SharedStreakPeriods.isCompatible($0, s.goal) && model.sharedStreak(linkedTo: $0.id) == nil }
+                        let options = model.data.habits.filter { SharedStreakPeriods.isCompatible($0, s.goal) }
                         ForEach(options) { h in
                             Button(tr("Link \(h.name)")) { model.relinkSharedStreak(streakID, habit: h.id) }.buttonStyle(.campfireSecondary)
                         }

@@ -6303,22 +6303,6 @@
         }
       }
     },
-    "It is in a shared streak. The streak stays, and you can link another habit or leave." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It is in a shared streak. The streak stays, and you can link another habit or leave."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它在共享打卡里。共享打卡会保留，你可以换一个习惯，或者退出。"
-          }
-        }
-      }
-    },
     "Join" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -14160,22 +14144,6 @@
         }
       }
     },
-    "This habit is already in “%@”. Make a new habit for this group." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This habit is already in “%@”. Make a new habit for this group."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个习惯已经在“%@”里了。请为这个小组新建一个习惯。"
-          }
-        }
-      }
-    },
     "All my habits" : {
       "localizations" : {
         "en" : {
@@ -14220,6 +14188,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "个人习惯和小组习惯都在这里。点一个可以编辑、安排休息或删除。"
+          }
+        }
+      }
+    },
+    "This habit has a different schedule. Make a new habit for this group." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This habit has a different schedule. Make a new habit for this group."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个习惯的日程不同。请为这个小组新建一个习惯。"
+          }
+        }
+      }
+    },
+    "Also in %@. One check-in counts for each." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also in %@. One check-in counts for each."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "也在%@里。一次打卡对每个小组都算。"
+          }
+        }
+      }
+    },
+    "%@ members, %@ completed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ members, %@ completed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 位成员，%@ 人已完成"
+          }
+        }
+      }
+    },
+    "Your one check-in counts for each group. Each group checks on its own whether more than half of its people checked in." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your one check-in counts for each group. Each group checks on its own whether more than half of its people checked in."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的一次打卡对每个小组都算。每个小组各自判断是否有超过一半的人打了卡。"
+          }
+        }
+      }
+    },
+    "In groups" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In groups"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所在小组"
+          }
+        }
+      }
+    },
+    "It is in %@. You stop counting there, so your friends' group streaks are affected. The groups stay, and you can link another habit or leave." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is in %@. You stop counting there, so your friends' group streaks are affected. The groups stay, and you can link another habit or leave."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它在%@里。删除后你在那里不再计数，朋友们的小组连续记录会受影响。小组会保留，你可以关联另一个习惯或退出。"
+          }
+        }
+      }
+    },
+    "Post to" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post to"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发到"
           }
         }
       }

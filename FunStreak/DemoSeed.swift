@@ -126,8 +126,11 @@ enum DemoSeed {
                                                 agreementKey: Data(count: 32), state: .approved, joinedAt: Date().addingTimeInterval(-86400),
                                                 joinDay: workoutLeo.joinDay, timeZoneID: tz.identifier))
 
+        // One habit in two groups (docs/MULTI_GROUP_HABIT_PLAN.md): "Bed by 11" also counts for "Work Friends".
+        let workFriends = streak("Work Friends", emoji: "🌙", mine: sleep, days: ["_mia": [1, 2, 3], "_lena": [1, 2]],
+                                 status: .passed, settled: true, startDay: today.adding(-4), only: ["_mia", "_lena"])
         var data = AppData(habits: [read, sleep, water, gym], groups: [], results: results)
-        data.sharedStreaks = [readTogether, sleepTogether, workout]
+        data.sharedStreaks = [readTogether, sleepTogether, workFriends, workout]
         data.exceptions = exceptions
         data.savesInitialized = true
         data.photoRulesAccepted = true

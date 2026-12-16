@@ -6,7 +6,15 @@ import XCTest
 final class PublicStreakAppTests: XCTestCase {
     private var now = Date(timeIntervalSince1970: 1_800_000_000)
     private var db: InMemoryPublicDB!
-    override func setUp() { db = InMemoryPublicDB(now: { self.now }) }
+    private var savedName: String?
+    /// Inviting and joining need a display name. It lives in UserDefaults, which the simulator shares with UI-test runs (the
+    /// debug join demo clears it), so each test sets its own and puts the old one back.
+    override func setUp() {
+        db = InMemoryPublicDB(now: { self.now })
+        savedName = UserDefaults.standard.string(forKey: "displayName")
+        UserDefaults.standard.set("Sam", forKey: "displayName")
+    }
+    override func tearDown() { UserDefaults.standard.set(savedName, forKey: "displayName") }
 
     private func model(_ user: UserID?, habits: [Habit] = []) -> AppModel {
         let repo = InMemoryRepository()

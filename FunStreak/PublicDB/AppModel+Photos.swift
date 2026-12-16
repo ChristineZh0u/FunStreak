@@ -108,7 +108,7 @@ extension AppModel {
 
     /// Does today's check-in on this habit carry a photo or a note? (Taking it back would delete them.)
     func hasPostToday(_ habit: Habit.ID) -> Bool {
-        if let s = sharedStreak(linkedTo: habit), todayPost(s, user: s.pub?.myUserID) != nil { return true }
+        if sharedStreaks(linkedTo: habit).contains(where: { todayPost($0, user: $0.pub?.myUserID) != nil }) { return true }
         return todayPersonal(habit) != nil
     }
 

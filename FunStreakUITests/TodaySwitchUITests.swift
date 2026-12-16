@@ -39,7 +39,7 @@ final class TodaySwitchUITests: XCTestCase {
             app.launch()
             XCTAssertTrue(app.staticTexts["My Groups"].waitForExistence(timeout: 10))
             shot(mode == "lit" ? "fire-lit" : "fire-dying-playing")
-            let state = app.staticTexts["group-card-state"]
+            let state = app.staticTexts.matching(identifier: "group-card-state").firstMatch   // one sleep habit, two group cards
             for _ in 0..<5 where !state.exists || !state.isHittable { app.swipeUp() }
             XCTAssertTrue(state.waitForExistence(timeout: 5), "no state line on the sleep card")
             XCTAssertTrue(state.label.contains(mode == "lit" ? "Goodnight" : "Phone used after bedtime. Last night did not count."), state.label)
