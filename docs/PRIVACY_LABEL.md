@@ -89,23 +89,57 @@ a user-initiated, user-reviewed e-mail as not "collected" (Apple's definition ex
 that is not stored by the app). The safe choice is to declare it. The user must confirm in App Store Connect.
 
 
-## Release 0.1: the label to enter (everything in one release)
+## Release 0.1: the label to enter (everything in one release; re-checked for build 149, 2026-12-15)
 
-Version 0.1 ships Shared Streaks, photos, the Feed (likes, comments), Save to Photos (your own photos only), join notifications and the debug report.
+Version 0.1 ships group streaks (public database, sealed), photos, notes, the Feed (likes, comments), Save to Photos (your own
+photos only), join notifications, nudges, avatars, sleep habits (also in groups), the Screen Time limit habit (personal only),
+fire notifications, Send feedback and Send debug report.
 **Enter these in App Store Connect > App Privacy** (all: not linked to the user, not used for tracking):
 
 | Data type | Purpose | Why |
 |---|---|---|
 | User Content > **Photos or Videos** | App Functionality | photos on a check-in (sealed; we cannot read them) |
-| User Content > **Other User Content** | App Functionality | comments (sealed; we cannot read them) |
-| Diagnostics > **Other Diagnostic Data** | App Functionality | Settings > Send debug report (text the person reads and sends) |
-| User Content > **Customer Support** | App Functionality | Settings > Send feedback: an e-mail the person writes and sends; only what they type, plus app version, iOS version, phone model and language if they turn that switch on. No habit names, member names, ids or photos. Not linked, not tracking. Same caution as the debug report: declare it (the user confirms in App Store Connect). |
+| User Content > **Other User Content** | App Functionality | notes and comments (sealed; we cannot read them) |
+| User Content > **Customer Support** | App Functionality | Settings > Send feedback: an email the person writes and sends; only what they type, plus app version, iOS version, phone model and language if they turn that switch on |
+| Diagnostics > **Other Diagnostic Data** | App Functionality | Send debug report (Settings, or from a failed join): text the person reads, then sends by email, copies or shares |
 
-- **Screen Time (Family Controls) does not change the label.** The sleep check uses Apple's DeviceActivity on the phone.
-  The app and its extension only learn "phone used past the limit" and "night ended" for a habit; Apple's picker gives
-  opaque tokens, so the app never sees which apps, sites or how long. Nothing is sent anywhere (not to iCloud, not to us).
-  Not collected. The extension's `PrivacyInfo.xcprivacy` declares no collected data and UserDefaults reason 1C8F.1 (App Group).
-- **Does not change the label:** likes (not text), Save to Photos for your own photos only (the photo goes to the person's own library; add-only permission), join notifications (the alert text is fixed and carries nothing from the record; Apple holds the device token, the app never sees it), photo retention.
-- `PrivacyInfo.xcprivacy` now declares the same three types (`NSPrivacyCollectedDataTypePhotosorVideos`, `NSPrivacyCollectedDataTypeOtherUserContent`, `NSPrivacyCollectedDataTypeOtherDiagnosticData`), not linked, no tracking, App Functionality.
+`PrivacyInfo.xcprivacy` (app) declares the same four types. The extension's `FunStreakMonitor/PrivacyInfo.xcprivacy` declares no
+collected data and UserDefaults reason 1C8F.1 (App Group).
+
+### New in builds 141 to 149: what goes into the group record
+
+All of it sits inside the sealed box (ChaChaPoly, keys only the members hold). The server and we see only random tags, record
+names, the creator's opaque iCloud ID, sizes and times, as before. No new record type or field.
+
+| New data | Where (sealed payload) | Who can read it | Label |
+|---|---|---|---|
+| Avatar id (a number 1 to 30 for a built-in animal picture) | `MemberPayload.avatar` | people in that group | not collected |
+| Own target per period and when it changed | `MemberPayload.target` | people in that group | not collected |
+| Current and best streak number, milestone marks | `MemberPayload.feed` | people in that group | not collected |
+| Nudge: the friend's opaque user ID and the day | `ReactionsPayload.nudges` | people in that group | not collected |
+| Sleep habit result in a group: the day and "counted / not counted" (`passed` / `failed`) | `MemberPayload.results` | people in that group | not collected |
+
+- **There is no separate "violation" flag in the group record.** A group sees only whether a member's day counted, the same as for
+  any habit. Why the fire went out (phone used after bedtime, over the limit, no bedtime tap) is kept on the phone only
+  (`FireViolations` in the App Group) and shown only to that person.
+- **Screen Time usage stays on the device.** Apple's DeviceActivity extension (`FunStreakMonitor`) tells the app only "limit reached"
+  or "used after bedtime" for a habit. Apple's picker gives opaque tokens, so no app names, site names or minutes are ever known
+  to the app, and none leave the phone (not to iCloud, not to the group, not to us). The extension never uses the network.
+- **The Screen Time limit habit cannot be in a group**, so its result is never shared at all.
+- Fire, bedtime and limit notifications are local notifications made on the phone. Nudge and activity notifications are made on
+  the receiving phone from records it already opened. Nothing extra is sent.
+- The debug report now also lists the push-subscription status per kind ("joinRequest: ok" or an error code). No content, names or IDs.
+
+### Do the App Privacy answers change for build 149?
+
+**No.** The four types above stay the same. Avatars, targets, streak numbers, nudges and group sleep results are sealed group data
+we cannot read, so Apple's definition of "collected" does not apply (same reasoning as the rest of the group data since Plan B).
+Screen Time data never leaves the phone. Only the privacy policy page text needs new sentences (avatar, nudge, Screen Time,
+debug report push lines); see `funstreak-store/SUBMIT_STEPS.md` step 2.
+UNVERIFIED, as before: whether App Review treats the opaque creator ID as "User ID". If asked, answer "User ID, App Functionality,
+not linked, no tracking".
+
+- **Does not change the label:** likes (not text), Save to Photos for your own photos only (add-only permission), join notifications
+  (fixed text; Apple holds the device token), photo retention, the hidden-people list (own iCloud key-value storage), personal posts
+  (stay on the device).
 - Age rating: answer **Yes** to user-generated content. Keep the app out of the Kids category.
-- Policy page: the drafts in `funstreak-store/privacy-policy.draft.html` and `site/privacy.draft.html` cover photos, comments, retention, report and hide; add the debug report and notification sentences (also in those drafts).
