@@ -181,12 +181,15 @@ struct HabitDetailView: View {
             .navigationTitle(habit.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                Menu {
-                    Button(tr("Edit"), systemImage: "pencil") { editing = true }
-                    Button(tr("Plan a break"), systemImage: "calendar.badge.clock") { planningBreak = true }
-                    Button(tr("Delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }
-                } label: { Image(systemName: "ellipsis.circle") }
-                    .accessibilityIdentifier("habit-menu")
+                // The same "···" as the Feed and the group page; Delete in red at the bottom, and it asks first.
+                ToolbarItem(placement: .topBarTrailing) {
+                    MoreMenu(identifier: "habit-menu") {
+                        Button(tr("Edit"), systemImage: "pencil") { editing = true }
+                        Button(tr("Plan a break"), systemImage: "calendar.badge.clock") { planningBreak = true }
+                        Divider()
+                        Button(tr("Delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    }
+                }
             }
             .sheet(isPresented: $planningBreak) { PlanBreakSheet(habitID: habitID).environmentObject(model) }
             .navigationDestination(isPresented: $editing) { HabitEditor(habit: habit) }

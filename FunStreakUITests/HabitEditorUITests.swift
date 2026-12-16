@@ -189,12 +189,15 @@ final class SharedStreakUITests: XCTestCase {
         app.launch()
         let banner = app.buttons["needs-you"]
         XCTAssertTrue(banner.waitForExistence(timeout: 10))
+        let more = app.buttons["group-more"]
+        XCTAssertTrue(banner.tapUntil { more.exists }, "the detail did not open")
+        XCTAssertFalse(app.buttons["Delete shared streak"].exists, "Delete is not a button on the page")
         let delete = app.buttons["Delete shared streak"]
-        XCTAssertTrue(banner.tapUntil { app.staticTexts["group-streak"].exists || delete.exists }, "the detail did not open")
-        for _ in 0..<6 where !delete.isHittable { app.swipeUp() }
         let dialog = app.alerts["Delete \u{201C}Read\u{201D}?"]
+        XCTAssertTrue(more.tapUntil { delete.exists })
         XCTAssertTrue(delete.tapUntil { dialog.exists })
         XCTAssertTrue(dialog.buttons["No"].tapUntil { !dialog.exists })
+        XCTAssertTrue(more.tapUntil { delete.exists })
         XCTAssertTrue(delete.tapUntil { dialog.exists })
         XCTAssertTrue(dialog.buttons["Yes"].tapUntil { !dialog.exists })
         XCTAssertTrue(app.buttons["needs-you"].waitUntilGone(timeout: 10))
@@ -264,20 +267,48 @@ final class SharedStreakUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Reported photos are answered within 24 hours."].exists)
     }
 
-    /// The detail screen's last button scrolls fully clear of the floating tab bar.
-    func testTheLastDetailButtonClearsTheTabBar() throws {
+    /// Leave, End and Delete live behind "···" (More actions) on the group page; Leave asks first and No keeps the group.
+    /// Delete habit is behind the habit page's "···" too.
+    func testGroupActionsAreInTheMoreMenuAndLeaveAsksFirst() throws {
         app.terminate()
-        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "shared", "-todayMode", "groups"]
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "demo", "-todayMode", "groups"]
         app.launch()
-        let row = card("Read")
-        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
-        let actions = app.buttons.matching(NSPredicate(format: "label IN %@",
-                                                       ["Delete shared streak", "Leave shared streak", "End for everyone"]))
-        XCTAssertTrue(row.tapUntil { actions.firstMatch.exists }, "the detail did not open")
-        for _ in 0..<4 { app.swipeUp() }
-        let last = actions.allElementsBoundByIndex.max { $0.frame.maxY < $1.frame.maxY }!
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(tabBar.exists)
-        XCTAssertLessThanOrEqual(last.frame.maxY, tabBar.frame.minY, "the last button is under the tab bar")
+        let notNow = app.buttons["Not now"]
+        if notNow.waitForExistence(timeout: 4) { notNow.tap() }
+        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Bed by 11'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        let more = app.buttons["group-more"]
+        XCTAssertTrue(row.tapUntil { more.exists }, "the group page did not open")
+        XCTAssertEqual(more.label, "More actions")
+        for name in ["Leave shared streak", "End for everyone", "Delete shared streak"] {
+            XCTAssertFalse(app.buttons[name].exists, "\(name) is not a one-tap button on the page")
+        }
+        let leave = app.buttons["Leave shared streak"]
+        XCTAssertTrue(more.tapUntil { leave.exists }, "the menu did not open")
+        shot("group-more-menu")
+        let dialog = app.alerts["Leave \u{201C}Bed by 11\u{201D}?"]
+        XCTAssertTrue(leave.tapUntil { dialog.exists }, "Leave did not ask first")
+        XCTAssertTrue(dialog.buttons["No"].tapUntil { !dialog.exists })
+        XCTAssertTrue(app.staticTexts["group-streak"].waitForExistence(timeout: 5), "No keeps the group")
+        XCTAssertTrue(more.exists)
+
+        // The habit page: Delete is in its "···" menu, in red at the bottom.
+        app.terminate()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "demo", "-todayMode", "personal"]
+        app.launch()
+        if notNow.waitForExistence(timeout: 4) { notNow.tap() }
+        let habit = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Drink water' OR label BEGINSWITH 'Read'")).firstMatch
+        XCTAssertTrue(habit.waitForExistence(timeout: 10))
+        let menu = app.buttons["habit-menu"]
+        XCTAssertTrue(habit.tapUntil { menu.exists }, "the habit page did not open")
+        XCTAssertEqual(menu.label, "More actions")
+        XCTAssertTrue(menu.tapUntil { app.buttons["Delete"].exists })
+        shot("habit-more-menu")
+    }
+
+    private func shot(_ name: String) {
+        if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
+            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
+        }
     }
 }

@@ -13983,6 +13983,70 @@
           }
         }
       }
+    },
+    "Your own habit and streak stay. The others keep going, and one of them becomes the owner." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own habit and streak stay. The others keep going, and one of them becomes the owner."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你自己的习惯和连续记录会保留。其他人会继续，其中一人成为创建者。"
+          }
+        }
+      }
+    },
+    "Your own habit and streak stay. The others keep going without you." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own habit and streak stay. The others keep going without you."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你自己的习惯和连续记录会保留。其他人会继续，只是没有你。"
+          }
+        }
+      }
+    },
+    "The group streak stops for everyone, and nobody can check in to it. Everyone keeps their own habit and streak." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The group streak stops for everyone, and nobody can check in to it. Everyone keeps their own habit and streak."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小组连续记录对所有人停止，之后不能再打卡。每个人都保留自己的习惯和连续记录。"
+          }
+        }
+      }
+    },
+    "Only this phone forgets it. Your own habit and streak stay." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only this phone forgets it. Your own habit and streak stay."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有这台手机会删除它。你自己的习惯和连续记录会保留。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

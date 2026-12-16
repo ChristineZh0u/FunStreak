@@ -332,16 +332,6 @@ struct SharedStreakDetailView: View {
                         .disabled(inviting || model.sharingBusy)
                         .accessibilityIdentifier("shared-invite")
                 }
-                // The same rule as groups: Delete when alone, Leave (and End for the owner) with others, Remove from this
-                // phone once it ended. Every one asks Yes/No.
-                ForEach(model.sharedActions(s), id: \.self) { action in
-                    switch action {
-                    case .delete: Button(tr("Delete shared streak"), role: .destructive) { confirmDelete = true }.buttonStyle(.campfireDestructive)
-                    case .leave: Button(tr("Leave shared streak"), role: .destructive) { confirmLeave = true }.buttonStyle(.campfireDestructive)
-                    case .end: Button(tr("End for everyone"), role: .destructive) { confirmEnd = true }.buttonStyle(.campfireDestructive)
-                    case .removeFromPhone: Button(SharingTexts.forgetButton, role: .destructive) { confirmForget = true }.buttonStyle(.campfireDestructive)
-                    }
-                }
             }
             .padding(Theme.Space.l)
         }
@@ -350,6 +340,23 @@ struct SharedStreakDetailView: View {
         .navigationTitle(s.goal.name)
         .navigationDestination(item: $editingMine) { HabitEditor(habit: $0).environmentObject(model) }
         .toolbar {
+            // Delete when alone, Leave (and End for the owner) with others, Remove from this phone once it ended. Behind "···"
+            // so nobody taps them by accident; every one still asks Yes/No.
+            let actions = model.sharedActions(s)
+            if !actions.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    MoreMenu(identifier: "group-more") {
+                        ForEach(actions, id: \.self) { action in
+                            switch action {
+                            case .delete: Button(tr("Delete shared streak"), systemImage: "trash", role: .destructive) { confirmDelete = true }
+                            case .leave: Button(tr("Leave shared streak"), systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmLeave = true }
+                            case .end: Button(tr("End for everyone"), systemImage: "flag.checkered", role: .destructive) { confirmEnd = true }
+                            case .removeFromPhone: Button(SharingTexts.forgetButton, systemImage: "iphone.slash", role: .destructive) { confirmForget = true }
+                            }
+                        }
+                    }
+                }
+            }
             if model.canRenameSharedStreak(s) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { renameDraft = s.goal.name; renameNotice = nil; renaming = true } label: { Image(systemName: "pencil") }
@@ -437,15 +444,21 @@ struct SharedStreakDetailView: View {
             Button(SharingTexts.yes, role: .destructive) { Task { if await model.leaveSharedStreak(streakID) { dismiss() } } }
             Button(SharingTexts.no, role: .cancel) {}
         } message: {
-            Text(tr("Your own habit and streak stay."))
+            Text(s.pub?.isOwner == true
+                 ? tr("Your own habit and streak stay. The others keep going, and one of them becomes the owner.")
+                 : tr("Your own habit and streak stay. The others keep going without you."))
         }
         .alert(SharingTexts.endQuestion(s.goal.name), isPresented: $confirmEnd) {
             Button(SharingTexts.yes, role: .destructive) { Task { await model.endSharedStreak(streakID) } }
             Button(SharingTexts.no, role: .cancel) {}
+        } message: {
+            Text(tr("The group streak stops for everyone, and nobody can check in to it. Everyone keeps their own habit and streak."))
         }
         .alert(SharingTexts.forgetQuestion(s.goal.name), isPresented: $confirmForget) {
             Button(SharingTexts.yes, role: .destructive) { Task { await model.forgetSharedStreak(streakID); dismiss() } }
             Button(SharingTexts.no, role: .cancel) {}
+        } message: {
+            Text(tr("Only this phone forgets it. Your own habit and streak stay."))
         }
         .alert(removing.map { SharingTexts.removeTitle($0.name) } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
             Button(SharingTexts.yes, role: .destructive) {
