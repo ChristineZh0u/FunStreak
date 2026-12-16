@@ -221,87 +221,6 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
 
     private func shareID(_ zone: ZoneRef) -> CKRecord.ID { CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: ckZone(zone)) }
 
-    private func ckPermission(_ p: SharePermission) -> CKShare.ParticipantPermission {
-        switch p { case .none: .none; case .readOnly: .readOnly; case .readWrite: .readWrite }
-    }
-
-    private func permission(_ p: CKShare.ParticipantPermission) -> SharePermission {
-        switch p { case .readOnly: .readOnly; case .readWrite: .readWrite; default: .none }
-    }
-
-    private func fetchShare(_ zone: ZoneRef) async throws -> CKShare {
-        let db = zone.owner == (try await currentUser()) ? container.privateCloudDatabase : container.sharedCloudDatabase
-        guard let share = try await db.record(for: shareID(zone)) as? CKShare else { throw BackendError.notShared(zone) }
-        return share
-    }
-
-    func createShare(zone: ZoneRef, publicPermission: SharePermission, title: String) async throws -> URL {
-        _ = try await currentUser()
-        let share = CKShare(recordZoneID: ckZone(zone))
-        share[CKShare.SystemFieldKey.title] = title
-        share.publicPermission = ckPermission(publicPermission)
-        do {
-            let (saved, deleted) = try await container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
-            try check(saved, zone: zone); try check(deleted, zone: zone)
-        } catch let e as CKError where e.code == .serverRecordChanged || e.code == .constraintViolation {
-            throw BackendError.alreadyShared(zone)
-        } catch { throw CKErrorMapper.map(error, zone: zone) }
-        guard let url = await shareURL(for: zone) else { throw BackendError.notShared(zone) }
-        return url
-    }
-
-    func shareURL(for zone: ZoneRef) async -> URL? { try? await fetchShare(zone).url }
-
-    func setPublicPermission(_ permission: SharePermission, zone: ZoneRef) async throws {
-        let share = try await fetchShare(zone)
-        share.publicPermission = ckPermission(permission)
-        do {
-            let (saved, deleted) = try await container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
-            try check(saved, zone: zone); try check(deleted, zone: zone)
-        } catch { throw CKErrorMapper.map(error, zone: zone) }
-    }
-
-    func participants(of zone: ZoneRef) async throws -> [ParticipantInfo] {
-        try await fetchShare(zone).participants.compactMap { p in
-            guard p.role != .owner, let id = p.userIdentity.userRecordID?.recordName else { return nil }
-            return ParticipantInfo(userID: id, permission: permission(p.permission), accepted: p.acceptanceStatus == .accepted)
-        }
-    }
-
-    func addParticipant(_ user: UserID, to zone: ZoneRef, permission: SharePermission) async throws {
-        let share = try await fetchShare(zone)
-        if share.participants.contains(where: { $0.userIdentity.userRecordID?.recordName == user }) { return }
-        // UNVERIFIED(M0-2): looking a person up by user record ID, then adding them, lets them accept a private share.
-        let participant: CKShare.Participant
-        do { participant = try await container.shareParticipant(forUserRecordID: CKRecord.ID(recordName: user)) }
-        catch { throw CKErrorMapper.map(error).isTransient ? CKErrorMapper.map(error) : .lookupFailed(user) }   // U15
-        participant.permission = ckPermission(permission)
-        share.addParticipant(participant)
-        do {
-            let (saved, deleted) = try await container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
-            try check(saved, zone: zone); try check(deleted, zone: zone)
-        } catch { throw CKErrorMapper.map(error, zone: zone) }
-    }
-
-    func removeParticipant(_ user: UserID, from zone: ZoneRef) async throws {
-        let share = try await fetchShare(zone)
-        guard let p = share.participants.first(where: { $0.userIdentity.userRecordID?.recordName == user }) else { return }
-        share.removeParticipant(p)
-        do {
-            let (saved, deleted) = try await container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
-            try check(saved, zone: zone); try check(deleted, zone: zone)
-        } catch { throw CKErrorMapper.map(error, zone: zone) }
-        // UNVERIFIED(M0-11, M0-12): how soon the removed person loses read access.
-    }
-
-    func peekShare(_ url: URL) async throws -> ZoneRef {
-        _ = try await currentUser()
-        do {
-            let metadata = try await container.shareMetadata(for: url)
-            return zoneRef(metadata.share.recordID.zoneID)   // UNVERIFIED(U25): metadata is readable before accept
-        } catch { throw CKErrorMapper.map(error) }
-    }
-
     func ownedZones() async throws -> [ZoneRef] {
         _ = try await currentUser()
         do {
@@ -311,21 +230,12 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
         } catch { throw CKErrorMapper.map(error) }
     }
 
-    func acceptShare(_ url: URL) async throws -> ZoneRef {
-        _ = try await currentUser()
-        let metadata = try await container.shareMetadata(for: url)
-        // UNVERIFIED(M0-3): accepting without the person tapping the link (we hold the URL ourselves).
-        _ = try await container.accept(metadata)
-        let ref = zoneRef(metadata.share.recordID.zoneID)
-        locked { zones.insert(ref); if cache[ref] == nil { cache[ref] = [:] }; saveCache() }
-        try await sharedEngine?.fetchChanges()
-        return ref
-    }
-
     func leave(zone: ZoneRef) async throws {
         _ = try await currentUser()
         // UNVERIFIED(M0-15): deleting the share record from the shared database is how a participant leaves.
-        _ = try await container.sharedCloudDatabase.deleteRecord(withID: shareID(zone))
+        // A share that is already gone maps to `.zoneNotFound`, so a retried leave (migration, review M5a #1) can finish.
+        do { _ = try await container.sharedCloudDatabase.deleteRecord(withID: shareID(zone)) }
+        catch { throw CKErrorMapper.map(error, zone: zone) }
         locked { zones.remove(zone); cache[zone] = nil; saveCache() }
     }
 
@@ -402,7 +312,7 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
                         // We are the only writer of our own records, so our version wins: copy our fields onto the
                         // server's copy and send again (docs: serverRecordChanged).
                         if let server = f.error.serverRecord, let ours = pendingRecords[id] {
-                            Self.fill(server, kind: ours["kind"] as? String ?? "", payload: ours["payload"] as? Data ?? Data())
+                            Self.fill(server, kind: ours["kind"] as? String ?? "", payload: PayloadField.data(from: ours["payload"]) ?? Data())
                             pendingRecords[id] = server
                             retry.append(.saveRecord(id))
                         }
@@ -412,7 +322,7 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
                         systemFields[id] = nil
                         if let ours = pendingRecords[id] {
                             let fresh = CKRecord(recordType: Self.recordType, recordID: id)
-                            Self.fill(fresh, kind: ours["kind"] as? String ?? "", payload: ours["payload"] as? Data ?? Data())
+                            Self.fill(fresh, kind: ours["kind"] as? String ?? "", payload: PayloadField.data(from: ours["payload"]) ?? Data())
                             pendingRecords[id] = fresh
                             retry.append(.saveRecord(id))
                         }
@@ -420,10 +330,18 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
                         failures[id] = f.error.code == .permissionFailure ? .permissionDenied(zoneRef(id.zoneID)) : .zoneNotFound(zoneRef(id.zoneID))
                         pendingRecords[id] = nil
                     case .quotaExceeded:
+                        CKErrorRecorder.record(f.error)
                         failures[id] = .quota
                         pendingRecords[id] = nil
+                    case .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited, .zoneBusy,
+                         .notAuthenticated, .accountTemporarilyUnavailable, .batchRequestFailed, .operationCancelled,
+                         .serverResponseLost:
+                        break   // transient: the engine retries these itself
                     default:
-                        break   // transient errors (network, rate limit, zoneBusy) are retried by the engine itself
+                        // Anything else (a schema mismatch is `invalidArguments` / `serverRejectedRequest`) was
+                        // ignored before, so a save looked fine while nothing reached iCloud. Now the save throws.
+                        failures[id] = CKErrorMapper.map(f.error, zone: zoneRef(id.zoneID))
+                        pendingRecords[id] = nil
                     }
                 }
                 saveCache()
@@ -442,9 +360,9 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
 
     // MARK: Record conversion
 
-    private static func fill(_ record: CKRecord, kind: String, payload: Data) {
+    static func fill(_ record: CKRecord, kind: String, payload: Data) {
         record["kind"] = kind
-        record["payload"] = payload
+        record["payload"] = PayloadField.value(payload)
     }
 
     /// Resolves a CloudKit user record name to a stable `UserID` (review point 12). `__defaultOwner__` means "the owner
@@ -457,7 +375,7 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
     }
 
     private static func backendRecord(_ r: CKRecord, zone: ZoneRef, me: UserID, mine: Bool) -> BackendRecord? {
-        guard let kind = r["kind"] as? String, let payload = r["payload"] as? Data else { return nil }
+        guard let kind = r["kind"] as? String, let payload = PayloadField.data(from: r["payload"]) else { return nil }
         // UNVERIFIED(M0-7): `creatorUserRecordID` / `lastModifiedUserRecordID` name the real writer, even in shared zones.
         return BackendRecord(zone: zone, name: r.recordID.recordName, kind: kind, payload: payload,
                              creator: resolveUser(r.creatorUserRecordID?.recordName, zoneOwner: zone.owner, me: me),
@@ -534,5 +452,19 @@ final class CloudKitBackend: NSObject, SharingBackend, CKSyncEngineDelegate, @un
             cache[r.zone, default: [:]][r.name] = BackendRecord(zone: r.zone, name: r.name, kind: r.kind, payload: r.payload,
                                                                 creator: r.creator, lastModifiedBy: r.lastModifiedBy, modifiedAt: r.modifiedAt)
         }
+    }
+}
+
+/// The `payload` field as deployed to Production: **Bytes (List)**, not plain Bytes (the schema was deployed that way and
+/// a Production field can never change type). Writes are a one-element list; reads take the first element, and also
+/// accept plain Bytes (records written to Development before the change). Anything else is not a valid record.
+/// UNVERIFIED(U54): list-of-bytes round trip on real CloudKit.
+enum PayloadField {
+    static func value(_ data: Data) -> CKRecordValue { [data] as NSArray }
+
+    static func data(from value: Any?) -> Data? {
+        if let list = value as? [Data] { return list.first }      // extras are ignored
+        if let single = value as? Data { return single }
+        return nil
     }
 }

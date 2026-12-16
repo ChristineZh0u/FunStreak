@@ -37,6 +37,15 @@ enum L10n {
         AppLanguage(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .system
     }
 
+    /// True when the app shows Simplified Chinese (chosen, or following a Chinese device).
+    static var isChinese: Bool {
+        switch current {
+        case .zhHans: true
+        case .en: false
+        case .system: Locale.preferredLanguages.first?.hasPrefix("zh") ?? false
+        }
+    }
+
     static func string(_ value: String.LocalizationValue, language: AppLanguage? = nil) -> String {
         let language = language ?? current
         return String(localized: value, bundle: language.bundle, locale: language.locale)
@@ -45,6 +54,29 @@ enum L10n {
 
 /// Short name for `L10n.string`, used by every view and model.
 func tr(_ value: String.LocalizationValue) -> String { L10n.string(value) }
+
+/// Dates shown in the chosen app language (the in-app setting, not the device), for strings built outside a view's
+/// `\.locale` environment, such as "Starts Fri, Dec 4" inside a translated sentence.
+enum DateText {
+    static func shortDay(_ date: Date, language: AppLanguage = L10n.current, timeZone: TimeZone = .current) -> String {
+        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(language.locale)
+        style.timeZone = timeZone
+        return date.formatted(style)
+    }
+
+    static func shortDay(_ day: LocalDay, language: AppLanguage = L10n.current, timeZone: TimeZone = .current) -> String {
+        shortDay(day.start(in: timeZone), language: language, timeZone: timeZone)
+    }
+}
+
+extension DateText {
+    /// "11:05 PM" / "23:05" in the app language.
+    static func shortTime(_ date: Date, language: AppLanguage = L10n.current, timeZone: TimeZone = .current) -> String {
+        var style = Date.FormatStyle(date: .omitted, time: .shortened).locale(language.locale)
+        style.timeZone = timeZone
+        return date.formatted(style)
+    }
+}
 
 /// Times of day shown in the chosen app language.
 enum TimeText {

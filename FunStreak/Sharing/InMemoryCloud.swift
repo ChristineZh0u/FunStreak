@@ -28,10 +28,15 @@ final class InMemoryCloud {
 
     /// Writes by non-owners that the server refused, for tests to inspect.
     private(set) var refusedWrites: [(user: UserID, zone: ZoneRef, name: String)] = []
+    /// Every participant an owner took off a share, in order, for tests to inspect.
+    fileprivate(set) var removedParticipants: [(zone: ZoneRef, user: UserID)] = []
 
     // Fault injection (review section C): make the fake as harsh as real CloudKit for a test.
     /// User IDs that `addParticipant` cannot find (U15). Raises `.lookupFailed`.
     var unknownUsers: Set<UserID> = []
+    /// Who uses iCloud with which email or phone (lower-cased). `addParticipant(lookup:)` fails for anything else, like
+    /// CloudKit's participant lookup does for someone without iCloud on that address (U31).
+    var directory: [String: UserID] = [:]
     /// When >= 0, a write to any zone fails once with this error, then clears (quota, rate limit).
     var failNextWrite: BackendError?
     /// A hard storage cap: once this many records exist across all zones, further writes raise `.quota`.
@@ -141,9 +146,12 @@ final class InMemoryCloud {
         }
     }
 
-    fileprivate func participantList(_ zone: ZoneRef) throws -> [ParticipantInfo] {
+    /// The share's participants, readable by the owner and accepted participants only (a stranger with the URL sees
+    /// nothing), like a participant fetching the CKShare from their shared database (U32).
+    fileprivate func participantList(_ zone: ZoneRef, for user: UserID) throws -> [ParticipantInfo] {
         try locked {
             guard let z = zones[zone] else { throw BackendError.zoneNotFound(zone) }
+            guard permission(of: user, in: zone) != nil else { throw BackendError.permissionDenied(zone) }
             return (z.share?.participants.values).map { Array($0) } ?? []
         }
     }
@@ -324,9 +332,25 @@ final class InMemoryBackend: SharingBackend {
     }
 
     func participants(of zone: ZoneRef) async throws -> [ParticipantInfo] {
-        _ = try await currentUser()
+        let me = try await currentUser()
         if isOffline { throw BackendError.offline }
-        return try cloud.participantList(zone)
+        return try cloud.participantList(zone, for: me)
+    }
+
+    @discardableResult
+    func addParticipant(lookup: String, to zone: ZoneRef, permission: SharePermission) async throws -> UserID {
+        let me = try await currentUser()
+        if isOffline { throw BackendError.offline }
+        guard zone.owner == me else { throw BackendError.notOwner(zone) }       // only the owner invites
+        let key = lookup.trimmingCharacters(in: .whitespaces).lowercased()
+        guard let other = cloud.directory[key], !cloud.unknownUsers.contains(other) else { throw BackendError.lookupFailed(key) }
+        try cloud.editShare(zone, by: me) { s in
+            if s.participants[other] == nil {
+                s.participants[other] = ParticipantInfo(userID: other, permission: permission, accepted: false, invited: true,
+                                                        displayName: lookup)
+            } else { s.participants[other]!.invited = true }
+        }
+        return other
     }
 
     func addParticipant(_ other: UserID, to zone: ZoneRef, permission: SharePermission) async throws {
@@ -345,6 +369,7 @@ final class InMemoryBackend: SharingBackend {
         let me = try await currentUser()
         if isOffline { throw BackendError.offline }
         try cloud.editShare(zone, by: me) { $0.participants[other] = nil }
+        cloud.removedParticipants.append((zone, other))
     }
 
     func peekShare(_ url: URL) async throws -> ZoneRef {

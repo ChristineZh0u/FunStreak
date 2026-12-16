@@ -2,8 +2,25 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.christinezhou.funstreak.join</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>funstreak</string>
+			</array>
+		</dict>
+	</array>
 	<key>CKSharingSupported</key>
 	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save a photo from your shared streak to your Photos.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo to show your check-in to the people in your shared streak.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

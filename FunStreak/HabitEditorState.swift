@@ -13,9 +13,18 @@ final class HabitEditorState: ObservableObject {
     @Published var sleepOn = false
     @Published var sleep = SleepSettings()
     @Published var schedule: Schedule = .daily
-    @Published var selection = FamilyActivitySelection()
+    /// A Screen Time limit habit (docs/SCREEN_LIMIT_PLAN.md). Never together with a sleep habit.
+    @Published var limitOn = false
+    @Published var limit = ScreenLimitSettings()
+    @Published var selection = FamilyActivitySelection(includeEntireCategory: true)
     /// Shown inside the editor and the Screen Time page when something could not be done.
     @Published var problem: String?
+    /// "Do this with others": on Save, also create a shared streak from this habit (new habits only).
+    @Published var sharedOn = false
+    @Published var sharedStart = Date()
+
+    /// Whether the current draft can be a shared streak (no sleep, daily / weekdays / every-N / weekly).
+    var canShare: Bool { AppModel.canShare(schedule, limit: limitOn) }
 
     init(habit: Habit?) {
         habitID = habit?.id ?? UUID()
@@ -24,6 +33,8 @@ final class HabitEditorState: ObservableObject {
         emoji = habit.emoji
         sleepOn = habit.sleep != nil
         sleep = habit.sleep ?? SleepSettings()
+        limitOn = habit.screenLimit != nil
+        limit = habit.screenLimit ?? ScreenLimitSettings()
         schedule = habit.schedule
         selection = SelectionStore.load(habit.id)
     }
@@ -31,19 +42,35 @@ final class HabitEditorState: ObservableObject {
     /// Saves the draft and starts or stops the phone check.
     /// Returns true when the editor can close; on false, `problem` says why and the habit is already saved.
     func save(into model: AppModel) -> Bool {
-        // A group's latest-bedtime rule (strictest wins, named so the person knows why).
-        if sleepOn, let rule = model.bedtimeRule(for: habitID),
-           !BedtimeRule.allows(bedtime: sleep.bedtimeMinutes, latest: rule.latest) {
-            problem = tr("Bedtime is later than \(rule.group) allows (\(TimeText.minutes(rule.latest))).")
-            return false
+        // A habit in a shared streak must keep matching it: it cannot become a Screen Time limit habit or change schedule.
+        // Sleep on or off is fine (each member keeps their own bedtime).
+        if let linked = model.sharedStreak(linkedTo: habitID) {
+            if limitOn { problem = tr("This habit is in a shared streak, so it can't be a Screen Time limit habit."); return false }
+            // Only a schedule the person changed is checked: an old link that never matched exactly must not lock the
+            // habit (its own bedtime and wake time are always editable).
+            let probe = Habit(id: habitID, name: name, emoji: emoji, schedule: schedule)
+            if schedule != model.habit(habitID)?.schedule, !SharedStreakPeriods.isCompatible(probe, linked.goal) {
+                problem = tr("This habit is in a shared streak, so its schedule must stay the same as the streak's."); return false
+            }
         }
+        let wasSleep = model.habit(habitID)?.sleep != nil
         let habit = Habit(id: habitID,
                           name: name.trimmingCharacters(in: .whitespaces),
                           emoji: emoji.isEmpty ? "⭐️" : emoji,
-                          sleep: sleepOn ? sleep : nil,
-                          schedule: schedule)
+                          sleep: sleepOn && !limitOn ? sleep : nil,
+                          schedule: limitOn ? .daily : schedule,
+                          screenLimit: limitOn ? limit : nil)
         model.upsertHabit(habit)
+        // Turning sleep on for an old habit: only nights from now on are judged; its old days stay as they are.
+        if habit.sleep != nil && !wasSleep { model.markSleepStart(habit.id) }
+        if sharedOn && canShare && model.sharedStreak(linkedTo: habit.id) == nil,
+           let s = model.createSharedStreak(habit: habit.id, startDay: model.pickedDay(sharedStart)) {
+            model.openSharedID = s.id                    // Today switches to Groups and opens it, with "Invite people"
+        }
         problem = model.syncMonitoring(for: habit, selection: selection)
+        // A sleep habit's phone check is optional: no access or no apps chosen yet never keeps the editor open. The bedtime
+        // and wake time are saved, and the Sleep section and the Today card say the check is off.
+        if habit.sleep != nil { problem = nil }
         return problem == nil
     }
 

@@ -79,3 +79,59 @@ enum NightKey {
         LocalDay(date.addingTimeInterval(-12 * 3600), in: timeZone)
     }
 }
+
+/// The app's day: 04:00 on a date to 04:00 the next date, local time (docs/DAY_START_PLAN.md). A tap at 01:30 counts for
+/// the day before. One place for the rule, used by the app and the Screen Time extension.
+enum DayClock {
+    /// The hour a day starts. A constant: a per-person hour would change finality for the others.
+    static let startHour = 4
+
+    private static func calendar(_ tz: TimeZone) -> Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = tz
+        return c
+    }
+
+    /// The day `date` belongs to. Uses the local clock reading, so a DST change at 02:00 or 03:00 never moves it.
+    static func day(for date: Date, in tz: TimeZone = .current, startHour: Int = startHour) -> LocalDay {
+        let civil = LocalDay(date, in: tz)
+        guard startHour > 0 else { return civil }
+        return calendar(tz).component(.hour, from: date) < startHour ? civil.adding(-1) : civil
+    }
+
+    /// When `day` starts: that date at `startHour` local (the next existing time if a DST gap swallows it).
+    static func start(of day: LocalDay, in tz: TimeZone = .current, startHour: Int = startHour) -> Date {
+        let midnight = day.start(in: tz)
+        guard startHour > 0 else { return midnight }
+        let c = calendar(tz)
+        return c.nextDate(after: midnight.addingTimeInterval(-1), matching: DateComponents(hour: startHour, minute: 0, second: 0),
+                          matchingPolicy: .nextTime, repeatedTimePolicy: .first, direction: .forward) ?? midnight
+    }
+
+    /// When `day` ends: the start of the next day.
+    static func end(of day: LocalDay, in tz: TimeZone = .current, startHour: Int = startHour) -> Date {
+        start(of: day.adding(1), in: tz, startHour: startHour)
+    }
+
+    /// The start hour this phone uses at `now`: midnight until the switch moment of the update (`AppData.dayStartFrom`),
+    /// then 04:00. So "today" never goes back to a day already left behind. Nil (not stamped yet) means midnight.
+    static func effectiveHour(_ now: Date, from switchAt: Date?) -> Int {
+        guard let switchAt else { return 0 }
+        return now >= switchAt ? startHour : 0
+    }
+
+    /// The switch moment stamped at the first launch of the build with the new rule: now when the two rules already agree
+    /// (04:00 or later), else today's 04:00 (an update at 01:30 keeps the civil date until 04:00).
+    static func switchMoment(firstLaunch now: Date, in tz: TimeZone = .current) -> Date {
+        let civil = LocalDay(now, in: tz)
+        let fourToday = start(of: civil, in: tz)
+        return now >= fourToday ? now : fourToday
+    }
+
+    /// The day a date picker means. A picker shows civil dates; "now" between 00:00 and 04:00 is still the day before, so a
+    /// picked date equal to the civil date of now means the app's today.
+    static func picked(_ date: Date, now: Date, in tz: TimeZone, startHour: Int) -> LocalDay {
+        let civil = LocalDay(date, in: tz)
+        return civil == LocalDay(now, in: tz) ? day(for: now, in: tz, startHour: startHour) : civil
+    }
+}

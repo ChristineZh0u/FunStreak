@@ -371,7 +371,7 @@ Reset Development, deploy the schema, start fresh groups. Production schema chan
 | # | Decision |
 |---|---|
 | D1 | A member's day is final at their local end of day + 36 h; then a missing result is a miss. 3 local days without heartbeat → inactive, greyed, not counted; counts again from the next full day after returning. |
-| D2 | New joiners are pending and see only group name and member count until a member or the owner taps Allow. Phones add participants only for approved requests. Links close after the first join; share a new link any time. |
+| D2 | **Replaced by §19 (invite-only).** Was: new joiners are pending and see only group name and member count until a member or the owner taps Allow. Phones add participants only for approved requests. Links close after the first join; share a new link any time. |
 | D3 | When the owner leaves, the group passes to the oldest remaining member, who rebuilds the hub from cached rosters. "End group" is an explicit action. |
 | D4 | An anonymous FlameDay ledger per group (date, counted members, complete). The leaver's zone and results are deleted. The leave confirmation says so in both languages. |
 | D5 | Not a Kids-category app. Approval is the control. A child's shared data is stated plainly. Legal review is an open item before App Store release. |
@@ -577,3 +577,239 @@ on local DATES, so DST never shifts a period.
 
 ### 15.6 Choices the user might want to change (added)
 - Month target caps at 28 and year at 365 (a value per every possible day). An alternative would cap month at 31.
+
+## 16. Today screen redesign (current streak as the hero, v2.6)
+
+The default screen is now **Today** (the first tab), built so the current streak reads in about a second:
+hero streak → today's habit cards → family card(s). No leaderboard, no XP/coins/levels/pets/gardens.
+
+### 16.1 Architecture
+Streak and group maths stay the source of truth (`StreakCalculator`, `GroupStreakRules`, the repository and model are
+not rewritten). A pure presenter `TodayViewModel` reads a narrow `TodayModeling` protocol (which `AppModel` implements in
+`AppModel+Today.swift`) and produces plain value types; the SwiftUI views (`TodayView`, `HeroStreakView`,
+`TodayHabitCard`, `FamilyStreakCard`) never compute streaks. The view model takes `now` and `calendar` from the model, so
+it is unit-tested with a fake. `AtRiskPolicy` is a separate pure type.
+
+### 16.2 Behaviour (DECISIONS marked)
+- **Hero**: the longest CURRENT streak among active habits (>= 1 check-in); ties go to the user's order. Unit follows the
+  habit (day/week/month/year). With no streak yet, a gentle "Start your first streak" state, never "0".
+- **Cards**: emoji, name (tap → details/edit), streak, today's state, and the action. Incomplete due: "Complete today to
+  keep it alive." + Complete; complete: "You're good for today." + a Completed toggle (tap to undo). Completed cards stay.
+  Not-due days (weekday / every-N off days) collapse into a "Not due today" section. Times-per-period habits show
+  "N of M this week/month/year" and stay in the main list until met, then read as complete. Sleep keeps its going-to-bed /
+  Screen Time states; excused / pending exception days show a small tag. The missed-day sheet and exception UI are unchanged.
+- **Completion feedback**: the streak updates at once; the hero number rolls (e.g. 27→28) with a short flame flicker when
+  the completed habit is the hero, a card check transition otherwise, the existing haptic, ~0.5–0.8 s, no long celebration.
+  Reduce Motion jumps to the final state. VoiceOver labels name the habit, streak, state and action.
+- **Family (no leaderboard)**: one card per group (the existing group flame), capped at 3 with a "See all groups" link;
+  shows "N DAY FAMILY STREAK", "C / T completed today", a protective line, and small done/not-yet dots with no names or
+  order. "Completed today" counts members counted today per the group rules (not-counted / pending / nothing-due members
+  are in neither number). No group → an "Invite family" card (no fake family).
+- **At risk** (`AtRiskPolicy`): a due, incomplete habit with streak >= 1 is at risk from 18:00 local (`riskFromHour`,
+  a constant), shown warm-warning. No Streak Freeze.
+- **Empty state**: "Start your first streak 🔥 / Pick one thing you want to do consistently." + Add a Habit (opens the
+  existing editor). Create/edit/delete/schedule stay reachable via the Today "+" and the card's name tap.
+
+### 16.3 Not changed / to decide
+- The **Groups tab leaderboard still ranks members** (ordered list with medals). Today deliberately does not; the user may
+  want the Groups tab softened too — left for a follow-up.
+- The old `HabitsView` list (its own tab before) is no longer a tab; its create/edit/detail/schedule flows live on Today.
+  The `HabitsView`/`HabitRow` structs are now unused but left in place (harmless) rather than deleted under this task.
+
+## 17. Streak saves (v2.7)
+
+The user's words: "each user can max save up to 3 and they collect one by keeping the streak for 7 days."
+
+### 17.1 Decisions
+1. **Pool**: one per user, shared by all habits, capped at **3**. Shown on Today under the hero as three ice-flame slots
+   ("2 streak saves"); tapping opens a short explainer (earn, use, cap).
+2. **Earning**: each time any habit's current streak reaches a multiple of 7 in its own unit (7/14/21 days; 7/14 weeks;
+   …) the user earns 1 save, up to the cap. Each milestone is earned once per habit per **run**. Undoing the check-in
+   that reached it takes the save back if unspent (the pool never goes below 0). A lost streak does not take saves back
+   (that is when they are needed). A day kept by a save, an exception or a backfill still counts toward the next 7,
+   and a run kept alive by a save keeps its start, so its milestones are not earned twice. A quiet toast says
+   "You earned a streak save 🧊".
+3. **Using**: never automatic. Offered in the missed-day sheet next to Yes / No: "Use a streak save (N left)". With
+   too few saves the button is disabled with "Keep a 7 day streak to earn one". A save covers one missed due
+   occurrence (one day, or one missed period). Same window as backfill. After several missed days, one save per missed
+   due day, oldest first, only if the saves cover the **whole** gap ("You missed 2 days. Use 2 saves to keep your
+   streak?"); otherwise nothing is spent.
+4. A saved day keeps the streak alive but does not add to it and is not a check-in — exactly like an excused day
+   (it is fed to the streak maths as a skipped day; StreakCalculator is unchanged). For a period habit one save covers
+   the whole missed period (it counts as met), unlike an excused day, which lowers the target by one.
+5. **Not allowed** for: a sleep night that failed the Screen Time check, a day already excused or saved, a non-due day,
+   or a group day already final (36 h).
+6. **Groups**: a saved day makes the member "not counted" for that group day (like an approved exception), so the flame
+   does not break; no approval needed. Published as a settled miss plus an optional `saved` flag on the shared result:
+   an older phone reads a miss (version-safe); a new phone treats it as not counted. A `saved` claim is honoured only in
+   the member's own zone, created and last modified by them (a forged record from another member is rejected; tested).
+   The group never sees how many saves anyone has.
+7. **Storage**: `saveBalance`, the per-habit earn ledger (milestones + run start) and the saved days live in the local
+   model, saved and backed up with the user's own data, never shared. Migration: existing users start at 0, and their
+   current streaks are marked as already earned on the first open (no backfill).
+8. Pure rules in `StreakSaves` (milestones, grant/take-back, the ledger step, the all-or-nothing spend plan).
+
+### 17.2 Flame art
+User-provided sprites in the asset catalog: `flame-normal` (live streak), `flame-at-risk` (after 18:00), `flame-done`
+(completed today), `flame-ice` (saved / excused days and the save slots). The originals already had real alpha (corner
+pixels fully transparent), so no background keying was needed; resized copies at 1x/2x/3x for ~120 pt, 464 KB total.
+The hero cross-fades between states (no animation with Reduce Motion); 🔥 is a fallback if an image fails to load.
+
+### 17.3 Not built / to decide
+- The ice "saved" tag shows where Today shows the day (cards); there is no per-day history list or per-day group chip
+  yet, so the group's per-member ice icon for a past day is not drawn (the not-counted effect is).
+- At the cap, a milestone reached still counts as earned for that run (it does not wait for a free slot).
+
+## 18. Excused-day allowance and editable breaks (v2.8)
+
+### 18.1 Allowance, stated where it is spent
+The "N of 14 used" line is gone from the habit screen. The numbers live in `ExceptionRules.allowance` (used, left,
+next refill date, refill count) and are shown only where excused days are spent:
+- **Plan a break**: "Excused days: 3 of 14 used in the last 90 days", "11 left", "Next day comes back on <date>"
+  ("All 14 available." when none are used), and a one-line explanation. A counted day comes back 90 days after it.
+  When fewer than 14 are left the end-date picker stops at the most allowed ("5 days left, so your break can be at
+  most 5 days").
+- **Request an exception** (missed-day sheet): "11 excused days left", or at the cap "No excused days left. The next
+  one comes back on <date>."
+Each excused day comes back on its own date, so two days can only come back on the same date if they are the same day;
+the "N days come back on <date>" wording is kept for that case.
+
+### 18.2 Upcoming breaks: edit and cancel
+Listed on the habit screen and in Plan a break (dates, reason icon, days, and for group habits Approved / Waiting for
+the group / Declined). Tap one to change its dates and reason, or cancel it (with a confirmation). Pure rules in
+`ExceptionRules.editBreak` / `cancelBreak`:
+- Days before today are locked. A started break keeps its start; cancelling it ends it yesterday (today and later
+  freed). Freed days go back to the allowance at once; past excused days keep counting until their 90-day refill.
+- Same limits as creating (14 days, 60 days ahead, within the allowance), and no two breaks of a habit may overlap.
+- A day already final in a group can't be changed. (Fixed on the way: a day that has not ended was wrongly reported as
+  "locked in the group", because the ledger treats not-counted future days as final.)
+- Group habits: shortening or cancelling withdraws days at once (no approval). Extending keeps the approved part and
+  makes a new request only for the added days, shown as its own row.
+
+### 18.3 Breaks reach the group
+A member's own exceptions and breaks are now published in their member zone as a new record kind `exception`
+(older phones skip unknown kinds). Importing reads them only from that member's own zone (creator and last modifier
+are the member), validates them (known reason and state, at most 14 days, plausible dates, note cut to 80 and present
+only if shared), and replaces that member's previous set, so a cancelled break disappears. A peer's approved break makes
+them "not counted" for those group days. Still TODO from §14: an approve/decline given on another member's phone is not
+yet sent back; answers are local.
+
+### 18.4 Vacation days never count toward the streak
+Checked by `BreakModelTests.testBreakDaysNeverCountTowardTheStreak`: a 20-day streak, a 5-day break, then one done
+day gives 21; on a break day the card and hero show the ice flame and "excused", never done, and the day is not at
+risk. Today a check-in ON a break day does count as a done day (it adds one); documented by
+`testCheckInOnABreakDayCountsAsDoneToday`, not changed.
+
+## 19. Invite-only groups (v2.9, replaces D2 and the door flow)
+
+Groups now work like an Apple Shared Album: only people the owner invites can join. Being invited IS the approval.
+There is no public link, no door zone, no join request, no Allow / Decline and no "Join a group" paste field.
+
+### 19.1 Flow
+
+1. **Owner invites.** Group screen → **Invite people** opens Apple's sharing sheet (`UICloudSharingController`) for the
+   existing hub share. Permissions offered: private + read-only only (`availablePermissions = [.allowPrivate,
+   .allowReadOnly]`), and `publicPermission = .none`. iOS looks the person up by Apple ID email or phone and sends the
+   invitation by Messages or Mail. Choice of API: Apple's sample [sample-cloudkit-sharing](https://github.com/apple/sample-cloudkit-sharing)
+   wraps `UICloudSharingController` for SwiftUI; the controller takes an existing `CKShare`, which fits our one-share-per-zone
+   hub. `ShareLink` + `CKShareTransferRepresentation` mainly suits creating a new share from a record; its doc page could
+   not be fetched here, so this is UNVERIFIED(U34).
+2. **Invitee taps the link.** iOS asks "Join?", then opens the app (`userDidAcceptCloudKitShareWith`, and
+   `connectionOptions.cloudKitShareMetadata` on a cold launch, U26). `GroupSharing.acceptInvite` checks the link is a
+   hub (`hub-…`, an old door link is refused as `notAGroupInvite`), accepts it, reads the owner's group record, and makes
+   the invitee's own member zone. A person the owner did not add is refused by the server: a forwarded link does nothing.
+3. **Owner's phone sets them up.** When it sees an invited participant who has ACCEPTED the hub and is not in the roster,
+   it opens a private read-write **inbox** zone `inbox-<group>-<user>` for that one person, adds them, and writes a
+   `pending` roster entry with the inbox link. The invitee is read-only on the hub, so this is the only way to hand back
+   their member-zone link while keeping every pointer owner-verified.
+4. **Hello.** The invitee writes a `hello` record (chosen name, member-zone link, time zone) into their inbox. The owner
+   accepts it only if the record lives in the inbox made for that person and was created and last changed by them. The
+   roster entry becomes `approved`; the inbox is deleted.
+5. **Members add the person.** Each member adds to its own zone, read-only, exactly
+   `JoinDecisionRules.membersToAdd`: approved in the owner's roster AND invited + accepted on the hub. Someone still
+   pending acceptance is not added. The `lastModifiedBy`, owner-verification and peek-before-accept checks stay.
+6. **Removing.** The owner removes the person from the hub (the app's Remove, or Apple's sheet). The owner's phone sees a
+   roster member who is no longer on the hub (and whose zone still exists) and marks them `removed`; every member then
+   removes them from its own zone and writes the removal receipt as before. A member who left deletes their zone and is
+   handled by the existing two-sync "left" rule.
+7. **Non-owners** see **Ask the owner to invite someone**: a share sheet with plain text and no link.
+8. **Limit:** 20 people (approved + pending). The roster count is checked before `invite`; the sheet button is disabled
+   when full.
+9. **"Invited, not joined yet"**: names (or the email/phone) from the hub participants who are not approved yet. No
+   ranking.
+
+### 19.2 Migration
+
+- An old pending request made through a door (`role == .joiner` with a `doorZone`) is dropped on load and on reconcile.
+- An owner deletes any old `doorZones` on its next sync. Old join-request and decision records are never read.
+- `RemoteGroup.doorZone` / `doorZones` stay in the model only as legacy fields for this cleanup.
+
+### 19.3 Errors
+
+- Unknown person: "This person isn't using iCloud with that email or phone. Try another one." (`lookupFailed`).
+- Forwarded link: "This invitation is for someone else. Ask the group owner to invite you." (`notInvited`).
+- No iCloud: the Invite button is off and its footer says inviting needs iCloud.
+
+### 19.4 Tests
+
+`InviteJoinTests`: the rule; invited person joins with no approval step; forwarded link refused; members add only
+after acceptance; only the owner invites (also at the backend); unknown email; 20-person cap; removal through the hub;
+an invite removed before accepting; old door records ignored and deleted; old pending door request dropped; old public
+link is not a group invite; hello in someone else's name ignored; pointer to someone else's zone refused; invitee cannot
+write into the hub. `ModelSharingTests`: unknown-email message, forwarded-invite message, cold-launch accept, old door
+request dropped on load.
+
+### 19.5 Not verified / choices to revisit
+
+- U31-U34 in `UNVERIFIED.md`. Until a device run, the fake is the only evidence.
+- The owner's phone must be online once after the invitee accepts (to open the inbox and read the hello). Until then
+  the invitee sees "Joining the group".
+- Approving or declining an exception across phones is still local-only (unchanged).
+
+## 20. Campfire Today restyle (v3.0, visual only)
+
+Behaviour and `TodayViewModel` logic are unchanged; the VM only gained `greeting`, `todayCounts`, and `best` /
+`doneToday` on each card, so the view does no maths.
+
+- **Header** (~36% of the screen, full bleed): `CampfireScene` draws sky, clouds, stepped mountains, pines, grass and
+  sparkles on a 4 pt grid in a `Canvas`. Palettes: morning, day, dusk, night; dark mode always uses night with stars.
+  Clouds drift and sparkles twinkle through a `TimelineView` that pauses off screen, in the background, and under
+  Reduce Motion.
+- **Greeting**: morning 5-11, afternoon 12-16, evening 17-20, night otherwise; with the typed name or without.
+  Date below in the app locale. Top right: calendar (opens the read-only month view; red dot only when the missed-day
+  sheet has something) and New habit.
+- **Hero**: flame sprite on a code-drawn stone ring; number with outline and shadow; unit word with laurels; Personal
+  Best pill with a crown. No habits: unlit fire.
+- **Sheet**: cream (`Cream`), "Today" and "N habits · M to go" / "All done today". Rows: 44 pt tile (hook: an image
+  asset `habit-<name>` replaces the emoji), streak in `WarmBrown`, best, tags (at risk, excused/pending, sleep).
+  Daily: big rounded square checkbox. Period: "2 / 3 this week" dots **plus a smaller checkbox** for today's tick
+  (DECISION: kept so a period habit can still be checked in from Today; the mockup shows a chevron instead).
+- **Family**: up to 3 rows ("🔥 N days", "a / b checked in today", chevron → Groups tab), "See all groups", or an
+  "Invite family" row. No ranking.
+- **Tabs**: Today (house.fill), History (chart.bar.fill, the month view with a habit picker), Groups, Settings
+  (gearshape). Tags stay 0/1/2 with History as 3, so existing links keep working.
+- **Colors** (Assets, each with a dark variant): Cream, CreamRow, DoneRow, PageBackground, WarmBrown (9.3:1 on cream),
+  WarmSecondary (5.2:1), WarmGreen (#5E9E4A, graphics; white check 3.3:1), WarmGreenText (4.8:1, tab tint and
+  buttons with white text), FlameOrange.
+
+### 20.1 Pixel art that would help (emoji until then)
+
+| Asset name | Size (@1x, ship @2x/@3x) | Replaces |
+|---|---|---|
+| `campfire-logs` | 150 × 40 | the code-drawn stone ring |
+| `campfire-unlit` | 150 × 80 | the grey flame for "no habits yet" |
+| `scene-sky-day`, `scene-sky-dusk`, `scene-sky-night` | 402 × 320 | sky gradient + glow |
+| `scene-mountains` | 402 × 160, transparent | both ridges |
+| `scene-pines-left`, `scene-pines-right` | 80 × 160, transparent | code pines |
+| `scene-grass` | 402 × 40, tileable | grass band |
+| `scene-cloud-1..3` | 80 × 24 | code clouds |
+| `sparkle` (4 frames) | 12 × 12 | code sparkles |
+| `habit-read`, `habit-gym`, `habit-sleep`, `habit-water`, `habit-walk` … | 44 × 44 | row emoji (the hook picks them up by habit name) |
+| `family-house` | 44 × 44 | 🏡 on family rows |
+| `laurel-left`, `laurel-right` | 20 × 32 | SF Symbol laurels |
+
+
+## Update (build 92): the join day counts
+
+The older lines saying a new member counts from the first full day after joining are replaced: a member counts from the day they
+join (the period containing it for weekly and monthly goals). See docs/SHARED_STREAKS_PLAN.md, "joiners count from the day they join".

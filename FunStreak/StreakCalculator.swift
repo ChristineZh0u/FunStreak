@@ -46,7 +46,8 @@ enum DayStreak {
 
 /// Date-based front end kept for the existing callers and tests. A "day" is a calendar day in `calendar`.
 struct StreakCalculator {
-    var calendar: Calendar = .current
+    /// Follows the phone's time zone and calendar when they change (travel, DST), instead of the ones at launch (review 1.5).
+    var calendar: Calendar = .autoupdatingCurrent
 
     private func days(_ checkIns: some Sequence<Date>) -> Set<LocalDay> {
         Set(checkIns.map { LocalDay($0, in: calendar.timeZone) })

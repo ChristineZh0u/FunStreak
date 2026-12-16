@@ -66,6 +66,7 @@ struct HabitsView: View {
                     }
                 }
             }
+            .campfireScreen()
             .navigationTitle(tr("Fun Streak 🔥"))
             .navigationDestination(for: Habit.ID.self) { HabitDetailView(habitID: $0) }
             .toolbar {
@@ -77,6 +78,38 @@ struct HabitsView: View {
     }
 }
 
+/// Settings > All my habits: every habit, personal and group ones, with the group it counts for. Tap one to edit it, plan a
+/// break or delete it (behind its ··· menu, which asks first). No swipe-to-delete.
+struct AllHabitsView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        List {
+            if model.data.habits.isEmpty {
+                Text(tr("No habits yet")).foregroundStyle(Theme.textSecondary)
+            }
+            ForEach(model.data.habits) { habit in
+                NavigationLink(value: AllHabitsRoute.habit(habit.id)) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HabitRow(habit: habit)
+                        if let s = model.sharedStreak(linkedTo: habit.id), s.endedDay == nil {
+                            Label(tr("In \(s.goal.name)"), systemImage: "person.2.fill")
+                                .font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                                .accessibilityIdentifier("habit-group-badge")
+                        }
+                    }
+                }
+                .campfireRow()
+            }
+        }
+        .campfireScreen()
+        .navigationTitle(tr("All my habits"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+enum AllHabitsRoute: Hashable { case list, habit(Habit.ID) }
+
 struct HabitRow: View {
     @EnvironmentObject private var model: AppModel
     let habit: Habit
@@ -86,10 +119,10 @@ struct HabitRow: View {
             Text(habit.emoji).font(.largeTitle)
             VStack(alignment: .leading) {
                 Text(habit.name).font(.headline)
-                Text(verbatim: bestLabel(model: model, habit: habit.id)).font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: bestLabel(model: model, habit: habit.id)).font(.caption).foregroundStyle(Theme.textSecondary)
             }
             Spacer()
-            if model.isCheckedInToday(habit: habit.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+            if model.isCheckedInToday(habit: habit.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }
             Text(verbatim: "🔥 \(model.current(habit: habit.id))").font(.title3.bold())
         }
     }
@@ -103,6 +136,8 @@ struct HabitDetailView: View {
     @State private var confirmDelete = false
     @State private var planningBreak = false
     @State private var bounce = 0
+    @State private var confirmUndo = false
+    @State private var tapGate = TapGate()
 
     private func buttonText(_ habit: Habit, done: Bool) -> String {
         if habit.sleep != nil { return done ? tr("Goodnight!") : tr("Going to bed") }
@@ -113,7 +148,7 @@ struct HabitDetailView: View {
         switch outcome {
         case .failed: tr("📱 Phone used after bedtime")
         case .passed: tr("Slept well. Streak kept.")
-        default: tr("Sleeping. Your streak is settled in the morning.")
+        default: tr("Goodnight! Your streak goes up after you wake up.")
         }
     }
 
@@ -126,8 +161,11 @@ struct HabitDetailView: View {
                     .font(.system(size: 64, weight: .heavy, design: .rounded))
                     .contentTransition(.numericText())
                 Text(verbatim: streakUnitLabel(model.streakPeriod(habitID)))
-                    .font(.title3).foregroundStyle(.secondary)
+                    .font(.title3).foregroundStyle(Theme.textSecondary)
                 Button {
+                    guard tapGate.accept() else { return }                 // a double tap must not undo the check-in
+                    // Taking back a check-in that has a photo or a note would delete them too: ask first.
+                    if done && model.hasPostToday(habitID) { confirmUndo = true; return }
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) {
                         model.toggleToday(habit: habitID)
                         bounce += 1
@@ -139,39 +177,60 @@ struct HabitDetailView: View {
                             .font(.title3.bold())
                     }
                     .frame(width: 230, height: 230)
-                    .background(Circle().fill(done ? Color.green.gradient : Color.orange.gradient))
+                    .background(Circle().fill(done ? Theme.good.gradient : Theme.warn.gradient))
                     .foregroundStyle(.white)
-                    .shadow(color: (done ? Color.green : .orange).opacity(0.5), radius: 16, y: 8)
+                    .shadow(color: (done ? Theme.good : Theme.warn).opacity(0.5), radius: 16, y: 8)
                 }
                 .buttonStyle(.plain)
                 .scaleEffect(done ? 1.0 : 0.95)
                 .sensoryFeedback(.success, trigger: bounce)
                 .accessibilityLabel(done ? tr("Undo today's check-in") : tr("Check in for today"))
+                .alert(tr("Take back this check-in?"), isPresented: $confirmUndo) {
+                    Button(tr("Take back"), role: .destructive) {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { model.toggleToday(habit: habitID); bounce += 1 }
+                    }
+                    Button(tr("Cancel"), role: .cancel) {}
+                } message: { Text(tr("This also deletes today's photo and note.")) }
                 if let status = model.sleepStatus(habit: habitID) {
                     Text(statusText(status)).font(.callout).multilineTextAlignment(.center).padding(.horizontal)
                 }
                 if let prog = model.periodProgress(habitID) {
-                    Text(verbatim: progressLabel(prog)).font(.callout).foregroundStyle(.secondary)
+                    Text(verbatim: progressLabel(prog)).font(.callout).foregroundStyle(Theme.textSecondary)
                 }
                 Text(verbatim: bestStreakLabel(model: model, habit: habitID)).font(.headline)
-                let usage = model.excusedUsage(habitID)
-                Text(tr("\(usage.used) of 14 used")).font(.caption).foregroundStyle(.secondary)
+                InviteFriendsRow(habitID: habitID)
+                if !model.upcomingBreaks(habitID).isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(tr("Upcoming breaks")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                        UpcomingBreaksList(habitID: habitID)
+                    }
+                    .padding(.horizontal, 24)
+                }
                 Spacer()
             }
             .frame(maxWidth: .infinity)
+            .campfireScreen()
             .navigationTitle(habit.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                Menu {
-                    Button(tr("Edit"), systemImage: "pencil") { editing = true }
-                    Button(tr("Plan a break"), systemImage: "calendar.badge.clock") { planningBreak = true }
-                    Button(tr("Delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }
-                } label: { Image(systemName: "ellipsis.circle") }
+                // The same "···" as the Feed and the group page; Delete in red at the bottom, and it asks first.
+                ToolbarItem(placement: .topBarTrailing) {
+                    MoreMenu(identifier: "habit-menu") {
+                        Button(tr("Edit"), systemImage: "pencil") { editing = true }
+                        Button(tr("Plan a break"), systemImage: "calendar.badge.clock") { planningBreak = true }
+                        Divider()
+                        Button(tr("Delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    }
+                }
             }
             .sheet(isPresented: $planningBreak) { PlanBreakSheet(habitID: habitID).environmentObject(model) }
             .navigationDestination(isPresented: $editing) { HabitEditor(habit: habit) }
             .confirmationDialog(tr("Delete this habit and its history?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button(tr("Delete"), role: .destructive) { model.deleteHabit(habitID); dismiss() }
+            } message: {
+                if model.sharedStreak(linkedTo: habitID) != nil {
+                    Text(tr("It is in a shared streak. The streak stays, and you can link another habit or leave."))
+                }
             }
         } else {
             ContentUnavailableView(tr("Habit not found"), systemImage: "questionmark")
@@ -186,46 +245,74 @@ struct HabitEditor: View {
     /// Owned by this page, created once, so going to the Screen Time page and back keeps the draft.
     @StateObject private var draft: HabitEditorState
 
-    init(habit: Habit?) {
+    /// `startShared`: Today > Groups > New group streak. Save makes the habit and its group streak, then opens the group.
+    init(habit: Habit?, startShared: Bool = false) {
         self.habit = habit
-        _draft = StateObject(wrappedValue: HabitEditorState(habit: habit))
+        let state = HabitEditorState(habit: habit)
+        if habit == nil && startShared { state.sharedOn = true }
+        _draft = StateObject(wrappedValue: state)
     }
 
-    private static let choices = ["💪", "😴", "🏃", "📚", "💧", "🧘", "🥗", "🎸", "🧹", "🚴", "✍️", "🦷"]
+    /// Read live: a habit in a shared streak keeps the streak's days (they must match for all friends).
+    private var linked: SharedStreak? { model.sharedStreak(linkedTo: draft.habitID) }
 
     var body: some View {
         Form {
             Section(tr("Name")) { TextField(tr("Sleep before 11pm"), text: $draft.name) }
-            Section(tr("Emoji")) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
-                    ForEach(Self.choices, id: \.self) { e in
-                        Text(e).font(.largeTitle)
-                            .padding(4)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(e == draft.emoji ? Color.orange.opacity(0.3) : .clear))
-                            .onTapGesture { draft.emoji = e }
-                    }
-                }
-                TextField(tr("Or type your own"), text: $draft.emoji)
-                    .onChange(of: draft.emoji) { _, new in if new.count > 2 { draft.emoji = String(new.suffix(1)) } }
-            }
+            .campfireRow()
+            Section(tr("Emoji")) { EmojiPickerRow(emoji: $draft.emoji) }
+            .campfireRow()
             Section {
-                NavigationLink {
-                    SchedulePickerView(schedule: $draft.schedule)
-                } label: {
+                if linked == nil {
+                    NavigationLink {
+                        SchedulePickerView(schedule: $draft.schedule)
+                    } label: {
+                        HStack {
+                            Label(tr("Repeat"), systemImage: "calendar")
+                            Spacer()
+                            Text(verbatim: draft.schedule.summary).foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                    .accessibilityIdentifier("repeat-row")
+                } else {
+                    // Shared days: shown, not a button, with the reason right under it (VoiceOver reads both).
                     HStack {
                         Label(tr("Repeat"), systemImage: "calendar")
                         Spacer()
-                        Text(verbatim: draft.schedule.summary).foregroundStyle(.secondary)
+                        Text(verbatim: draft.schedule.summary).foregroundStyle(Theme.textSecondary)
+                        Image(systemName: "lock.fill").font(.caption).foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("repeat-row")
+                    // D7: in a majority group each person picks their own count; it applies at once (D2).
+                    if let g = linked?.goal, g.usesMajority, case .timesPerPeriod(let per, let n) = draft.schedule {
+                        Stepper(value: Binding(get: { n }, set: { draft.schedule = .timesPerPeriod(per, $0) }), in: 1...Schedule.maxTimes(per)) {
+                            Text(tr("My target: \(String(n)) per \(per == .week ? tr("week") : tr("period"))"))
+                        }
+                        .accessibilityIdentifier("my-target")
                     }
                 }
-                .accessibilityIdentifier("repeat-row")
+            } footer: {
+                if linked != nil {
+                    Text(tr("Days are shared with friends, so they can't change here.")).foregroundStyle(Theme.textSecondary)
+                        .accessibilityIdentifier("repeat-locked-note")
+                    if linked?.goal.usesMajority == true, case .timesPerPeriod = draft.schedule {
+                        Text(tr("Your target is yours. A change counts from now, unless you already met this week's target.")).foregroundStyle(Theme.textSecondary)
+                    }
+                }
             }
-            SleepSection(draft: draft)
+            .campfireRow()
+            #if !NO_SCREEN_TIME
+            SleepSection(draft: draft)          // Screen Time is optional: the section only asks for access when the person turns a sleep habit on
+            ScreenLimitSection(draft: draft, locked: linked != nil && !draft.limitOn)
+            #endif
             if let problem = draft.problem {
-                Section { Text(problem).foregroundStyle(.orange) }
+                Section { Text(problem).foregroundStyle(Theme.warn) }
+                .campfireRow()
             }
         }
-        .navigationTitle(habit == nil ? tr("New habit") : tr("Edit habit"))
+        .campfireScreen()
+        .navigationTitle(habit == nil ? (draft.sharedOn ? tr("New group streak") : tr("New habit")) : tr("Edit habit"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         .toolbar {
@@ -259,13 +346,34 @@ struct PlanBreakSheet: View {
 
     private var isShared: Bool { model.isHabitShared(habitID) }
 
+    /// The longest break allowed now: 14 days, or fewer when fewer excused days are left.
+    private var maxLength: Int { min(ExceptionRules.maxBreakLength, model.allowance(habitID).left) }
+
+    /// The end picker stops at the longest break allowed from the chosen start.
+    private var endRange: ClosedRange<Date> {
+        let to = LocalDay(start, in: model.timeZone).adding(max(0, maxLength - 1)).start(in: model.timeZone)
+        return start...max(start, to)
+    }
+
     var body: some View {
         NavigationStack {
             Form {
+                Section { AllowanceSummary(allowance: model.allowance(habitID)) }
+                .campfireRow()
                 Section {
                     DatePicker(tr("From"), selection: $start, displayedComponents: .date)
-                    DatePicker(tr("To"), selection: $end, in: start..., displayedComponents: .date)
+                    DatePicker(tr("To"), selection: $end, in: endRange, displayedComponents: .date)
+                        .accessibilityIdentifier("plan-break-end")
+                } footer: {
+                    if maxLength == 1 {
+                        Text(tr("1 day left, so your break can be at most 1 day"))
+                    } else if maxLength < ExceptionRules.maxBreakLength {
+                        Text(tr("\(maxLength) days left, so your break can be at most \(maxLength) days"))
+                    }
                 }
+                .campfireRow()
+                Section(tr("Upcoming breaks")) { UpcomingBreaksList(habitID: habitID) }
+                .campfireRow()
                 Section {
                     Picker(tr("Reason"), selection: $reason) {
                         ForEach(ExceptionReason.allCases, id: \.self) { r in
@@ -273,28 +381,28 @@ struct PlanBreakSheet: View {
                         }
                     }
                 }
+                .campfireRow()
                 Section {
                     TextField(tr("Note (optional)"), text: $note, axis: .vertical)
                         .onChange(of: note) { _, v in if v.count > 80 { note = String(v.prefix(80)) } }
-                    if isShared { Toggle(tr("Share this note with the group"), isOn: $shareNote) }
-                } footer: {
-                    let usage = model.excusedUsage(habitID)
-                    Text(tr("\(usage.used) of 14 used"))
+                    if isShared { Toggle(tr("Share this note with the people in the shared streak"), isOn: $shareNote) }
                 }
-                if let message { Section { Text(verbatim: message).foregroundStyle(.secondary) } }
+                .campfireRow()
+                if let message { Section { Text(verbatim: message).foregroundStyle(Theme.warn) }.campfireRow() }
             }
+            .campfireScreen()
             .navigationTitle(Text(tr("Plan a break")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(tr("Save")) { submit() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Save")) { submit() }.accessibilityIdentifier("plan-break-save") }
             }
         }
     }
 
     private func submit() {
         let tz = model.timeZone
-        let result = model.planBreak(habit: habitID, start: LocalDay(start, in: tz), end: LocalDay(end, in: tz),
+        let result = model.planBreak(habit: habitID, start: model.pickedDay(start), end: model.pickedDay(end),
                                      reason: reason, note: note, shareNote: shareNote)
         switch result {
         case .granted, .autoApproved, .requested: dismiss()
@@ -338,6 +446,7 @@ struct SchedulePickerView: View {
                 Text(tr("Every N days")).tag(Kind.everyNDays)
             }
             .pickerStyle(.inline)
+            .campfireRow()
 
             switch kind {
             case .daily:
@@ -351,31 +460,37 @@ struct SchedulePickerView: View {
                             HStack {
                                 Text(verbatim: Schedule.weekdayShort(wd))
                                 Spacer()
-                                if weekdays.contains(wd) { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                                if weekdays.contains(wd) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
                             }
                         }
                         .foregroundStyle(.primary)
                     }
                 }
+                .campfireRow()
             case .timesPerWeek:
                 Section {
                     Stepper(tr("\(perWeek) times a week"), value: $perWeek, in: 1...Schedule.maxTimes(.week))
                 } footer: { Text(tr("A week where you hit the target keeps your streak.")) }
+                .campfireRow()
             case .timesPerMonth:
                 Section {
                     Stepper(tr("\(perMonth) times a month"), value: $perMonth, in: 1...Schedule.maxTimes(.month))
                 } footer: { Text(tr("A month where you hit the target keeps your streak.")) }
+                .campfireRow()
             case .timesPerYear:
                 Section {
                     Stepper(tr("\(perYear) times a year"), value: $perYear, in: 1...Schedule.maxTimes(.year))
                 } footer: { Text(tr("A year where you hit the target keeps your streak.")) }
+                .campfireRow()
             case .everyNDays:
                 Section {
                     Stepper(tr("Every \(everyN) days"), value: $everyN, in: Schedule.minEveryN...Schedule.maxEveryN)
                     DatePicker(tr("Starting"), selection: $start, displayedComponents: .date)
                 }
+                .campfireRow()
             }
         }
+        .campfireScreen()
         .navigationTitle(tr("Repeat"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: load)

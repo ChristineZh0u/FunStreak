@@ -1,0 +1,74 @@
+import XCTest
+
+/// Feed F2: the tab, its items and its empty state (seeded data, no iCloud).
+final class FeedUITests: XCTestCase {
+    func launch(_ seed: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        // The Feed tab by launch argument (a tap is undone when the root redraws with `-selectedTab`, test-only).
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "1", "-noCloud", "-uiTestSeed", seed]
+        app.launch()
+        if app.buttons["Not now"].waitForExistence(timeout: 2) { app.buttons["Not now"].tap() }
+        return app
+    }
+
+    func testTheFeedShowsGroupActivity() {
+        let app = launch("feed")
+        XCTAssertTrue(app.tabBars.buttons["Feed"].waitForExistence(timeout: 5))
+        let sam = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sam checked in'")).firstMatch
+        XCTAssertTrue(sam.waitForExistence(timeout: 5), "Sam's check-in is in the Feed")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '7 day streak'")).firstMatch.exists,
+                      "Sam's 7-day milestone")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sam joined'")).firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'You checked in'")).firstMatch.exists)
+        // No "0 likes": a card with no likes shows just the heart.
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label == '0 likes'")).firstMatch.exists)
+    }
+
+    func testTheFeedHasAnEmptyStateWithoutSharedStreaks() {
+        let app = launch("one")
+        XCTAssertTrue(app.descendants(matching: .any)["feed-empty"].waitForExistence(timeout: 5))
+    }
+}
+
+extension FeedUITests {
+    /// F4: a heart toggles at once, counts, and says "Not sent yet" while it waits (no iCloud in UI tests).
+    func testAHeartTogglesAndCounts() {
+        let app = launch("feed")
+        let heart = app.buttons.matching(identifier: "feed-like").firstMatch
+        XCTAssertTrue(heart.waitForExistence(timeout: 5))
+        XCTAssertEqual(heart.label, "Like")
+        heart.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'feed-like' AND label == 'Unlike'")).firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'feed-like-count' AND label == '1 like'")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Not sent yet"].exists || app.descendants(matching: .any)["Not sent yet"].exists)
+        app.buttons.matching(NSPredicate(format: "identifier == 'feed-like-count' AND label == '1 like'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["You"].waitForExistence(timeout: 3), "who liked it")
+        app.buttons["Done"].tap()
+        app.buttons.matching(NSPredicate(format: "identifier == 'feed-like' AND label == 'Unlike'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'feed-like' AND label == 'Like'")).firstMatch.waitForExistence(timeout: 3))
+    }
+}
+
+extension FeedUITests {
+    /// Comments: open the sheet from a card, accept the rules once, send, see it, take it back.
+    func testACommentCanBeWrittenAndDeleted() {
+        let app = launch("feed")
+        let open = app.buttons.matching(identifier: "feed-comment-button").firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 8))
+        open.tap()
+        let field = app.descendants(matching: .any)["feed-comment-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["comment-empty"].exists, "empty state")
+        field.tap()
+        field.typeText("Nice one")
+        app.buttons["feed-send"].tap()
+        let agree = app.buttons["photo-rules-agree"]
+        XCTAssertTrue(agree.waitForExistence(timeout: 5), "the rules come before the first comment")
+        agree.tap()
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Nice one'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "my comment shows at once")
+        row.swipeLeft()
+        app.buttons["Delete comment"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["comment-empty"].waitForExistence(timeout: 5), "taken back")
+    }
+}

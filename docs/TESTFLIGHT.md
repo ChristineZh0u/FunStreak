@@ -1,16 +1,20 @@
 # TestFlight for Fun Streak: steps for someone who has never used it
 
-Goal: install Fun Streak on 2 iPhones (2 Apple IDs) without a cable, then run the CloudKit spike (`docs/M0_SPIKE.md`).
+Goal: install Fun Streak on 2 iPhones (2 Apple IDs) without a cable, then test Shared Streaks (`docs/DEVICE_TEST.md`).
 Everything marked **YOU DO THIS** needs you. I prepared the app and did none of these steps.
 Rough time: 1 to 2 hours of your hands, plus waiting (build processing 10 to 30 minutes; invites are quick).
 
 ## What the TestFlight build is
 
-- Scheme **FunStreak-TestFlight** (target `FunStreak-TestFlight`). Same bundle id `com.christinezhou.funstreak`, version **0.1.0**.
+- Scheme **FunStreak-TestFlight** (target `FunStreak-TestFlight`). Same bundle id `com.christinezhou.funstreak`, version **0.1**.
 - The build number is the git commit count, set at build time. **Commit before every new upload**, or the upload is refused as a duplicate.
-- **Left out:** Family Controls and the Screen Time monitor extension (Apple has not approved them for distribution).
-  Sleep habits show "not available in this build" in English and Chinese.
-- **On:** iCloud (CloudKit), push, and the spike screen at **Settings tab > Developer > CloudKit spike (M0)**.
+- **Screen Time is included (build 135 and later).** Family Controls (Distribution) is on for both App IDs
+  (`com.christinezhou.funstreak` and `com.christinezhou.funstreak.monitor`). The app embeds the `FunStreakMonitor`
+  extension, both have `com.apple.developer.family-controls` and the App Group `group.com.christinezhou.funstreak`.
+  Sleep habits and the phone check are back. Screen Time is optional: access is asked only when someone turns on a
+  sleep habit and taps "Allow Screen Time access"; with no or a later revoke, the habit still works (bedtime tap only).
+- **On:** iCloud (CloudKit) and push. The scheme builds **Release** for Run and Archive, so the Developer section
+  (CloudKit spike) is **not** in this build; it is only in the Debug `FunStreak` scheme.
 - Export compliance answer is built in (`ITSAppUsesNonExemptEncryption = NO`), so App Store Connect should not ask.
 - The build always talks to CloudKit **Production** (see step 9). The normal `FunStreak` scheme (Debug) is unchanged.
 
@@ -29,7 +33,7 @@ There is also a free "Christine Zhou (Personal Team)" `LCHJ78Z78R`. **A free Per
 1. Open [App Store Connect](https://appstoreconnect.apple.com) > **Apps** > **+** > **New App**.
 2. Platform **iOS**. Name `Fun Streak` (if taken, use `Fun Streak Family`; the name can change later). Language English (U.S.).
 3. Bundle ID: pick `com.christinezhou.funstreak` from the list. If it is not in the list, first register it at
-   developer.apple.com > Certificates, IDs & Profiles > Identifiers > **+** > App IDs > App, with the capabilities **iCloud (CloudKit)** and **Push Notifications**. Do **not** tick Family Controls.
+   developer.apple.com > Certificates, IDs & Profiles > Identifiers > **+** > App IDs > App, with the capabilities **iCloud (CloudKit)**, **Push Notifications**, **App Groups** and **Family Controls**.
 4. SKU: any text, for example `funstreak01`. Save.
 5. You do not need to fill in the App Store page, screenshots or privacy answers for TestFlight testing with internal testers.
 
@@ -40,7 +44,17 @@ There is also a free "Christine Zhou (Personal Team)" `LCHJ78Z78R`. **A free Per
 3. Check Signing & Capabilities for the `FunStreak-TestFlight` target: Team `8GJMM3BB96`, **Automatically manage signing** on.
    Xcode may offer to create the iCloud container `iCloud.com.christinezhou.funstreak`. Say yes.
 4. **Product > Archive**. Wait for the Organizer window.
-5. Do **not** archive or run the normal `FunStreak` scheme on a device with this team. It asks for Family Controls and can mark your App ID so that App Store Connect later complains.
+5. Signing & Capabilities for the **FunStreakMonitor** target too: same Team, automatic signing. Both targets list
+   Family Controls, App Groups (`group.com.christinezhou.funstreak`); the app also iCloud and Push.
+   The first archive after the portal change may say "Provisioning profile doesn't include the Family Controls entitlement":
+   Xcode > Settings > Accounts > your team > **Download Manual Profiles**, then archive again.
+
+Build check (2026-12-04, commit eaebe9a, unsigned Release archive of **FunStreak-TestFlight**, version 1.0, build 88):
+archive succeeded. The app links no FamilyControls / DeviceActivity / ManagedSettings and has no Monitor extension. Entitlements
+file: CloudKit container, key-value storage, `aps-environment` = development (the App Store / TestFlight export swaps it
+to production from the distribution profile; check Organizer > Validate shows no push warning). Info.plist has
+`NSCameraUsageDescription` (en + zh-Hans in `zh-Hans.lproj/InfoPlist.strings`); no photo-library key is needed
+(PhotosPicker). `PrivacyInfo.xcprivacy` declares Photos or Videos (not linked, no tracking).
 
 ## Step 3. Upload (YOU DO THIS, 10 minutes)
 
@@ -49,7 +63,7 @@ There is also a free "Christine Zhou (Personal Team)" `LCHJ78Z78R`. **A free Per
 
 ## Step 4. Wait for processing (YOU DO THIS, 10 to 30 minutes)
 
-App Store Connect > your app > **TestFlight**. The build shows "Processing", then appears with a version `0.1.0 (<build number>)`.
+App Store Connect > your app > **TestFlight**. The build shows "Processing", then appears with a version `0.1 (<build number>)`.
 You also get an email. If it says "Missing Compliance", answer step 5.
 
 ## Step 5. Export compliance (YOU DO THIS, 1 minute, only if asked)
@@ -80,52 +94,72 @@ Not needed for 2 phones.
 2. Open the invitation email on the phone (or the TestFlight app shows the app) > **Accept** > **Install**.
 3. Make sure iCloud is on for both Apple IDs (Settings > your name > iCloud).
 
-## Step 8. Seed the CloudKit schema in Development (YOU DO THIS, 15 minutes)
+## Release 0.1 order (do these in this order)
 
-Why: a TestFlight build always uses CloudKit **Production**. Production cannot create record types on the fly (Development can).
-So the record types the spike and the sharing code use must exist in Development first, and then be **deployed** to Production.
+Version **0.1** is the first release and includes everything: Shared Streaks, photos, the Feed with likes and comments, Save to Photos (your own photos only), and join notifications.
 
-What the spike and the sharing code use (this is everything; `FSRecord` is the one record type of the group sharing):
+1. **Deploy the schema** to Production (step 9 below). Without it, every Invite fails on TestFlight.
+2. **Archive** FunStreak-TestFlight in Xcode (step 2): version **0.1**, build = git commit count.
+3. **Upload** (step 3), wait for processing (step 4), export compliance if asked (step 5).
+4. **Test on 2 iPhones**: `docs/DEVICE_TEST.md`, all 12 main steps plus the photo steps P1-P5.
 
-| Record type | Field | Type | Index needed |
+The Feed is in 0.1. Check the archive's entitlements once: `codesign -d --entitlements :- <the .app inside the archive> | grep -A1 aps`
+must say `production` (join notifications need it), and `icloud-container-environment` must not say Development in the shipped app.
+
+## Step 8. Check the schema in Development (YOU DO THIS, 10 minutes)
+
+Why: a TestFlight build always uses CloudKit **Production**. Production cannot create record types or indexes on the
+fly, so everything must exist in **Development** first and then be **deployed** (step 9). Shared streaks use the CloudKit
+**public** database; everything in it is sealed on the phone.
+
+CloudKit Console > container `iCloud.com.christinezhou.funstreak` > **Development** > Schema. It must show exactly this
+(all done in Development as of 2026-12-04):
+
+| Record type | Field | Type | Index |
 |---|---|---|---|
-| `SpikeResult` | `status` | String | none |
-| `SpikeResult` | `changedAt` | Date/Time | none |
-| `SpikeResult` | `secretName` | Encrypted String (written with `encryptedValues`) | none |
-| `SpikeJoinRequest` | `displayName` | String | none |
-| `FSRecord` | `kind` | String | none |
-| `FSRecord` | `payload` | Bytes | none |
+| `SSBox` | `tag` | String | QUERYABLE |
+| `SSBox` | `box` | Bytes (one value, not a list) | none |
+| `SSBox` | `photoData` | Bytes (one value, not a list) | none |
+| `SSBox` | `createdUserRecordName` (system, shown as `___createdBy`) | Reference | QUERYABLE |
+| `cloudkit.share` | system fields | system | none (already in Development; no build uses it any more) |
+| `FSRecord` | `kind` String, `payload` Bytes (List) | | none (already in Production; old people-groups only) |
 
-No index is needed because the spike never runs a query: it fetches by record ID, saves, deletes zones and subscribes.
-`CKShare` is a built-in system type, nothing to add. Zones and subscriptions are made at run time and are allowed in Production.
+- Field types are permanent in Production: check that `box` and `photoData` are **Bytes**, not "Bytes (List)", and not Asset.
+- Security roles: leave the defaults (anyone signed in may create; only the creator may change or delete their own record).
+- Optional: Debug build on the simulator > Settings > Developer > Public DB probe > Run: every line PASS (done 2026-12-04).
 
-Easiest way (creates the types for you):
-1. In Xcode choose scheme **FunStreak-TestFlight** and an **iPhone simulator that is signed in to iCloud** (Simulator > Settings app > Sign in).
-   Run it. A simulator run uses the Development environment.
-2. Settings tab > Developer > CloudKit spike > **0 Seed schema**. It must log **PASS**. It writes one sample of each type in a throw-away zone and deletes the zone.
-3. Check at [CloudKit Console](https://icloud.developer.apple.com/dashboard) > container `iCloud.com.christinezhou.funstreak` > **Development** > Schema > Record Types: all three types are listed with the fields above.
-
-Fallback: create the two record types by hand in the Console (Schema > Record Types > +). If the Console does not offer an encrypted string type, use the simulator way.
+**Key-value storage (hide list).** The app uses iCloud key-value storage (`com.apple.developer.ubiquity-kvstore-identifier`).
+Automatic signing adds it when you archive. If Xcode shows a signing error about it: target **FunStreak-TestFlight** >
+Signing & Capabilities > iCloud > tick **Key-value storage**, then archive again.
 
 ## Step 9. Deploy the schema to Production (YOU DO THIS, 5 minutes)
 
-1. CloudKit Console > container > **Deploy Schema Changes...** > review the list (the 3 record types) > **Deploy**.
-   You need Admin rights on the team ([Deploying a schema](https://developer.apple.com/documentation/cloudkit/deploying-an-icloud-container-s-schema)).
-2. **This cannot be undone for record types and fields.** Production schema is add-only. The types are tiny and harmless.
-3. The spike's test zones and records are deleted in spike step 13. Only the empty types stay.
-4. Never deploy anything else until we decide the real schema (M3).
+1. CloudKit Console > container > **Deploy Schema Changes...**. The list must be exactly:
+   - new record type `SSBox` with fields `tag` (String), `box` (Bytes), `photoData` (Bytes);
+   - index `tag` QUERYABLE and index `createdUserRecordName` (`___createdBy`) QUERYABLE on `SSBox`;
+   - `cloudkit.share` (it exists in Development; deploying it is harmless).
+   Anything else on the list: stop and ask before deploying. Then **Deploy**. You need Admin rights on the team
+   ([Deploying a schema](https://developer.apple.com/documentation/cloudkit/deploying-an-icloud-container-s-schema)).
+2. **This cannot be undone.** Production schema is add-only: a deployed type, field or index can never be removed or renamed.
+3. Check: Console > **Production** > Schema > Record Types shows `SSBox` with the three fields and two indexes.
 
-## Step 10. Run the spike on the 2 phones (YOU DO THIS, 30 minutes)
+## Step 10. Test Shared Streaks (YOU DO THIS, 45 minutes)
 
-1. On both phones open Fun Streak > **Settings** tab > **Developer** > **CloudKit spike (M0)**.
-2. Tap **0 Seed schema** once on phone A. It should say PASS (this proves the Production schema is deployed).
-   If it says FAIL with "cannot create new type ... in production", step 9 was not done or not finished: wait a minute and try again.
-3. Follow the table in `docs/M0_SPIKE.md` from step 1 ("Run"). Skip its Xcode setup part.
-4. **Send log** is at the bottom of the spike screen (a "Send log" button above the log lines). Send both phones' logs to me and say which phone was A.
+Go to `docs/DEVICE_TEST.md` and follow it on both phones: invite link, paste, ask to join, Yes/No, both check in, the
+Together count, remove (new key), reset invite link, leave, end, photos, and the old-streak clean-up. It lists the U-items
+each step ticks off. If an invite fails with "iCloud setup is not finished", step 9 has not finished yet: wait a few minutes.
 
 ## Things to know
 
 - Builds expire after 90 days. A new build needs a higher build number, so commit first, then archive again.
-- This build has no Screen Time check and no sleep habits. That is on purpose until Apple approves Family Controls (Distribution).
-- Request that approval now; it can take weeks.
-- Production data from the spike lives in the iCloud accounts of the testers. Step 13 of the spike deletes it.
+- Screen Time works only on a real iPhone (the Simulator never grants it). The extension runs at night and writes only
+  "limit reached" and "night ended" for a habit into the App Group; nothing leaves the phone.
+- Shared-streak data lives in the CloudKit public database, sealed on the phone, so a full personal iCloud does not
+  block it. Settings > Delete all my shared data removes everything this person wrote.
+
+- 0.1 (122): same code as 121, re-uploaded with App Store Connect distribution so it can go to external TestFlight testers.
+
+- 0.1 (135): Screen Time back in the TestFlight build. Signed archive check (2026-12-10): `xcodebuild archive
+  -allowProvisioningUpdates` of FunStreak-TestFlight succeeded with automatic signing; the app holds
+  `FunStreakMonitor.appex` (bundle id `com.christinezhou.funstreak.monitor`, same version and build), both signed with
+  `com.apple.developer.family-controls` and the App Group; the extension has its own `PrivacyInfo.xcprivacy`.

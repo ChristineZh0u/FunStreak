@@ -1,4 +1,4 @@
-#if DEBUG || M0_SPIKE
+#if DEBUG
 import CloudKit
 import SwiftUI
 import UIKit
@@ -23,17 +23,20 @@ final class CloudKitSpike: ObservableObject {
     @Published var memberShareURL = UserDefaults.standard.string(forKey: "m0.memberShareURL") ?? "" {
         didSet { UserDefaults.standard.set(memberShareURL, forKey: "m0.memberShareURL") }
     }
-    @Published var doorShareURL = UserDefaults.standard.string(forKey: "m0.doorShareURL") ?? "" {
-        didSet { UserDefaults.standard.set(doorShareURL, forKey: "m0.doorShareURL") }
+    @Published var hubShareURL = UserDefaults.standard.string(forKey: "m0.hubShareURL") ?? "" {
+        didSet { UserDefaults.standard.set(hubShareURL, forKey: "m0.hubShareURL") }
+    }
+    /// Phone B's Apple ID email or phone number, for the private invite (step 5).
+    @Published var inviteLookup = UserDefaults.standard.string(forKey: "m0.inviteLookup") ?? "" {
+        didSet { UserDefaults.standard.set(inviteLookup, forKey: "m0.inviteLookup") }
     }
     @Published var pastedURL = UserDefaults.standard.string(forKey: "m0.pastedURL") ?? "" {
         didSet { UserDefaults.standard.set(pastedURL, forKey: "m0.pastedURL") }
     }
 
     private let memberZone = CKRecordZone.ID(zoneName: "spike-member", ownerName: CKCurrentUserDefaultName)
-    private let doorZone = CKRecordZone.ID(zoneName: "spike-door", ownerName: CKCurrentUserDefaultName)
+    private let hubZone = CKRecordZone.ID(zoneName: "spike-hub", ownerName: CKCurrentUserDefaultName)
     private let resultName = "spike-result"
-    private let requestName = "spike-join-request"
 
     // Created on first use only: the container needs the iCloud entitlement, which unit tests do not exercise.
     private lazy var container = CKContainer(identifier: Self.containerID)
@@ -65,17 +68,14 @@ final class CloudKitSpike: ObservableObject {
             let result = CKRecord(recordType: "SpikeResult", recordID: CKRecord.ID(recordName: "seed-result", zoneID: zone))
             result["status"] = "done"
             result["changedAt"] = Date()
-            result.encryptedValues["secretName"] = "Mom"
-            let request = CKRecord(recordType: "SpikeJoinRequest", recordID: CKRecord.ID(recordName: "seed-request", zoneID: zone))
-            request["displayName"] = "Phone B"
+            result.encryptedValues["secretName"] = "Friend"
             // The sharing code stores everything in one record type (CloudKitBackend.recordType).
             let sharing = CKRecord(recordType: CloudKitBackend.recordType, recordID: CKRecord.ID(recordName: "seed-fs", zoneID: zone))
-            sharing["kind"] = "seed"
-            sharing["payload"] = Data("{}".utf8)
-            let (saved, _) = try await db.modifyRecords(saving: [result, request, sharing], deleting: [])
+            CloudKitBackend.fill(sharing, kind: "seed", payload: Data("{}".utf8))   // payload is Bytes (List)
+            let (saved, _) = try await db.modifyRecords(saving: [result, sharing], deleting: [])
             for (_, r) in saved { _ = try r.get() }
             _ = try await db.modifyRecordZones(saving: [], deleting: [zone])
-            log.add(.pass, "0 seed schema", "SpikeResult, SpikeJoinRequest and FSRecord(kind, payload) exist; seed zone deleted")
+            log.add(.pass, "0 seed schema", "SpikeResult and FSRecord(kind, payload) exist; seed zone deleted")
         }
     }
 
@@ -102,7 +102,7 @@ final class CloudKitSpike: ObservableObject {
             let record = CKRecord(recordType: "SpikeResult", recordID: CKRecord.ID(recordName: resultName, zoneID: memberZone))
             record["status"] = "done"
             record["changedAt"] = Date()
-            record.encryptedValues["secretName"] = "Mom 🌙"
+            record.encryptedValues["secretName"] = "Friend 🌙"
 
             let share = CKShare(recordZoneID: memberZone)
             share[CKShare.SystemFieldKey.title] = "Fun Streak spike member zone"
@@ -119,18 +119,38 @@ final class CloudKitSpike: ObservableObject {
         }
     }
 
-    /// Door zone shared to anyone with the link, read-write (how a joiner sends a request).
-    func aCreateDoorShare() {
-        run("5 door share") { [self] in
+    /// Hub zone shared privately: nobody gets in by the link alone. Phone B is looked up by its Apple ID email or phone
+    /// and added read-only, the way the app's "Invite people" sheet does it (§19, U31).
+    func aInviteByLookup() {
+        run("5 private invite") { [self] in
+            let lookup = inviteLookup.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !lookup.isEmpty else { log.add(.fail, "5 private invite", "type phone B's Apple ID email or phone first"); return }
             let db = container.privateCloudDatabase
-            _ = try await db.modifyRecordZones(saving: [CKRecordZone(zoneID: doorZone)], deleting: [])
-            let share = CKShare(recordZoneID: doorZone)
-            share[CKShare.SystemFieldKey.title] = "Fun Streak spike door"
-            share.publicPermission = .readWrite
+            _ = try await db.modifyRecordZones(saving: [CKRecordZone(zoneID: hubZone)], deleting: [])
+            let share = CKShare(recordZoneID: hubZone)
+            share[CKShare.SystemFieldKey.title] = "Fun Streak spike group"
+            share.publicPermission = .none
+            let participant = lookup.contains("@")
+                ? try await container.shareParticipant(forEmailAddress: lookup)
+                : try await container.shareParticipant(forPhoneNumber: lookup)
+            participant.permission = .readOnly
+            share.addParticipant(participant)
             let (saved, _) = try await db.modifyRecords(saving: [share], deleting: [])
             for (_, result) in saved { _ = try result.get() }
-            doorShareURL = try await fetchShareURL(zone: doorZone)
-            log.add(.pass, "5 door share", "public read-write; URL \(doorShareURL)")
+            hubShareURL = try await fetchShareURL(zone: hubZone)
+            log.add(.pass, "5 private invite", "found and added read-only; publicPermission none; URL \(hubShareURL)")
+        }
+    }
+
+    /// Who is on the hub share, with role and acceptance (U32, U33). Run after phone B accepts, and after phone C tries.
+    func aListHubParticipants() {
+        run("7 hub participants") { [self] in
+            let id = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: hubZone)
+            guard let share = try await container.privateCloudDatabase.record(for: id) as? CKShare else { throw CKError(.unknownItem) }
+            let rows = share.participants.filter { $0.role != .owner }.map {
+                "\($0.userIdentity.userRecordID?.recordName ?? "?") role \($0.role.rawValue) status \($0.acceptanceStatus.rawValue)"
+            }
+            log.add(.info, "7 hub participants", "public \(share.publicPermission.rawValue); " + (rows.isEmpty ? "none" : rows.joined(separator: "; ")))
         }
     }
 
@@ -140,35 +160,6 @@ final class CloudKitSpike: ObservableObject {
             throw CKError(.unknownItem)
         }
         return url.absoluteString
-    }
-
-    /// Reads phone B's join request; CloudKit's own creator field must name phone B.
-    func aReadJoinRequest() {
-        run("7 read request") { [self] in
-            let id = CKRecord.ID(recordName: requestName, zoneID: doorZone)
-            let record = try await container.privateCloudDatabase.record(for: id)
-            let creator = record.creatorUserRecordID?.recordName ?? "nil"
-            let modifier = record.lastModifiedUserRecordID?.recordName ?? "nil"
-            let expected = otherID
-            if creator == expected {
-                log.add(.pass, "7 read request", "creator = phone B (\(creator)), lastModified = \(modifier)")
-            } else {
-                log.add(.fail, "7 read request", "creator \(creator), lastModified \(modifier), expected \(expected)")
-            }
-        }
-    }
-
-    /// Closes the door after the first join, like the real app will.
-    func aCloseDoor() {
-        run("8 close door") { [self] in
-            let id = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: doorZone)
-            guard let share = try await container.privateCloudDatabase.record(for: id) as? CKShare else { throw CKError(.unknownItem) }
-            share.publicPermission = .none
-            let (saved, _) = try await container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
-            for (_, result) in saved { _ = try result.get() }
-            let people = share.participants.filter { $0.role != .owner }.count
-            log.add(.pass, "8 close door", "publicPermission none; \(people) non-owner participant(s) still listed")
-        }
     }
 
     /// Changes the result so phone B should get a silent push.
@@ -199,8 +190,8 @@ final class CloudKitSpike: ObservableObject {
 
     func aDeleteZones() {
         run("13 delete zones") { [self] in
-            _ = try await container.privateCloudDatabase.modifyRecordZones(saving: [], deleting: [memberZone, doorZone])
-            log.add(.pass, "13 delete zones", "member and door zones deleted; now run 14 on phone B")
+            _ = try await container.privateCloudDatabase.modifyRecordZones(saving: [], deleting: [memberZone, hubZone])
+            log.add(.pass, "13 delete zones", "member and hub zones deleted; now run 14 on phone B")
         }
     }
 
@@ -233,7 +224,7 @@ final class CloudKitSpike: ObservableObject {
             let status = record["status"] as? String ?? "nil"
             let secret = record.encryptedValues["secretName"] as? String
             log.add(.pass, check, "status \(status)")
-            log.add(secret == "Mom 🌙" ? .pass : .fail, "4b encrypted field", "value \(secret ?? "nil")")
+            log.add(secret == "Friend 🌙" ? .pass : .fail, "4b encrypted field", "value \(secret ?? "nil")")
         }
     }
 
@@ -254,13 +245,21 @@ final class CloudKitSpike: ObservableObject {
         }
     }
 
-    func bWriteRequest() {
-        run("6b write request") { [self] in
-            guard let zone = sharedZone("spike-door") else { log.add(.fail, "6b write request", "accept the door link first"); return }
-            let record = CKRecord(recordType: "SpikeJoinRequest", recordID: CKRecord.ID(recordName: requestName, zoneID: zone))
-            record["displayName"] = "Phone B"
-            _ = try await container.sharedCloudDatabase.save(record)
-            log.add(.pass, "6b write request", "join request written into the door zone")
+    /// Phone C (a third Apple ID that was NOT invited) opens the forwarded hub link. It must be refused.
+    func cTryForwardedLink() {
+        busy = true
+        Task {
+            defer { busy = false }
+            guard let url = URL(string: pastedURL.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+                log.add(.fail, "21 forwarded link", "paste the hub URL first"); return
+            }
+            do {
+                let metadata = try await container.shareMetadata(for: url)
+                _ = try await container.accept(metadata)
+                log.add(.fail, "21 forwarded link", "accepted by a person who was not invited")
+            } catch {
+                log.add(.pass, "21 forwarded link", "refused: \(describe(error))")
+            }
         }
     }
 
@@ -304,12 +303,12 @@ final class CloudKitSpike: ObservableObject {
         }
     }
 
-    /// Phone B leaves the door share by deleting it from its shared database.
-    func bLeaveDoor() {
+    /// Phone B leaves the hub share by deleting it from its shared database.
+    func bLeaveHub() {
         run("15 leave") { [self] in
-            guard let zone = sharedZone("spike-door") else { log.add(.fail, "15 leave", "no door zone"); return }
+            guard let zone = sharedZone("spike-hub") else { log.add(.fail, "15 leave", "no hub zone"); return }
             _ = try await container.sharedCloudDatabase.deleteRecord(withID: CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zone))
-            log.add(.pass, "15 leave", "left the door share")
+            log.add(.pass, "15 leave", "left the hub share")
         }
     }
 }
@@ -335,10 +334,11 @@ struct CloudKitSpikeView: View {
             Section {
                 button("2 Create member zone + private read-only share", spike.aCreateMemberShare)
                 shareRow("Send member share URL", spike.memberShareURL)
-                button("5 Create door (link, read-write)", spike.aCreateDoorShare)
-                shareRow("Send door URL", spike.doorShareURL)
-                button("7 Read B's join request", spike.aReadJoinRequest)
-                button("8 Close the door", spike.aCloseDoor)
+                TextField(text: $spike.inviteLookup, prompt: Text(verbatim: "Phone B's Apple ID email or phone")) { Text(verbatim: "Invite") }
+                    .font(.caption).textInputAutocapitalization(.never).autocorrectionDisabled()
+                button("5 Invite B privately (read-only, no public link)", spike.aInviteByLookup)
+                shareRow("Send hub URL (to B, and forward it to C)", spike.hubShareURL)
+                button("7 List hub participants (role, accepted)", spike.aListHubParticipants)
                 button("10 Change result (B should get a push)", spike.aChangeResult)
                 button("11 Remove B from member share", spike.aRemoveParticipant)
                 button("13 Delete both zones", spike.aDeleteZones)
@@ -351,12 +351,16 @@ struct CloudKitSpikeView: View {
                 button("3 Accept pasted URL", spike.bAccept)
                 button("4 Read A's result (+ encrypted field)", spike.bReadResult)
                 button("6 Try to edit A's result (must fail)", spike.bTryEdit)
-                button("6b Write join request into door", spike.bWriteRequest)
                 button("9 Subscribe to shared database", spike.bSubscribe)
                 button("12 Read after removal (must fail)", spike.bReadAfterRemoval)
                 button("14 Check spike zones are gone", spike.bCheckZonesGone)
-                button("15 Leave the door share", spike.bLeaveDoor)
+                button("15 Leave the hub share", spike.bLeaveHub)
             } header: { Text(verbatim: "Phone B (member)") }
+
+            Section {
+                Text(verbatim: "A third Apple ID that was not invited. Paste the forwarded hub URL above first.").font(.caption)
+                button("21 Open the forwarded hub link (must fail)", spike.cTryForwardedLink)
+            } header: { Text(verbatim: "Phone C (not invited)") }
 
             Section {
                 Text(verbatim: log.summary)

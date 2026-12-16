@@ -45,9 +45,11 @@ struct ParticipantInfo: Hashable {
     var userID: UserID
     var permission: SharePermission
     var accepted: Bool
-    /// True when the owner added this person by user ID (a private participant). False when they joined by a public link.
+    /// True when the owner added this person (a private participant). False when they joined by a public link.
     /// Only invited participants survive the public permission being set to `.none`.
     var invited: Bool = false
+    /// A name or the email/phone the owner used, for "Invited, not joined yet". Nil when unknown.
+    var displayName: String? = nil
 }
 
 enum BackendAccountStatus: Equatable {
@@ -79,6 +81,9 @@ enum BackendError: Error, Equatable {
     case invalidShareURL
     case notOwner(ZoneRef)
     case serverRecordChanged(ZoneRef, String)   // a save hit a stale tag; retry after merge
+    /// The Production schema is missing a type or field this build writes ("Cannot create new type ... in production
+    /// schema"). Only a schema deploy (or an app update) fixes it.
+    case schemaNotReady
     case other(String)
 
     /// True for errors that go away on their own; the caller should retry later and stay quiet in the UI.
@@ -112,19 +117,9 @@ protocol SharingBackend: AnyObject {
     func visibleZones() async -> [ZoneRef]
     func records(in zone: ZoneRef) async -> [BackendRecord]
 
-    // MARK: Sharing (docs: CKShare, one share per zone)
-    func createShare(zone: ZoneRef, publicPermission: SharePermission, title: String) async throws -> URL
-    func shareURL(for zone: ZoneRef) async -> URL?
-    func setPublicPermission(_ permission: SharePermission, zone: ZoneRef) async throws
-    func participants(of zone: ZoneRef) async throws -> [ParticipantInfo]
-    /// Owner only. Adding someone sends them nothing: they still need the URL (docs review point 4).
-    func addParticipant(_ user: UserID, to zone: ZoneRef, permission: SharePermission) async throws
-    func removeParticipant(_ user: UserID, from zone: ZoneRef) async throws
-    /// Reads a share's metadata without accepting it: which zone it is and who owns it. Used to refuse a forged
-    /// pointer before any of its data enters this phone (review point 10).
-    func peekShare(_ url: URL) async throws -> ZoneRef
-    /// Fetches the share's metadata and accepts it. The zone then shows up in `visibleZones()`.
-    func acceptShare(_ url: URL) async throws -> ZoneRef
+    // MARK: Old shares (P7): only what leaving old groups and the clean-up need. Shared streaks write no CKShare;
+    // making or changing shares was removed from this protocol (code review #14). The in-memory fake keeps those
+    // methods on its own type, for tests that set up old groups.
     /// Every zone this phone owns in its private database (not the ones shared with it). For a full wipe (review point 34).
     func ownedZones() async throws -> [ZoneRef]
     /// A participant leaves a share (not the owner).

@@ -1,4 +1,6 @@
+#if !NO_SCREEN_TIME
 import FamilyControls
+#endif
 import XCTest
 @testable import FunStreak
 
@@ -6,6 +8,14 @@ private struct FailingScreenTime: ScreenTimeMonitoring {
     struct Denied: Error {}
     var isAuthorized: Bool { false }
     func requestAuthorization() async throws { throw Denied() }
+    func startMonitoring(habitID: Habit.ID, settings: SleepSettings, selection: FamilyActivitySelection) throws {}
+    func stopMonitoring(habitID: Habit.ID) {}
+}
+
+private struct DeniedScreenTime: ScreenTimeMonitoring {
+    var isAuthorized: Bool { false }
+    var isDenied: Bool { true }
+    func requestAuthorization() async throws { throw FailingScreenTime.Denied() }
     func startMonitoring(habitID: Habit.ID, settings: SleepSettings, selection: FamilyActivitySelection) throws {}
     func stopMonitoring(habitID: Habit.ID) {}
 }
@@ -26,6 +36,21 @@ private struct HangingScreenTime: ScreenTimeMonitoring {
 
 @MainActor
 final class HabitEditorStateTests: XCTestCase {
+    /// User report "I can't put Chinese in the name": a Chinese name is saved as typed, and a shared streak keeps it
+    /// whole (the 40 cap counts characters, so 41 Chinese characters keep 40, never a broken half).
+    func testAChineseNameIsSavedAndSharedWhole() {
+        let model = AppModel(repository: InMemoryRepository(), nightStore: InMemoryNightStore(), screenTime: NoScreenTime())
+        let draft = HabitEditorState(habit: nil)
+        draft.name = " 每天读书 "
+        draft.emoji = "📖"
+        draft.sharedOn = true
+        XCTAssertTrue(draft.save(into: model))
+        XCTAssertEqual(model.data.habits.map(\.name), ["每天读书"])
+        XCTAssertEqual(model.data.sharedStreaks.map(\.goal.name), ["每天读书"])
+        let long = String(repeating: "读", count: 41)
+        XCTAssertEqual(Limits.clean(long, max: 40), String(repeating: "读", count: 40))
+    }
+
     private func filledDraft() -> HabitEditorState {
         let draft = HabitEditorState(habit: nil)
         draft.name = "Early bird"
@@ -57,10 +82,10 @@ final class HabitEditorStateTests: XCTestCase {
     func testSavingTwiceAfterScreenTimeFailureAddsOneHabit() {
         let model = AppModel(repository: InMemoryRepository(), nightStore: InMemoryNightStore(), screenTime: FailingScreenTime())
         let draft = filledDraft()
-        XCTAssertFalse(draft.save(into: model))   // phone check cannot start, page stays open
-        XCTAssertNotNil(draft.problem)
+        XCTAssertTrue(draft.save(into: model))    // the phone check is optional for sleep: the editor closes
+        XCTAssertNil(draft.problem)
         draft.name = "Early bird 2"
-        XCTAssertFalse(draft.save(into: model))   // second Save
+        XCTAssertTrue(draft.save(into: model))    // second Save
         XCTAssertEqual(model.data.habits.count, 1)
         XCTAssertEqual(model.data.habits.first?.id, draft.habitID)
         XCTAssertEqual(model.data.habits.first?.name, "Early bird 2")
@@ -93,5 +118,17 @@ final class HabitEditorStateTests: XCTestCase {
         let draft = filledDraft()
         _ = await draft.requestAccess(using: FailingScreenTime())
         XCTAssertEqual(draft.problem, "没有获得屏幕使用时间权限。这需要真实的 iPhone，你可以在“设置”App 中更改。")
+    }
+
+    /// Screen Time is optional: with access denied (or taken away later) the sleep habit is still saved and still counts.
+    func testADeniedScreenTimeStillSavesTheSleepHabit() {
+        let model = AppModel(repository: InMemoryRepository(), nightStore: InMemoryNightStore(), screenTime: DeniedScreenTime())
+        XCTAssertTrue(model.screenTime.isDenied)
+        XCTAssertFalse(NoScreenTime().isDenied, "the default is not denied")
+        let draft = filledDraft()
+        XCTAssertTrue(draft.save(into: model), "the bedtime is saved and the editor closes; the section says the check is off")
+        XCTAssertNil(draft.problem)
+        XCTAssertEqual(model.data.habits.map(\.name), ["Early bird"], "the habit itself is saved")
+        XCTAssertNotNil(model.data.habits.first?.sleep)
     }
 }
