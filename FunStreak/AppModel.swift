@@ -31,6 +31,8 @@ final class AppModel: ObservableObject, LocalStore {
     @Published var pendingPublicJoin: PendingPublicJoin?
     /// Why opening, pasting or joining an invite did not work. Shown as an alert by the root view.
     @Published var joinError: String?
+    /// Opens the debug report from a join error (the join sheet or the root alert).
+    @Published var showDebugReport = false
     @Published var cloudStatus: CloudStatus = .unknown
     @Published var sharingBusy = false
     /// Which holder owns the sharing gate; a waiter that gave up after the timeout takes it over.

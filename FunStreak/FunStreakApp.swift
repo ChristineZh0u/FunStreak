@@ -87,10 +87,14 @@ struct RootView: View {
         .task { await model.onBecameActive(); showMissedIfAny() }
         .onAppear { if ![0, 1, 2].contains(tab) { tab = 0 } }   // an old Groups / History tab choice
         .sheet(item: $model.pendingPublicJoin, onDismiss: { model.presentPendingNotifyPrompt() }) { p in PublicJoinSheet(pending: p).environmentObject(model) }
-        .alert(tr("Could not join"), isPresented: Binding(get: { model.joinError != nil }, set: { if !$0 { model.joinError = nil } })) {
+        .alert(tr("Could not join"), isPresented: Binding(get: { model.joinError != nil && model.pendingPublicJoin == nil }, set: { if !$0 { model.joinError = nil } })) {
+            Button(tr("Send report")) { model.joinError = nil; model.showDebugReport = true }
             Button(tr("OK"), role: .cancel) { model.joinError = nil }
         } message: { Text(verbatim: model.joinError ?? "") }
 
+        .sheet(isPresented: Binding(get: { model.showDebugReport && model.pendingPublicJoin == nil }, set: { model.showDebugReport = $0 })) {
+            DebugReportSheet().environmentObject(model)
+        }
         .sheet(isPresented: Binding(get: { migrationShowingResult
                                         || (model.needsGroupsMigrationAnswer && !migrationDeclined && model.pendingPublicJoin == nil) },
                                     set: { if !$0 { if !migrationShowingResult { migrationDeclined = true }; migrationShowingResult = false } })) {

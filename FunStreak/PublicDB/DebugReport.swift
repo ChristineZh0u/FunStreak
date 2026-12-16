@@ -155,6 +155,7 @@ struct DebugReportSheet: View {
     @State private var report = ""
     @State private var mail = false
     @State private var copied = false
+    @State private var mailTrouble: String?
 
     var body: some View {
         NavigationStack {
@@ -169,13 +170,19 @@ struct DebugReportSheet: View {
                 Section {
                     let env = DebugReport.environment(cloudStatus: "")
                     if MFMailComposeViewController.canSendMail() {
-                        Button(tr("Send by email")) { mail = true }.buttonStyle(.campfirePrimary)
+                        Button(tr("Send by email")) { mailTrouble = nil; mail = true }.buttonStyle(.campfirePrimary)
+                            .accessibilityIdentifier("debug-report-send")
                     } else {
                         Text(tr("Mail is not set up on this iPhone. Copy the report or share it.")).font(.footnote).foregroundStyle(Theme.textSecondary)
-                        Button(copied ? tr("Copied") : tr("Copy")) { UIPasteboard.general.string = report; copied = true }.buttonStyle(.campfireSecondary)
-                        ShareLink(item: report, subject: Text(verbatim: DebugReport.subject(env))) { Text(tr("Share")).frame(maxWidth: .infinity) }
-                            .buttonStyle(.campfireSecondary)
                     }
+                    if let mailTrouble {
+                        Text(verbatim: mailTrouble).font(.footnote).foregroundStyle(Theme.warn).accessibilityIdentifier("debug-report-trouble")
+                    }
+                    // Copy and Share are always here: a report never ends in a dead end.
+                    Button(copied ? tr("Copied") : tr("Copy")) { UIPasteboard.general.string = report; copied = true }.buttonStyle(.campfireSecondary)
+                        .accessibilityIdentifier("debug-report-copy")
+                    ShareLink(item: report, subject: Text(verbatim: DebugReport.subject(env))) { Text(tr("Share")).frame(maxWidth: .infinity) }
+                        .buttonStyle(.campfireSecondary).accessibilityIdentifier("debug-report-share")
                 }
                 .listRowBackground(Color.clear)
             }
@@ -184,7 +191,14 @@ struct DebugReportSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Close")) { dismiss() } } }
             .sheet(isPresented: $mail) {
                 MailComposer(to: AppModel.supportEmail, subject: DebugReport.subject(DebugReport.environment(cloudStatus: "")),
-                             body: report, attachment: nil) { _ in mail = false; dismiss() }
+                             body: report, attachment: nil) { outcome in
+                    mail = false
+                    switch outcome {
+                    case .sent, .saved: dismiss()
+                    case .cancelled: break                                   // stay here: nothing was sent, the choices are still below
+                    case .failed: mailTrouble = tr("The email could not be opened. Copy the report or share it instead.")
+                    }
+                }
             }
         }
         .onAppear { report = model.debugReportText }

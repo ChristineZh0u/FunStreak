@@ -388,12 +388,39 @@ struct CameraPicker: UIViewControllerRepresentable {
     }
 }
 
+/// How the mail screen ended. Only `.sent` and `.saved` close the screen that opened it; a cancel or a failure leaves the person
+/// where they were, with the copy and share choices still there (a failed or cancelled compose used to close the whole report).
+enum MailOutcome: Equatable {
+    case sent, saved, cancelled, failed
+
+    init(_ result: MFMailComposeResult, error: Error?) {
+        if error != nil { self = .failed; return }
+        switch result {
+        case .sent: self = .sent
+        case .saved: self = .saved
+        case .cancelled: self = .cancelled
+        default: self = .failed
+        }
+    }
+
+    var closesTheReport: Bool { self == .sent || self == .saved }
+}
+
 struct MailComposer: UIViewControllerRepresentable {
     let to: String
     let subject: String
     let body: String
     let attachment: Data?
-    let onDone: (Bool) -> Void
+    let onResult: (MailOutcome) -> Void
+
+    init(to: String, subject: String, body: String, attachment: Data?, onResult: @escaping (MailOutcome) -> Void) {
+        self.to = to; self.subject = subject; self.body = body; self.attachment = attachment; self.onResult = onResult
+    }
+
+    /// The older call sites: true when it was sent or saved.
+    init(to: String, subject: String, body: String, attachment: Data?, onDone: @escaping (Bool) -> Void) {
+        self.init(to: to, subject: subject, body: body, attachment: attachment) { onDone($0.closesTheReport) }
+    }
 
     func makeUIViewController(context: Context) -> MFMailComposeViewController {
         let m = MFMailComposeViewController()
@@ -406,13 +433,13 @@ struct MailComposer: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ uiViewController: MFMailComposeViewController, context: Context) {}
-    func makeCoordinator() -> Coordinator { Coordinator(onDone: onDone) }
+    func makeCoordinator() -> Coordinator { Coordinator(onResult: onResult) }
 
     final class Coordinator: NSObject, MFMailComposeViewControllerDelegate {
-        let onDone: (Bool) -> Void
-        init(onDone: @escaping (Bool) -> Void) { self.onDone = onDone }
+        let onResult: (MailOutcome) -> Void
+        init(onResult: @escaping (MailOutcome) -> Void) { self.onResult = onResult }
         func mailComposeController(_ controller: MFMailComposeViewController, didFinishWith result: MFMailComposeResult, error: Error?) {
-            onDone(result == .sent || result == .saved)
+            onResult(MailOutcome(result, error: error))
         }
     }
 }

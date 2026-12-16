@@ -153,8 +153,18 @@ struct PublicJoinSheet: View {
                     }
                 }
                 .campfireRow()
+                if let problem = model.joinError {
+                    Section {
+                        Text(verbatim: problem).font(.footnote).foregroundStyle(Theme.text)
+                            .accessibilityIdentifier("join-error")
+                        Button(tr("Send report")) { model.showDebugReport = true }
+                            .accessibilityIdentifier("join-send-report")
+                    } header: { Text(tr("Could not join")) }
+                    .campfireRow()
+                }
                 Section {
-                    AsyncButton(tr("Ask to join")) {
+                    AsyncButton(model.joinError == nil ? tr("Ask to join") : tr("Try again")) {
+                        model.joinError = nil
                         if !model.nameReady { guard model.setDisplayName(name) else { return } }
                         working = true
                         await model.finishPublicJoin(linking: makeNew ? nil : choice, myTarget: makeNew ? myTarget : nil)
@@ -170,7 +180,9 @@ struct PublicJoinSheet: View {
             .navigationTitle(tr("Join?"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { model.pendingPublicJoin = nil } } }
+            .sheet(isPresented: $model.showDebugReport) { DebugReportSheet().environmentObject(model) }
             .onAppear {
+                model.joinError = nil
                 choice = SharedStreakPeriods.defaultLink(habits: model.data.habits, goal: pending.goal)?.id
                 makeNew = compatible.isEmpty
             }

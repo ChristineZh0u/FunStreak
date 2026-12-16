@@ -13838,6 +13838,22 @@
           }
         }
       }
+    },
+    "The email could not be opened. Copy the report or share it instead." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The email could not be opened. Copy the report or share it instead."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法打开邮件。请复制报告或分享出去。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
