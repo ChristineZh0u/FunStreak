@@ -1,7 +1,7 @@
 # Dual camera post, "Posted!" screen, Feed and post detail restyle (plan, not built)
 
-Status: PLAN ONLY, 2026-12-15, after build 152. Nothing is built until Christine answers the open decisions (section 9),
-because this changes the 0.1 scope. Designs: `~/.kiro/crew/uploads/fd58a8f1..._Sleep_Early_Check-In_Posted.png`
+Status: PLAN ONLY, 2026-12-15, after build 152. Nothing is built until Christine answers the open decisions in section 9
+(D2 cost, D6 scope and order, P1 privacy), because this changes the 0.1 scope. Designs: `~/.kiro/crew/uploads/fd58a8f1..._Sleep_Early_Check-In_Posted.png`
 (Share a Moment + Posted!) and `~/.kiro/crew/uploads/998b0d6a..._FunStreak_Sleep_Streak_Social_UI.png` (Feed + Post).
 
 ## 1. What exists today (reuse, do not duplicate)
@@ -19,6 +19,21 @@ because this changes the 0.1 scope. Designs: `~/.kiro/crew/uploads/fd58a8f1..._S
 | Hero art | `Assets.xcassets/Hero/hero-*` (day, evening, morning, night) + fire frames | campfire scenes, no animal scene |
 | Camera permission | `NSCameraUsageDescription` in `InfoPlist.xcstrings` ("Take a photo to show your check-in to the people in your shared streak.") | present, EN + zh |
 
+## 1b. How BeReal does it (Christine: "look at how BeReal does it")
+
+Sources (given by Christine, paraphrased): [BeReal help: Time to BeReal](https://help.bereal.com/hc/en-us/articles/7350386715165--Time-to-BeReal),
+[PCMag: How to BeReal](https://www.pcmag.com/how-to/how-to-bereal-and-ditch-the-curated-influencer-shots-for-random-daily-photos).
+
+| BeReal | Fun Streak (decided) |
+|---|---|
+| One shot uses the front and back cameras at the same time | **Dual** mode does the same (multi-cam). Phones without multi-cam: back photo, then the selfie after a 3-second countdown (D9) |
+| Shown as one collage, selfie as a small inset over the main photo | **One composited image** with the selfie inset top-left (D1, per Christine's "default to one composite") |
+| Retake as often as you like before posting | **Unlimited Retake** before Post |
+| No filters or effects | **No filters, effects, stickers or zoom-beauty** in the camera; the emoji row only adds emoji to the caption text |
+| "Late" posts are marked | **Not built** (D10): our posts are optional; a check-in never needs a photo |
+| You see friends' posts only after you post | **Not built**: the Feed is always open to group members |
+| Daily random-time notification | **Not built**: our reminders are the habit's own (bedtime, limits) |
+
 ## 2. Scope
 
 IN (adapted to private groups):
@@ -29,7 +44,8 @@ IN (adapted to private groups):
 5. **Post detail** (photo, likes, comments with replies and likes on comments, "Add a comment" bar).
 
 NOT BUILT (do not fit the private-groups model): For You / Groups / Following tabs, search, Discover tab, bookmarks,
-public or "following" feed, the mockup's bottom tab bar (My Habits / Groups / + / Discover / Me). The Feed stays
+public or "following" feed, the mockup's bottom tab bar (My Habits / Groups / + / Discover / Me), and the BeReal-only
+rules: "late" marker, "post to see friends' posts", random daily time, filters or effects. The Feed stays
 group-only, newest first. The mockup's "Newest" sort menu on comments is also left out (comments stay oldest-first in
 a thread, as now).
 
@@ -41,10 +57,10 @@ a thread, as now).
 | Cancel / "Share a Moment" / Post | `PostSheet` toolbar: Cancel = today's Skip (changes nothing); Post = today's Share; disabled while empty or working |
 | Group + habit row with chevron | New `PostTargetRow`: group avatar = group emoji (no group pictures exist), group name, habit emoji + name + "Check-in". Menu lists only targets that can take a post today: groups where I checked in today and have not posted, plus "Only me" (personal post, stays on the phone). Default = the check-in that opened the sheet |
 | Big photo with selfie inset top-left, × to remove | `DualPhotoView`: back photo fills, selfie 30% width, rounded 12 pt, 2 pt cream border, top-left 12 pt inset. × clears both |
-| Retake | re-opens the camera in the current mode |
-| "Dual" pill on the photo + Dual / Front / Back / Photo buttons | `CaptureModePicker` (4 buttons, the chosen one outlined green). Photo = `PhotosPicker` (no inset). The pill on the photo only shows which mode took it (not a second control). Dual hidden when the device has no camera (simulator) |
+| Retake | re-opens the camera in the current mode; unlimited before Post (BeReal) |
+| "Dual" pill on the photo + Dual / Front / Back / Photo buttons | `CaptureModePicker` (4 buttons, the chosen one outlined green). Photo = `PhotosPicker` (no inset). The pill on the photo only shows which mode took it (not a second control). Dual falls back to two steps when multi-cam is unsupported, and is hidden only with no camera at all (simulator) |
 | Camera off (denied or restricted) | Dual / Front / Back disabled; one line "Camera is off for Fun Streak" with Open Settings; Photo (library) still works |
-| Caption with "46 / 200" | the existing caption field and counter (limit: decision D3) |
+| Caption with "46 / 200" | the existing caption field; the mockup shows /200, we show **/140** on purpose (D3) |
 | Emoji row (🛏 🔥 ⛰ ☕ 🌱 🌙 ···) | Quick emoji that are **inserted into the caption** (no new data). First is the habit's emoji, then a fixed set; ··· opens the existing emoji picker (`HabitEditor`'s) |
 
 ### Posted! (new `Feed/PostedView.swift`, shown inside the same sheet after Post succeeds)
@@ -91,8 +107,8 @@ a thread, as now).
 - **Fallback** (no multi-cam, session fails, or `hardwareCost > 1`): take the back photo, then the app switches to the
   front camera and shows "Now a selfie" with a 3-second countdown, then composes both. Same result, two presses.
 - **Front only / Back only**: one camera, no inset. **Photo**: library pick, no inset, no camera permission needed.
-- **Mirroring**: the front preview is mirrored, the captured selfie is not. The composite uses the **mirrored** selfie so the
-  post looks like what the person saw (BeReal does the same). Tested on a phone.
+- **Mirroring**: the front preview is mirrored, the captured selfie is not. Our choice: the composite uses the **mirrored**
+  selfie so the post matches the preview (we do not claim BeReal does this). To test on a phone.
 - **One aspect ratio**: preview, capture crop and composite all use 3:4 portrait; the back photo is center-cropped to 3:4,
   the selfie to 3:4, so what is framed is what is posted.
 - **Memory**: both photos are first downscaled with ImageIO (the `PhotoPrep` path, about 1600 px back, 480 px selfie), then
@@ -109,7 +125,7 @@ a thread, as now).
 
 ## 5. Storage (decision D1 and D2)
 
-**Recommendation D1: one composited image.** The selfie inset is drawn onto the back photo on the phone, then the
+**D1 (decided, per Christine's default): one composited image.** The selfie inset is drawn onto the back photo on the phone, then the
 result goes through `PhotoPrep` unchanged (metadata stripped, <= 150 KB, 160 px thumb).
 - No schema change, no new sealed field, no new record, old builds show it correctly (they see one photo).
 - Same storage as today's single photo.
@@ -159,17 +175,27 @@ not in this plan).
 - Reduce Motion: no ribbon spring, no confetti; fades only.
 - VoiceOver order on the card: name, time, habit, caption, photo, streak, likes, comments, More actions.
 
-## 9. Open decisions for Christine
+## 9. Decisions
 
-| # | Decision | Recommendation |
+Decided from the code, BeReal's model and Christine's defaults (FYI, no answer needed):
+| # | Decision | Why |
 |---|---|---|
-| D1 | One composite photo vs two images | **One composite** (no schema change, same storage; loses tap-to-swap and moving the inset) |
-| D2 | Photo size | **Keep 150 KB**; check CloudKit Console usage before release |
-| D3 | Caption 140 -> 200 characters (mockup shows /200) | **Keep 140 for 0.1** (the counter shows /140). Builds before the change cut longer captions to 140 on their screens, on read and write (not rejected), and Chinese or emoji hit the 420-byte cap first. Raising it needs 200 chars and ~600 bytes, in 0.2 |
-| D4 | Replies and likes on comments | **Not in 0.1.** Both need new optional sealed fields (`FeedComment.replyTo`, a new key space for comment likes, since `ReactionsPayload.likes` is keyed by feed item). Older builds show replies as flat comments, and each reply counts toward the 5-comments-per-person-per-post cap. Build later as its own step |
-| D5 | Posted! art: reuse the campfire hero vs new animal pixel scene | **Reuse hero art** now; new scene only if she makes or orders the art |
-| D6 | 0.1 or after 0.1 | **Dual camera after 0.1.** It is new native camera code testable only on real phones, adds review risk, and must not hold up the 2-phone test (`docs/DEVICE_TEST.md`). Build B (Feed + detail restyle) is lower risk and could go first, even in 0.1 |
-| D7 | Emoji row meaning | **Inserts the emoji into the caption** (no new data, no reactions) |
+| D1 | **One composited image** (selfie inset drawn on the back photo) | Christine's default; BeReal's collage; no schema change; old builds show it. Loses tap-to-swap and moving the inset later, and every report or save holds both faces (the poster sees this before Post) |
+| D3 | **Caption stays 140** (we show /140, the mockup's /200 is not followed) | older builds cut longer captions on read; Chinese/emoji hit the 420-byte cap first. 200 needs a format step later |
+| D4 | **Replies and likes on comments: after 0.1** (timing follows D6) | new sealed fields; old builds would show replies flat and count them in the 5-per-person cap |
+| D5 | **Posted! reuses the campfire hero art** | new animal art only if Christine supplies it |
+| D7 | **Emoji row adds emoji to the caption** | no filters or stickers; no new data |
+| D8 | **Retake unlimited, no filters/effects** | BeReal |
+| D9 | **Fallback**: back photo, then the selfie after a 3-second countdown | BeReal-like result on phones without multi-cam |
+| D10 | **No "late" marker, no "post to see others"** (not built) | our posts are optional; a check-in never needs a photo |
+| D11 | **Mirrored selfie** in the composite | our choice: the post matches the preview |
+
+Open for Christine (cost, privacy, 0.1 scope):
+| # | Question | Recommendation |
+|---|---|---|
+| D2 | Storage cost: 150 KB per post, photos never expire (~55 MB a year per daily poster, ~1.1 GB a year for a 20-person daily group) on the app's CloudKit public database | **Keep 150 KB**; she checks CloudKit Console > Usage once before release |
+| D6 | 0.1 scope and order | **Dual camera (Build A) after 0.1.** Build B (Feed + post page restyle, no data change) may go into 0.1 if she wants a nicer Feed before the 2-phone test; otherwise also after 0.1 |
+| P1 | Privacy label: we believe selfies need no change (Photos already declared, no face detection) | She confirms in App Store Connect when submitting the dual-camera build |
 
 ## 10. Effort and order (G)
 
@@ -191,3 +217,6 @@ A separate reviewer read this plan, the designs and the cited code. Applied: the
 manual connections; mirroring, one aspect ratio, memory, interruptions, camera-denied state; the pending state on Posted!;
 the card shows the poster's own streak, Posted! the group streak; alt text made one rule; privacy wording "we believe";
 D6 now "dual camera after 0.1, Build B may go first". Not changed: the composite recommendation (D1) and 150 KB (D2).
+Second pass (same day): BeReal's model added (section 1b); D1 (Christine's default), D3, D4, D5, D7 to D11 decided;
+open list cut to cost, scope and privacy (D2, D6, P1). A second reviewer checked this: mirroring is worded as our choice
+(not claimed for BeReal), the /200 vs /140 note fixed, the fallback wording made consistent.
