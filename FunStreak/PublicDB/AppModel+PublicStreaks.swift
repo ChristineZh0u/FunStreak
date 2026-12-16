@@ -56,7 +56,11 @@ extension AppModel {
             pendingPublicJoin = nil
             openSharedID = p.streakID
             joinError = nil
-        } catch { joinError = Self.message(for: error) }
+        } catch {
+            // A habit made for this join goes again, so "Try again" does not leave a second copy (it has no check-ins yet).
+            if habit == nil { deleteHabit(id) }
+            joinError = Self.message(for: error)
+        }
     }
 
     /// Owner: Yes or No to one join request (D1).
