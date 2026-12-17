@@ -341,7 +341,6 @@ extension TodayViewModelTests {
         XCTAssertEqual(badge?.met, 2)
         XCTAssertEqual(badge?.counted, 3)
         XCTAssertTrue(vm.sharedCards.isEmpty, "the same streak is not shown a second time")
-        XCTAssertTrue(vm.hasMoreShared, "See all still lists it")
     }
 
     func testAStreakThatNeedsSomethingKeepsItsSectionCardAndHasNoBadge() {

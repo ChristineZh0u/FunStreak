@@ -459,7 +459,6 @@ struct TodayViewModel {
 
     /// Every shared streak, as cards in the user's order (the caller shows 3 and "See all").
     /// Including ended ones (read-only history), for the "See all" list.
-    var allSharedCards: [SharedCard] { model.todaySharedStreaks.map { Self.sharedCard($0, model: model) } }
 
     var hasEndedShared: Bool { model.todaySharedStreaks.contains { $0.endedDay != nil } }
 
@@ -508,8 +507,17 @@ struct TodayViewModel {
         return tr("Nobody has joined \(s.goal.name) yet")
     }
 
-    /// More shared streaks than the ones on Today (merged into habit cards, or ended): "See all" has them.
-    var hasMoreShared: Bool { model.todaySharedStreaks.count > sharedCards.count }
+    /// A group with no card under Today > Groups, shown as a plain row there.
+    struct OtherGroup: Identifiable, Equatable { var id: UUID; var title: String; var note: String }
+
+    /// Groups that get no card under Groups: ended, no habit linked on this phone, a request waiting, or an answer.
+    var otherGroups: [OtherGroup] {
+        let shown = Set(groupCards.map(\.id))
+        return model.todaySharedStreaks.filter { !shown.contains($0.id) }.map { s in
+            OtherGroup(id: s.id, title: "\(s.goal.emoji) \(s.goal.name)",
+                       note: s.endedDay != nil ? tr("Ended") : needsText(s, Self.sharedCard(s, model: model)))
+        }
+    }
 }
 
 extension TodayModeling {

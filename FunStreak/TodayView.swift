@@ -3,7 +3,6 @@ import SwiftUI
 /// Places Today can push (groups live here now that there is no Groups tab). Habits push their plain ID.
 enum TodayRoute: Hashable {
     case shared(UUID)
-    case allShared
     /// The editors are in the same path as everything else. As `isPresented` destinations they raced the group page
     /// that a new group pushes (Save closes the editor while the path changes), which left a blank page.
     case newHabit
@@ -76,7 +75,6 @@ struct TodayView: View {
             .navigationDestination(for: TodayRoute.self) { route in
                 switch route {
                 case .shared(let id): SharedStreakDetailView(streakID: id)
-                case .allShared: SharedStreaksListView()
                 case .newHabit: HabitEditor(habit: nil)
                 case .newGroup: HabitEditor(habit: nil, startShared: true)
                 }
@@ -197,6 +195,7 @@ struct TodayView: View {
                 // One calm card per group (Christine's mockup); the check-in stays on the card only while it is mine to do.
                 ForEach(vm.groupCards) { g in GroupCardView(group: g) }
                 newGroupButton
+                otherGroupsSection
             } else {
                 ForEach(vm.dueCards) { card in TodayHabitCard(card: card, reduceMotion: reduceMotion) }
                 let notDue = vm.notDueCards
@@ -224,6 +223,37 @@ struct TodayView: View {
             }
         }
         .padding(.top, 4)
+    }
+
+    /// Groups without a card above (no habit linked here, a request waiting, an answer, or ended): one plain row each, so
+    /// every group stays one tap away (the old Settings > Shared streaks list is gone).
+    @ViewBuilder private var otherGroupsSection: some View {
+        let others = vm.otherGroups
+        if !others.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(tr("Other groups")).font(.subheadline.weight(.semibold)).foregroundStyle(Color("WarmSecondary"))
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(others) { g in
+                    NavigationLink(value: TodayRoute.shared(g.id)) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: g.title).font(.headline).foregroundStyle(Color("WarmBrown"))
+                                Text(verbatim: g.note).font(.caption).foregroundStyle(Color("WarmSecondary"))
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color("WarmSecondary"))
+                                .accessibilityHidden(true)
+                        }
+                        .padding(12)
+                        .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(Color("WarmGreen").opacity(0.08)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("other-group")
+                }
+            }
+            .padding(.top, 8)
+        }
     }
 
     private var newGroupButton: some View {
@@ -260,7 +290,8 @@ struct TodayView: View {
         if let n = vm.needsYou {
             Button {
                 modeRaw = TodayViewModel.Mode.groups.rawValue
-                if let id = n.streakID { path.append(TodayRoute.shared(id)) } else { path.append(TodayRoute.allShared) }
+                // Several need me: the Groups list shows each of them (cards, then "Other groups").
+                if let id = n.streakID { path.append(TodayRoute.shared(id)) }
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "person.2.fill").foregroundStyle(Color("WarmBrown")).accessibilityHidden(true)

@@ -100,13 +100,6 @@ struct SettingsView: View {
                     .campfireRow()
                 }
 
-                Section {
-                    NavigationLink { SharedStreaksListView() } label: {
-                        Label(tr("Shared streaks"), systemImage: "person.2").foregroundStyle(Theme.text)
-                    }
-                    .accessibilityIdentifier("settings-shared-streaks")
-                }
-                .campfireRow()
                 PasteInviteSection()
                 HiddenPeopleSection()
                 AboutSection()
@@ -153,7 +146,8 @@ struct SettingsView: View {
                 }
             }
             .navigationDestination(for: TodayRoute.self) { route in
-                if case .shared(let id) = route { SharedStreakDetailView(streakID: id) } else { SharedStreaksListView() }
+                // Group pages opened from a habit here. Other routes belong to Today.
+                if case .shared(let id) = route { SharedStreakDetailView(streakID: id) } else { NotAvailableView() }
             }
             .confirmationDialog(SharingTexts.deleteAllTitle, isPresented: $confirmDeleteAll, titleVisibility: .visible) {
                 Button(SharingTexts.deleteAllTitle, role: .destructive) { Task { await model.deleteAllSharedData() } }

@@ -54,7 +54,18 @@ extension AppModel {
         let c = UNMutableNotificationContent()
         c.body = tr("Someone wants to join your shared streak. Open Fun Streak to answer.")
         c.sound = .default
-        notifyCenter.add(UNNotificationRequest(identifier: "join-request-local", content: c, trigger: nil))
+        notifyCenter.add(UNNotificationRequest(identifier: Self.joinRequestNoteID, content: c, trigger: nil))
+    }
+
+    static let joinRequestNoteID = "join-request-local"
+
+    /// Where a join request lands: the group that has one (I own it), else Today > Groups, where the banner says which.
+    @MainActor
+    func openJoinRequests() {
+        UserDefaults.standard.set(0, forKey: "selectedTab")
+        let asking = data.sharedStreaks.filter { $0.pub?.isOwner == true && $0.pub?.requests.isEmpty == false && $0.endedDay == nil }
+        if asking.count == 1 { openSharedID = asking[0].id; return }
+        UserDefaults.standard.set(TodayViewModel.Mode.groups.rawValue, forKey: "todayMode")
     }
 
     /// A tapped push: open the group whose subscription it came from.
@@ -70,6 +81,11 @@ extension AppModel {
             openPost(streak: p.streak, item: p.item)
             return
         }
+        if NotifyRouter.shared.tappedJoinNote {
+            NotifyRouter.shared.tappedJoinNote = false
+            openJoinRequests()
+            return
+        }
         guard let sid = NotifyRouter.shared.tappedSubscriptionID else { return }
         NotifyRouter.shared.tappedSubscriptionID = nil
         for s in data.sharedStreaks {
@@ -77,7 +93,8 @@ extension AppModel {
             var ids: [String] = []
             if let t = pub.requestTag { ids.append(PublicStoreLimits.subscriptionID(t, alert: .joinRequest)) }
             for (t, a) in zip(pub.answerTags, [PushAlert.accepted, .declined]) { ids.append(PublicStoreLimits.subscriptionID(t, alert: a)) }
-            if ids.contains(sid) { openSharedID = s.id; return }
+            // Open it on Today, whatever tab was showing (it used to open behind Settings or the Feed).
+            if ids.contains(sid) { UserDefaults.standard.set(0, forKey: "selectedTab"); openSharedID = s.id; return }
         }
     }
 }
