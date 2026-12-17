@@ -52,8 +52,9 @@ final class JoinWalkUITests: XCTestCase {
         XCTAssertTrue(report.waitUntilHittable())
         report.tap()
         XCTAssertTrue(app.buttons["debug-report-copy"].waitForExistence(timeout: 10))
-        // The report text got longer (sync timings, build 159): Share can sit below the fold of the list, so scroll to it.
+        // Copy and Share sit above the report text, so both show without scrolling. The scroll is only a fallback.
         let share = app.buttons["debug-report-share"]
+        XCTAssertTrue(share.waitForExistence(timeout: 5) && share.isHittable, "Share shows without scrolling")
         for _ in 0..<4 where !share.exists { app.swipeUp() }
         if !share.exists { print("JOINTREE\n" + app.debugDescription.prefix(4000)) }
         XCTAssertTrue(share.exists, "Share is always there (the no-Mail fallback)")

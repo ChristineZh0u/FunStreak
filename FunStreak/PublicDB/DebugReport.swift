@@ -165,13 +165,6 @@ struct DebugReportSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Text(tr("This is everything that will be sent. It has no habit names, notes, photos or names of people. Nothing is sent until you tap Send."))
-                        .font(.footnote).foregroundStyle(Theme.textSecondary)
-                    Text(verbatim: report).font(.caption.monospaced()).foregroundStyle(Theme.text).textSelection(.enabled)
-                        .accessibilityIdentifier("debug-report-text")
-                }
-                .listRowBackground(Color.clear)
-                Section {
                     let env = DebugReport.environment(cloudStatus: "")
                     if MFMailComposeViewController.canSendMail() {
                         Button(tr("Send by email")) { mailTrouble = nil; mail = true }.buttonStyle(.campfirePrimary)
@@ -182,11 +175,18 @@ struct DebugReportSheet: View {
                     if let mailTrouble {
                         Text(verbatim: mailTrouble).font(.footnote).foregroundStyle(Theme.warn).accessibilityIdentifier("debug-report-trouble")
                     }
-                    // Copy and Share are always here: a report never ends in a dead end.
+                    // Copy and Share are always here, above the text so they show without scrolling: a report never ends in a dead end.
                     Button(copied ? tr("Copied") : tr("Copy")) { UIPasteboard.general.string = report; copied = true }.buttonStyle(.campfireSecondary)
                         .accessibilityIdentifier("debug-report-copy")
                     ShareLink(item: report, subject: Text(verbatim: DebugReport.subject(env))) { Text(tr("Share")).frame(maxWidth: .infinity) }
                         .buttonStyle(.campfireSecondary).accessibilityIdentifier("debug-report-share")
+                }
+                .listRowBackground(Color.clear)
+                Section {
+                    Text(tr("This is everything that will be sent. It has no habit names, notes, photos or names of people. Nothing is sent until you tap Send."))
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                    Text(verbatim: report).font(.caption.monospaced()).foregroundStyle(Theme.text).textSelection(.enabled)
+                        .accessibilityIdentifier("debug-report-text")
                 }
                 .listRowBackground(Color.clear)
             }
@@ -199,7 +199,7 @@ struct DebugReportSheet: View {
                     mail = false
                     switch outcome {
                     case .sent, .saved: dismiss()
-                    case .cancelled: break                                   // stay here: nothing was sent, the choices are still below
+                    case .cancelled: break                                   // stay here: nothing was sent, the choices are still at the top
                     case .failed: mailTrouble = tr("The email could not be opened. Copy the report or share it instead.")
                     }
                 }
