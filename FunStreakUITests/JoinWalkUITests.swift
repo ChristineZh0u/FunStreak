@@ -52,7 +52,11 @@ final class JoinWalkUITests: XCTestCase {
         XCTAssertTrue(report.waitUntilHittable())
         report.tap()
         XCTAssertTrue(app.buttons["debug-report-copy"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["debug-report-share"].exists)
+        // The report text got longer (sync timings, build 159): Share can sit below the fold of the list, so scroll to it.
+        let share = app.buttons["debug-report-share"]
+        for _ in 0..<4 where !share.exists { app.swipeUp() }
+        if !share.exists { print("JOINTREE\n" + app.debugDescription.prefix(4000)) }
+        XCTAssertTrue(share.exists, "Share is always there (the no-Mail fallback)")
         shot("4-report-copy-share-no-mail")
         app.buttons["debug-report-copy"].tap()
         XCTAssertTrue(app.buttons["debug-report-copy"].exists, "Copy does not close the report")
