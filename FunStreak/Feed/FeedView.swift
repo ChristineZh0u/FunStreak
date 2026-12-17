@@ -367,7 +367,10 @@ enum FeedText {
     /// "9:41 AM" under a post: the item's own time, else when this phone first saw it; nil when neither is known.
     static func time(_ i: FeedItem, seen: [String: Date], language: AppLanguage = L10n.current, timeZone: TimeZone = .current) -> String? {
         let t = FeedBuilder.postTime(i, seen)
-        return t == .distantPast ? nil : DateText.shortTime(t, language: language, timeZone: timeZone)
+        guard t != .distantPast else { return nil }
+        let time = DateText.shortTime(t, language: language, timeZone: timeZone)
+        // An edited post keeps its time and says so, small, next to it (VoiceOver reads it too).
+        return i.photo?.edited == true ? time + " · " + L10n.string("edited", language: language) : time
     }
 
     static func sentence(_ i: FeedItem, streak: String?, time: String? = nil, likes n: Int = 0, mine: Bool = false, pending: Bool = false, comments: Int = 0) -> String {

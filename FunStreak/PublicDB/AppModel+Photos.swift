@@ -109,6 +109,58 @@ extension AppModel {
 
     func visiblePhotos(_ s: SharedStreak) -> [SharedPhoto] { publicSync?.visiblePhotos(s.id) ?? [] }
 
+    // MARK: My own post: edit, change photo, delete. The check-in and the streak never change here.
+
+    /// The live copy of a post (after an edit the Feed item still holds the old one); nil once it is deleted.
+    func livePhoto(_ streakID: UUID, name: String) -> SharedPhoto? {
+        sharedStreak(streakID).flatMap { s in visiblePhotos(s).last { $0.name == name } }
+    }
+
+    /// Every group my post of `day` went to: the groups of the same habit that hold my post of that day. Edits and deletes go
+    /// to all of them (one check-in, one post).
+    func myPostGroups(_ streakID: UUID, day: LocalDay) -> [UUID] {
+        guard let habit = sharedStreak(streakID)?.members.last(where: { $0.memberID == AppData.meID && $0.leftDay == nil })?.habitID
+        else { return [streakID] }
+        let ids = sharedStreaks(linkedTo: habit).filter { g in g.pub?.myPhotos.contains { $0.day == day } == true }.map(\.id)
+        return ids.isEmpty ? [streakID] : ids
+    }
+
+    func canEditPost(_ day: LocalDay) -> Bool { PublicStreakSync.isEditable(day, today: todayKey) }
+
+    /// Edit caption or Change photo on my post of `day`, in every group it went to. `image` nil keeps the photo; `dropPhoto`
+    /// removes it. The post time stays; likes and comments stay (they belong to the check-in).
+    @MainActor
+    func editMyPost(_ streakID: UUID, day: LocalDay, caption: String?, image: Data? = nil, dropPhoto: Bool = false) async -> PostResult {
+        let note = PublicStreakSync.cleanCaption(caption)
+        if let note, CommentFilter.blocks(note) { return .filtered }
+        guard let ps = publicSync else { return .notMember }
+        var result = PostResult.posted
+        for id in myPostGroups(streakID, day: day) {
+            do {
+                try await withSharingGate {
+                    try await ps.post(id, image: image, caption: note, day: day, dropPhoto: dropPhoto)
+                    await ps.publishNow(id)
+                }
+            } catch PublicSyncError.queued {
+                if result == .posted { result = .notSentYet }          // saved on this phone; the next sync sends it
+            } catch is PhotoPrep.PrepError {
+                return .notAnImage
+            } catch {
+                if result == .posted { result = .saveFailed }
+            }
+        }
+        objectWillChange.send()
+        return result
+    }
+
+    /// Delete post: the photo and note go for everyone, in every group it went to. The check-in stays counted.
+    @MainActor
+    func deleteMyPost(_ streakID: UUID, day: LocalDay) async {
+        guard let ps = publicSync else { return }
+        for id in myPostGroups(streakID, day: day) { await ps.removePhoto(id, day: day) }
+        objectWillChange.send()
+    }
+
     /// Does today's check-in on this habit carry a photo or a note? (Taking it back would delete them.)
     func hasPostToday(_ habit: Habit.ID) -> Bool {
         if sharedStreaks(linkedTo: habit).contains(where: { todayPost($0, user: $0.pub?.myUserID) != nil }) { return true }

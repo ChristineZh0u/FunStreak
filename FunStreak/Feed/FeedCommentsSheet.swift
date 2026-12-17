@@ -5,7 +5,15 @@ import SwiftUI
 struct FeedCommentsSheet: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    let item: FeedItem
+    /// The item as the Feed had it. The page shows `item` below: the same with today's copy of the post (after an edit or a delete).
+    private let opened: FeedItem
+    init(item: FeedItem) { opened = item }
+    private var item: FeedItem {
+        guard let p = opened.photo else { return opened }
+        var i = opened
+        i.photo = model.livePhoto(opened.streakID, name: p.name)
+        return i
+    }
     @State private var draft = ""
     @State private var notice: String?
     @State private var showRules = false
@@ -58,7 +66,13 @@ struct FeedCommentsSheet: View {
             .campfireScreen()
             .navigationTitle(tr("Post details"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } }
+                // My own post only: Edit caption, Change photo, Take back check-in, Delete post.
+                if let photo = item.photo, item.isMe, MyPostMenu.applies(model, streakID: item.streakID, photo: photo) {
+                    ToolbarItem(placement: .topBarLeading) { MyPostMenu(streakID: item.streakID, photo: photo) { dismiss() } }
+                }
+            }
             .safeAreaInset(edge: .bottom) { composer }
             .sheet(isPresented: $openingPhoto) { if let photo = item.photo { PhotoViewer(streakID: item.streakID, photo: photo).environmentObject(model) } }
             .sheet(isPresented: $showRules) {

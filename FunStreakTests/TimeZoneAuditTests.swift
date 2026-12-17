@@ -86,4 +86,12 @@ final class TimeZoneAuditTests: XCTestCase {
         XCTAssertEqual(AppLanguage.zhHans.locale.language.script, .hanSimplified)
         XCTAssertEqual(AppLanguage.en.locale.language.languageCode, .english)
     }
+
+    /// My post can be edited today and yesterday only: friends' phones accept a post record saved at most 2 days from its day.
+    func testPostsAreEditableTodayAndYesterdayOnly() {
+        let today = day(2027, 1, 15)
+        XCTAssertTrue(PublicStreakSync.isEditable(today, today: today))
+        XCTAssertTrue(PublicStreakSync.isEditable(today.adding(-1), today: today))
+        XCTAssertFalse(PublicStreakSync.isEditable(today.adding(-2), today: today), "older posts: Delete only")
+    }
 }

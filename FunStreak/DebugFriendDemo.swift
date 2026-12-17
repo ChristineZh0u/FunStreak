@@ -76,6 +76,17 @@ enum DebugFriendDemo {
                 offset = 0                                              // two days later: now; everyone counts today
                 for _ in 0..<2 { _ = await miaSync.reconcileAll(); _ = await samSync.reconcileAll(); await m.syncGroups(force: true) }
                 note("ready")
+                // `-myPost`: I check in and post a photo with a note (for the edit / delete tests on my own post).
+                if ProcessInfo.processInfo.arguments.contains("-myPost"),
+                   let h = m.sharedStreak(id)?.members.last(where: { $0.memberID == AppData.meID })?.habitID,
+                   let art = UIImage(named: "hero-day")?.jpegData(compressionQuality: 0.9) {
+                    m.toggleToday(habit: h, confirmed: true)
+                    m.postPrompt = nil                           // posted here, so no "Share a Moment" sheet
+                    let r = await m.post(id, image: art, caption: "Read on the bus")
+                    note("my post: \(r)")
+                    try? await Task.sleep(for: .seconds(1))
+                    m.postPrompt = nil                           // in case the prompt came after the check-in
+                }
             } catch { note("setup failed: \(error)") }
             let after = Double(arg("-friendCheckInAfter") ?? "") ?? 12
             try? await Task.sleep(for: .seconds(after))
