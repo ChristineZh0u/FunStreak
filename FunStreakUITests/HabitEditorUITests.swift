@@ -275,7 +275,7 @@ final class SharedStreakUITests: XCTestCase {
         app.launch()
         let notNow = app.buttons["Not now"]
         if notNow.waitForExistence(timeout: 4) { notNow.tap() }
-        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Bed by 11'")).firstMatch
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'group-card' AND label BEGINSWITH 'Bed by 11'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         let more = app.buttons["group-more"]
         XCTAssertTrue(row.tapUntil { more.exists }, "the group page did not open")
@@ -320,6 +320,50 @@ final class SharedStreakUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Drink water"].waitForExistence(timeout: 5) || app.staticTexts["Read 20 pages"].exists, "a personal habit")
         XCTAssertTrue(app.descendants(matching: .any)["habit-group-badge"].firstMatch.waitForExistence(timeout: 5), "a group habit has its badge")
         shot("all-my-habits")
+        // One habit in two groups: its page lists both with members, completed and the group streak, and the one-line rule.
+        let bed = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Bed by 11'")).firstMatch
+        XCTAssertTrue(bed.tapUntil { app.descendants(matching: .any)["in-groups"].exists }, "the habit page has no In groups")
+        let rows = app.descendants(matching: .any)["in-groups"]
+        XCTAssertTrue(rows.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Work Friends'")).firstMatch.exists
+                      || app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Work Friends'")).firstMatch.exists, "the second group")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'counts for each group'")).firstMatch.exists, "the one-line rule")
+        shot("habit-in-groups")
+    }
+
+    /// The bug "my habit opens the same page again": the group card's "My habit" line opens the habit page, once.
+    func testTheGroupCardsMyHabitLineOpensTheHabitOnce() throws {
+        app.terminate()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "demo", "-todayMode", "groups"]
+        app.launch()
+        if app.buttons["Not now"].waitForExistence(timeout: 4) { app.buttons["Not now"].tap() }
+        let line = app.buttons["group-card-my-habit"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
+        let menu = app.buttons["habit-menu"]
+        XCTAssertTrue(line.tapUntil { menu.exists }, "the habit page did not open")
+        XCTAssertFalse(app.staticTexts["group-streak"].exists, "not the group page")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["My Groups"].waitForExistence(timeout: 5), "one Back returns to Groups: it was pushed once")
+    }
+
+    /// Change my habit: the list (incompatible ones explained), and the confirm with what happens.
+    func testChangeMyHabitAsksWithThePlainText() throws {
+        app.terminate()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "demo", "-todayMode", "groups"]
+        app.launch()
+        if app.buttons["Not now"].waitForExistence(timeout: 4) { app.buttons["Not now"].tap() }
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'group-card' AND label BEGINSWITH 'Read Together'")).firstMatch
+        let change = app.buttons["change-my-habit"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertTrue(card.tapUntil { change.exists }, "no Change my habit on the group page")
+        XCTAssertTrue(change.tapUntil { app.navigationBars["Change my habit"].exists })
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'different schedule'")).firstMatch.exists, "weekly Work out is explained")
+        let water = app.buttons["change-habit-Drink water"]
+        XCTAssertTrue(water.tapUntil { app.alerts.firstMatch.exists })
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Past days already counted for the group stay'")).firstMatch.exists)
+        shot("change-my-habit-confirm")
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Change my habit"].exists, "Cancel keeps everything")
     }
 
     private func shot(_ name: String) {

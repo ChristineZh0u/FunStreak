@@ -70,6 +70,9 @@ the developer cannot read them, and that people who stop using the app leave the
 developer removes them. The live `privacy-policy.html` has no photo or retention wording at all yet: add it before the
 build with photos is submitted (outside this repo, in `funstreak-store/`).
 Age rating: answer "Yes" to user-generated content when the P9 build is submitted.
+**Update (build 157, selfie and dual-camera photos):** no label change. A selfie or a front+back photo is still
+User Content > Photos or Videos, App Functionality, not linked, no tracking. The app has no face detection and keeps
+no face data; the camera is used only when the person taps to add a photo to a check-in.
 
 The "Hide photos from this person" list (opaque creator IDs) is kept in the person's own iCloud key-value storage so
 it follows their Apple ID; we cannot read it. Not collected.
@@ -143,3 +146,9 @@ not linked, no tracking".
   (fixed text; Apple holds the device token), photo retention, the hidden-people list (own iCloud key-value storage), personal posts
   (stay on the device).
 - Age rating: answer **Yes** to user-generated content. Keep the app out of the Kids category.
+
+### Build 157: dual camera (Share a Moment)
+
+A dual post is still ONE photo (the selfie is drawn into the corner on the phone), stripped of metadata, sealed, seen only by
+the group. No face detection, no Vision, no depth data, no microphone. **We believe the label does not change**: it is still
+User Content > Photos or Videos (not linked, App Functionality). Christine confirms in App Store Connect when submitting.

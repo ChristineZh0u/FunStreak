@@ -52,6 +52,8 @@ final class NotifyRouter {
     var tappedSubscriptionID: String?
     /// The post of a tapped likes-and-comments notification.
     var tappedPost: PendingPost?
+    /// The local "Someone wants to join" note (it names no group).
+    var tappedJoinNote = false
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -59,6 +61,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Set at launch, or a tap that launches the app is lost (docs/NOTIFY_JOIN_PLAN.md 9).
         UNUserNotificationCenter.current().delegate = self
+        #if DEBUG
+        // UI tests: act as if the "Someone wants to join" note was tapped to open the app.
+        if ProcessInfo.processInfo.arguments.contains("-simulateJoinTap") { NotifyRouter.shared.tappedJoinNote = true }
+        #endif
         // CKSyncEngine hears about other people's changes through silent pushes (UNVERIFIED(U6): M0 steps 9 and 10).
         application.registerForRemoteNotifications()
         return true
@@ -94,7 +100,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // The handler runs as soon as the sync is done (the app reports back), at the latest after 25 s: no fixed 20 s wait on
         // every push, which used up the background budget (review 1.10).
         let once = OnceCompletion(completionHandler)
-        NotificationCenter.default.post(name: .publicStreakPush, object: once)
+        NotificationCenter.default.post(name: .publicStreakPush, object: once, userInfo: ["sid": sid])
         DispatchQueue.main.asyncAfter(deadline: .now() + 25) { once.finish(.newData) }
     }
 }
@@ -115,6 +121,9 @@ extension AppDelegate {
         let info = response.notification.request.content.userInfo
         if let s = info["activityStreak"] as? String, let id = UUID(uuidString: s), let item = info["activityItem"] as? String {
             NotifyRouter.shared.tappedPost = PendingPost(streak: id, item: item)
+            NotificationCenter.default.post(name: .notifyTapped, object: nil)
+        } else if response.notification.request.identifier == AppModel.joinRequestNoteID {
+            NotifyRouter.shared.tappedJoinNote = true
             NotificationCenter.default.post(name: .notifyTapped, object: nil)
         } else if let sid = CKNotification(fromRemoteNotificationDictionary: info)?.subscriptionID {
             NotifyRouter.shared.tappedSubscriptionID = sid

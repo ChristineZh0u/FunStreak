@@ -163,7 +163,9 @@ struct PhotoViewer: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
     let streakID: UUID
+    /// The post as it was opened; `live` is today's copy (after Edit caption or Change photo).
     let photo: SharedPhoto
+    private var live: SharedPhoto { model.livePhoto(streakID, name: photo.name) ?? photo }
     @State private var image: UIImage?
     @State private var failed = false
     @State private var revealed = false
@@ -200,7 +202,7 @@ struct PhotoViewer: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Text(verbatim: "\(who) · \(DateText.shortDay(photo.day))").font(.footnote).foregroundStyle(Theme.textSecondary)
-                if let note = photo.caption, isMine || !blurSetting || revealed, isMine || !CommentFilter.blocks(note) {
+                if let note = live.caption, isMine || !blurSetting || revealed, isMine || !CommentFilter.blocks(note) {
                     Text(verbatim: note).font(.body).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if image != nil && isMine {                              // my own photos only, never other people's
@@ -218,7 +220,9 @@ struct PhotoViewer: View {
             .background(Theme.page.ignoresSafeArea())
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } }
-                if !isMine {
+                if isMine {
+                    ToolbarItem(placement: .topBarLeading) { MyPostMenu(streakID: streakID, photo: live) { dismiss() } }
+                } else {
                     ToolbarItem(placement: .topBarLeading) {
                         MoreMenu(identifier: "photo-more") {
                             Button { reporting = true } label: { Label(tr("Report photo"), systemImage: "exclamationmark.bubble") }
@@ -228,8 +232,10 @@ struct PhotoViewer: View {
                 }
             }
             .accessibilityAction(named: Text(tr("Report photo"))) { if !isMine { reporting = true } }
-            .task {
-                image = await model.fullPhoto(streakID, photo)
+            // Loads again after Change photo (a new edit number).
+            .task(id: live.rev) {
+                guard live.showsImage else { image = nil; failed = true; return }
+                image = await model.fullPhoto(streakID, live)
                 failed = image == nil
             }
             .sheet(isPresented: $reporting) {

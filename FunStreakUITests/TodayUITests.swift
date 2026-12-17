@@ -155,6 +155,8 @@ final class TodayUITests: XCTestCase {
 
         // Cancel it, with the confirmation.
         XCTAssertTrue(row.tapUntil { editSave.exists })
+        XCTAssertFalse(app.buttons["Cancel break"].exists, "Cancel break is not a one-tap button")
+        XCTAssertTrue(app.buttons["break-more"].tapUntil { app.buttons["Cancel break"].exists }, "the ··· menu has Cancel break")
         let cancel = app.buttons["Cancel break"].firstMatch
         // The confirmation is its own sheet ("Cancel this break?"), shown over the form; its button is the real one.
         let dialogButton = app.sheets["Cancel this break?"].buttons["Cancel break"]

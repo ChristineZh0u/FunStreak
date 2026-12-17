@@ -40,22 +40,31 @@ extension PublicStreakSync {
     }
     static let captionMaxChars = 140, captionMaxBytes = 420
 
+    /// Posts of today and yesterday can be edited. Readers accept a post record saved at most 2 days from its day and show the
+    /// first post time only within 3 days of the save, so older edits would vanish or move for friends; those can be deleted.
+    static func isEditable(_ day: LocalDay, today: LocalDay) -> Bool { day >= today.adding(-1) && day <= today.adding(1) }
+
     /// Today's post for this streak (docs/FEED_COMMENTS_PLAN.md, check-in notes): a photo, a note, or both, in ONE record
     /// (the photo record; its sealed `box` carries the note), so no new record type or field. `image` nil keeps today's photo;
     /// `caption` is the note as it should be afterwards (nil or empty clears it). Nothing at all removes the post.
-    func post(_ id: UUID, image: Data?, caption: String?) async throws {
+    ///
+    /// `day`: an earlier post of mine to edit (Edit caption / Change photo); it must exist, and be recent enough that readers
+    /// still accept the record's new time (`editableDays`). `dropPhoto`: remove the photo, keep the note.
+    func post(_ id: UUID, image: Data?, caption: String?, day editDay: LocalDay? = nil, dropPhoto: Bool = false) async throws {
         guard let s = streak(id), let pub = s.pub, pub.joinState == .joined else { throw PublicSyncError.notMember }
         if let signedIn = try? await store.currentUser(), pub.myUserID != signedIn { throw PublicSyncError.otherAccount }
         let k = try streakKey(id, generation: pub.generation), ident = try identity(id)
-        let day = today
+        let day = editDay ?? today
+        // shortcut: a post sealed under an older key (before a key change) cannot be edited, only deleted.
         let old = pub.myPhotos.first { $0.day == day && $0.gen == k.generation }
+        if let editDay, editDay != today, old == nil || !Self.isEditable(editDay, today: today) { throw PublicSyncError.photoGone }
         let cap = Self.cleanCaption(caption)
         var photoBytes: Data?
         var thumbBytes = Data()
         if let image {
             let prepared = try PhotoPrep.prepare(image)
             photoBytes = prepared.photo; thumbBytes = prepared.thumb
-        } else if let old, old.image != false {
+        } else if !dropPhoto, let old, old.image != false {
             // Keep the photo: reopened from the sealed cache. If that fails, stop: never drop a photo by accident.
             guard let mine = visiblePhotos(id).last(where: { $0.name == old.name }), let t = thumb(id, mine) else { throw PublicSyncError.photoGone }
             photoBytes = try await fullPhoto(id, mine); thumbBytes = t
@@ -64,11 +73,12 @@ extension PublicStreakSync {
             if old != nil { await removePhoto(id, day: day) }
             return
         }
-        if image == nil, let old, old.caption == cap { return }                // nothing changed
+        if image == nil, !dropPhoto, let old, old.caption == cap { return }    // nothing changed
         let name = old?.name ?? k.photoName(user: pub.myUserID, day: day)
         let payload = PhotoPayload(streakID: id.uuidString, signingKey: ident.signingPublic, day: day, thumb: thumbBytes, caption: cap)
         var pending = try seal(id, payload: payload, photo: photoBytes, key: k, name: name, rev: (old?.rev ?? 0) + 1)
         pending.ref.at = old?.at ?? now()                                   // an edit keeps the time the post was made
+        pending.ref.edited = editDay != nil ? true : old?.edited
         try photos.addPending(pending)
         do { try await upload(pending) } catch { throw PublicSyncError.queued }       // it is on this phone; the next sync sends it
     }
@@ -126,6 +136,7 @@ extension PublicStreakSync {
         }
         var moved = try seal(p.streakID, payload: payload, photo: photo, key: k, name: name, rev: p.ref.rev)
         moved.ref.at = p.ref.at
+        moved.ref.edited = p.ref.edited
         return moved
     }
 
@@ -224,7 +235,8 @@ extension PublicStreakSync {
                 let recordTime = min(firstShown ?? b.modifiedAt, b.modifiedAt)
                 keep.append(SharedPhoto(userID: user, day: ref.day, name: b.recordName, gen: ref.gen,
                                         createdAt: PhotoRef.shownTime(ref, recordTime: recordTime), rev: ref.rev,
-                                        caption: Self.cleanCaption(payload.caption), hasImage: payload.thumb.isEmpty ? false : nil))
+                                        caption: Self.cleanCaption(payload.caption), hasImage: payload.thumb.isEmpty ? false : nil,
+                                        edited: ref.edited))
             }
         }
         let gone = Set(s.photos.map(\.name)).subtracting(keep.map(\.name))
@@ -249,7 +261,7 @@ extension PublicStreakSync {
         // My post's own time. It used to be `now()`, so my posts showed the time the app was opened (a new time every open).
         // A post from before build 143 has none: `.distantPast` means unknown, and the Feed uses when it was first seen.
         let mine = pub.myPhotos.map { SharedPhoto(userID: pub.myUserID, day: $0.day, name: $0.name, gen: $0.gen, createdAt: $0.at ?? .distantPast,
-                                                  rev: $0.rev, caption: $0.caption, hasImage: $0.image) }
+                                                  rev: $0.rev, caption: $0.caption, hasImage: $0.image, edited: $0.edited) }
         return (mine + s.photos).filter { !hidden.contains($0.userID) }
     }
 

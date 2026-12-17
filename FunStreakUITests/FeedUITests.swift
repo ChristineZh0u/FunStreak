@@ -67,8 +67,63 @@ extension FeedUITests {
         agree.tap()
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Nice one'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), "my comment shows at once")
-        row.swipeLeft()
+        // Delete is behind ··· (More actions) and asks first.
+        XCTAssertTrue(app.buttons["comment-more"].firstMatch.tapUntil { app.buttons["Delete comment"].exists })
+        shot(app, "comment-more-menu")
         app.buttons["Delete comment"].firstMatch.tap()
+        let confirm = app.alerts["Delete this comment?"].buttons["Delete"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "it asks first")
+        confirm.tap()
         XCTAssertTrue(app.descendants(matching: .any)["comment-empty"].waitForExistence(timeout: 5), "taken back")
+    }
+
+    private func shot(_ app: XCUIApplication, _ name: String) {
+        if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
+            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
+        }
+    }
+
+    /// Build B: a card with the big photo (selfie inset inside it), the streak chip and the group; a tap opens the post page.
+    func testACardShowsTheBigPhotoAndOpensThePostPage() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "1", "-noCloud", "-uiTestSeed", "demo"]
+        app.launch()
+        if app.buttons["Not now"].waitForExistence(timeout: 3) { app.buttons["Not now"].tap() }
+        XCTAssertTrue(app.tabBars.buttons["Feed"].waitForExistence(timeout: 10))
+        let photo = app.buttons["feed-photo"].firstMatch
+        for _ in 0..<8 where !(photo.exists && photo.isHittable) { app.swipeUp() }
+        XCTAssertTrue(photo.waitForExistence(timeout: 5), "a big photo in the Feed")
+        XCTAssertTrue(app.staticTexts["feed-streak-chip"].firstMatch.exists, "the poster's streak chip")
+        shot(app, "feed-card")
+        let mia = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Mia checked in'")).firstMatch
+        for _ in 0..<4 where !(mia.exists && mia.isHittable) { app.swipeUp() }
+        XCTAssertTrue(mia.waitForExistence(timeout: 5))
+        let bar = app.navigationBars["Post details"]
+        XCTAssertTrue(mia.tapUntil { bar.exists }, "the post page did not open")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Comments ('")).firstMatch.exists)
+        shot(app, "post-page")
+    }
+
+    /// Build A: Share a Moment (a demo dual photo, the simulator has no camera) for a habit in two groups, then Posted!.
+    func testShareAMomentAndPosted() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-appLanguage", "en", "-selectedTab", "0", "-noCloud", "-uiTestSeed", "demo", "-openShare", "-sharePhoto"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Share a Moment"].waitForExistence(timeout: 15), "Share a Moment opened")
+        XCTAssertTrue(app.descendants(matching: .any)["post-target"].exists, "the group and habit row")
+        XCTAssertTrue(app.switches["post-to-Work Friends"].exists, "a habit in two groups: Post to each")
+        XCTAssertTrue(app.buttons["post-choose"].exists, "Photo from the library")
+        XCTAssertTrue(app.buttons["post-mode-dual"].exists)
+        XCTAssertTrue(app.buttons["post-remove-photo"].exists, "the photo is there")
+        shot(app, "share-a-moment")
+        app.terminate()
+        app.launchArguments += ["-postedDemo"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["posted-title"].waitForExistence(timeout: 15), "Posted!")
+        XCTAssertTrue(app.descendants(matching: .any)["posted-streak"].firstMatch.exists, "the group streak")
+        XCTAssertTrue(app.buttons["posted-view-group"].exists)
+        shot(app, "posted")
+        app.buttons["posted-view-group"].tap()
+        XCTAssertTrue(app.staticTexts["group-streak"].waitForExistence(timeout: 10), "View in Group opens the group")
     }
 }

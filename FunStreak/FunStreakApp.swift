@@ -23,9 +23,13 @@ struct FunStreakApp: App {
             // The Feed seed gets a local fake public database, so a like can be tapped (it stays "Not sent yet").
             #if DEBUG
             if let mode = DebugJoinDemo.mode { return DebugJoinDemo.makeModel(repo: repo, mode: mode) }
+            if DebugFriendDemo.active { return DebugFriendDemo.makeModel(repo: repo) }
             if ProcessInfo.processInfo.arguments.contains("demo") {
                 let m = AppModel(repository: repo, backend: nil, publicStore: InMemoryPublicDB().store(for: "_me"), keyStore: InMemoryKeyStore())
                 DemoSeed.addSocial(m)
+                // Screenshots of Share a Moment: the post sheet for the sleep habit (in two groups) opens at launch.
+                if ProcessInfo.processInfo.arguments.contains("-openShare"),
+                   let s = m.data.sharedStreaks.first(where: { $0.goal.name == "Bed by 11" }) { m.postPrompt = PostPrompt(id: s.id) }
                 return m
             }
             #endif
@@ -140,7 +144,7 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .publicStreakPush)) { note in
             Task {
-                await model.refreshForPush()                 // one refresh for a burst of pushes: the sync, then likes and comments
+                await model.refreshForPush(subscription: note.userInfo?["sid"] as? String)   // that group first, then the rest
                 (note.object as? OnceCompletion)?.finish(.newData)
             }
         }

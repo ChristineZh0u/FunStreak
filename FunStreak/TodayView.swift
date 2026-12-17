@@ -3,7 +3,10 @@ import SwiftUI
 /// Places Today can push (groups live here now that there is no Groups tab). Habits push their plain ID.
 enum TodayRoute: Hashable {
     case shared(UUID)
-    case allShared
+    /// The editors are in the same path as everything else. As `isPresented` destinations they raced the group page
+    /// that a new group pushes (Save closes the editor while the path changes), which left a blank page.
+    case newHabit
+    case newGroup
 }
 
 /// The default screen, "campfire" style: a pixel scene header with the greeting, the date and the hero streak by the
@@ -69,12 +72,11 @@ struct TodayView: View {
             .overlay(alignment: .bottom) { SharedCompletionBanner() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Habit.ID.self) { HabitDetailView(habitID: $0) }
-            .navigationDestination(isPresented: $showingNew) { HabitEditor(habit: nil) }
-            .navigationDestination(isPresented: $showingNewGroup) { HabitEditor(habit: nil, startShared: true) }
             .navigationDestination(for: TodayRoute.self) { route in
                 switch route {
                 case .shared(let id): SharedStreakDetailView(streakID: id)
-                case .allShared: SharedStreaksListView()
+                case .newHabit: HabitEditor(habit: nil)
+                case .newGroup: HabitEditor(habit: nil, startShared: true)
                 }
             }
             // An accepted invitation (also on a cold launch) opens its group here.
@@ -87,6 +89,15 @@ struct TodayView: View {
             }
             .onChange(of: scenePhase) { _, p in if p == .active { clockTick += 1 } }
             .onChange(of: model.openSharedID) { _, _ in openPendingShared() }
+            // The buttons (and the empty states' bindings) only ask; the path does the push.
+            .onChange(of: showingNew) { _, on in if on { showingNew = false; path.append(TodayRoute.newHabit) } }
+            .onChange(of: showingNewGroup) { _, on in if on { showingNewGroup = false; path.append(TodayRoute.newGroup) } }
+            // A new personal habit made while Groups is showing: show Personal, where it is.
+            .onChange(of: model.openHabitID) { _, id in
+                guard id != nil else { return }
+                model.openHabitID = nil
+                modeRaw = TodayViewModel.Mode.personal.rawValue
+            }
             .sheet(isPresented: $showingCalendar) {
                 NavigationStack {
                     HistoryMonthView()
@@ -184,6 +195,7 @@ struct TodayView: View {
                 // One calm card per group (Christine's mockup); the check-in stays on the card only while it is mine to do.
                 ForEach(vm.groupCards) { g in GroupCardView(group: g) }
                 newGroupButton
+                otherGroupsSection
             } else {
                 ForEach(vm.dueCards) { card in TodayHabitCard(card: card, reduceMotion: reduceMotion) }
                 let notDue = vm.notDueCards
@@ -213,6 +225,37 @@ struct TodayView: View {
         .padding(.top, 4)
     }
 
+    /// Groups without a card above (no habit linked here, a request waiting, an answer, or ended): one plain row each, so
+    /// every group stays one tap away (the old Settings > Shared streaks list is gone).
+    @ViewBuilder private var otherGroupsSection: some View {
+        let others = vm.otherGroups
+        if !others.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(tr("Other groups")).font(.subheadline.weight(.semibold)).foregroundStyle(Color("WarmSecondary"))
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(others) { g in
+                    NavigationLink(value: TodayRoute.shared(g.id)) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: g.title).font(.headline).foregroundStyle(Color("WarmBrown"))
+                                Text(verbatim: g.note).font(.caption).foregroundStyle(Color("WarmSecondary"))
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color("WarmSecondary"))
+                                .accessibilityHidden(true)
+                        }
+                        .padding(12)
+                        .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(Color("WarmGreen").opacity(0.08)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("other-group")
+                }
+            }
+            .padding(.top, 8)
+        }
+    }
+
     private var newGroupButton: some View {
         Button { showingNewGroup = true } label: {
             Label(tr("Create group"), systemImage: "plus").font(.headline).foregroundStyle(Color("WarmGreenText"))
@@ -231,8 +274,15 @@ struct TodayView: View {
         model.openSharedID = nil
         guard model.sharedStreak(id) != nil else { return }
         modeRaw = TodayViewModel.Mode.groups.rawValue
+        if path.isEmpty { path.append(TodayRoute.shared(id)); return }
+        // A page is open (the editor that just made this group): go back first, then push. Doing both in one update
+        // showed the group page blank (only its toolbar). shortcut: a fixed wait for the pop animation; use a
+        // completion-based pop if SwiftUI gets one.
         path = NavigationPath()
-        path.append(TodayRoute.shared(id))
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(600))
+            if path.isEmpty, model.sharedStreak(id) != nil { path.append(TodayRoute.shared(id)) }
+        }
     }
 
     /// One compact line for everything that needs the person (see `TodayViewModel.needsYou`). Nothing when nothing does.
@@ -240,7 +290,8 @@ struct TodayView: View {
         if let n = vm.needsYou {
             Button {
                 modeRaw = TodayViewModel.Mode.groups.rawValue
-                if let id = n.streakID { path.append(TodayRoute.shared(id)) } else { path.append(TodayRoute.allShared) }
+                // Several need me: the Groups list shows each of them (cards, then "Other groups").
+                if let id = n.streakID { path.append(TodayRoute.shared(id)) }
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "person.2.fill").foregroundStyle(Color("WarmBrown")).accessibilityHidden(true)

@@ -91,7 +91,8 @@ enum DebugReport {
 
     static func subject(_ e: Environment) -> String { "Fun Streak debug report \(e.version) (\(e.build))" }
 
-    static func text(_ env: Environment, streaks: [SharedStreak], errors: [String], salt: String, now: Date = Date()) -> String {
+    static func text(_ env: Environment, streaks: [SharedStreak], errors: [String], salt: String, now: Date = Date(),
+                     sync: [String] = []) -> String {
         var out = ["Fun Streak debug report", clock(now), "",
                    "App: \(env.version) (\(env.build))", "System: \(env.os), \(env.device)",
                    "Locale: \(env.locale), time zone \(env.timeZone)",
@@ -111,6 +112,7 @@ enum DebugReport {
                 out.append("  no check yet")
             }
         }
+        if !sync.isEmpty { out.append(""); out.append("Sync:"); out += sync.map { "- " + $0 } }
         out.append("")
         out.append("Push subscriptions:")
         out += PushLog.lines.isEmpty ? ["- none saved yet"] : PushLog.lines.map { scrub($0) }
@@ -132,7 +134,9 @@ extension AppModel {
         case .unavailable: status = "unavailable"
         }
         let env = DebugReport.environment(cloudStatus: status)
-        return DebugReport.text(env, streaks: data.sharedStreaks, errors: DebugErrorLog.all, salt: DebugReport.salt())
+        var sync = [lastSyncAt.map { "last synced \(DebugReport.clock($0)) (\(Int(currentTime.timeIntervalSince($0))) s ago)" } ?? "not synced yet"]
+        sync += SyncTiming.lines
+        return DebugReport.text(env, streaks: data.sharedStreaks, errors: DebugErrorLog.all, salt: DebugReport.salt(), sync: sync)
     }
 }
 
@@ -161,13 +165,6 @@ struct DebugReportSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Text(tr("This is everything that will be sent. It has no habit names, notes, photos or names of people. Nothing is sent until you tap Send."))
-                        .font(.footnote).foregroundStyle(Theme.textSecondary)
-                    Text(verbatim: report).font(.caption.monospaced()).foregroundStyle(Theme.text).textSelection(.enabled)
-                        .accessibilityIdentifier("debug-report-text")
-                }
-                .listRowBackground(Color.clear)
-                Section {
                     let env = DebugReport.environment(cloudStatus: "")
                     if MFMailComposeViewController.canSendMail() {
                         Button(tr("Send by email")) { mailTrouble = nil; mail = true }.buttonStyle(.campfirePrimary)
@@ -178,11 +175,18 @@ struct DebugReportSheet: View {
                     if let mailTrouble {
                         Text(verbatim: mailTrouble).font(.footnote).foregroundStyle(Theme.warn).accessibilityIdentifier("debug-report-trouble")
                     }
-                    // Copy and Share are always here: a report never ends in a dead end.
+                    // Copy and Share are always here, above the text so they show without scrolling: a report never ends in a dead end.
                     Button(copied ? tr("Copied") : tr("Copy")) { UIPasteboard.general.string = report; copied = true }.buttonStyle(.campfireSecondary)
                         .accessibilityIdentifier("debug-report-copy")
                     ShareLink(item: report, subject: Text(verbatim: DebugReport.subject(env))) { Text(tr("Share")).frame(maxWidth: .infinity) }
                         .buttonStyle(.campfireSecondary).accessibilityIdentifier("debug-report-share")
+                }
+                .listRowBackground(Color.clear)
+                Section {
+                    Text(tr("This is everything that will be sent. It has no habit names, notes, photos or names of people. Nothing is sent until you tap Send."))
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                    Text(verbatim: report).font(.caption.monospaced()).foregroundStyle(Theme.text).textSelection(.enabled)
+                        .accessibilityIdentifier("debug-report-text")
                 }
                 .listRowBackground(Color.clear)
             }
@@ -195,12 +199,26 @@ struct DebugReportSheet: View {
                     mail = false
                     switch outcome {
                     case .sent, .saved: dismiss()
-                    case .cancelled: break                                   // stay here: nothing was sent, the choices are still below
+                    case .cancelled: break                                   // stay here: nothing was sent, the choices are still at the top
                     case .failed: mailTrouble = tr("The email could not be opened. Copy the report or share it instead.")
                     }
                 }
             }
         }
         .onAppear { report = model.debugReportText }
+    }
+}
+
+/// How long my last check-ins took from the tap until the sync that sent them finished (no content, numbers only).
+enum SyncTiming {
+    private static let key = "syncTimingCheckIns"
+    static func noteCheckInSent(after seconds: TimeInterval) {
+        var list = UserDefaults.standard.array(forKey: key) as? [Double] ?? []
+        list.append((seconds * 10).rounded() / 10)
+        UserDefaults.standard.set(Array(list.suffix(5)), forKey: key)
+    }
+    static var lines: [String] {
+        let list = UserDefaults.standard.array(forKey: key) as? [Double] ?? []
+        return list.isEmpty ? [] : ["last check-ins sent after (s): " + list.map { String(format: "%.1f", $0) }.joined(separator: ", ")]
     }
 }

@@ -119,10 +119,6 @@ struct EditBreakSheet: View {
                 }
                 .campfireRow()
                 if let message { Section { Text(verbatim: message).foregroundStyle(Theme.warn) }.campfireRow() }
-                Section {
-                    Button(tr("Cancel break"), role: .destructive) { confirmCancel = true }
-                }
-                .campfireRow()
             }
             .campfireScreen()
             .navigationTitle(tr("Edit break"))
@@ -130,6 +126,11 @@ struct EditBreakSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("Close")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(tr("Save")) { save() }.accessibilityIdentifier("edit-break-save") }
+                ToolbarItem(placement: .topBarTrailing) {
+                    MoreMenu(identifier: "break-more") {
+                        Button(tr("Cancel break"), systemImage: "calendar.badge.minus", role: .destructive) { confirmCancel = true }
+                    }
+                }
             }
             .confirmationDialog(tr("Cancel this break?"), isPresented: $confirmCancel, titleVisibility: .visible) {
                 Button(tr("Cancel break"), role: .destructive) { cancel() }

@@ -201,9 +201,11 @@ struct PhotoRef: Codable, Hashable {
     /// When the post was first made (kept through edits). Published, so others show the same time. Nil in posts from before
     /// build 143: then readers use the record's time, and my own phone the time it first saw the post.
     var at: Date? = nil
+    /// Changed after it was posted (Edit caption / Change photo on the post). Published and optional: older builds ignore it.
+    var edited: Bool? = nil
 
-    /// What goes into my member record: no note text, no flags.
-    var published: PhotoRef { PhotoRef(day: day, name: name, gen: gen, rev: rev, at: at) }
+    /// What goes into my member record: no note text, no photo flag.
+    var published: PhotoRef { PhotoRef(day: day, name: name, gen: gen, rev: rev, at: at, edited: edited) }
 
     /// The time to show for another member's post: the published `at` when it is plausible (not after the record was saved,
     /// at most 3 days before it), else the record's time.

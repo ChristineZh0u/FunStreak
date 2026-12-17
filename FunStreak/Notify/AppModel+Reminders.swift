@@ -65,7 +65,7 @@ extension AppModel {
         switch r.kind {
         case .bedtime:
             let bed = SleepSettler(calendar: calendar).bedtime(night: r.night.start(in: timeZone), settings: h.sleep ?? SleepSettings())
-            return (tr("Bedtime soon"), tr("\(h.name): tap Going to bed before \(bed.formatted(date: .omitted, time: .shortened))."))
+            return (tr("Bedtime soon"), tr("\(h.name): tap Going to bed before \(DateText.shortTime(bed, timeZone: timeZone))."))
         case .atRisk:
             return (tr("Your streak is about to end"), tr("\(h.name): it is bedtime. Tap Going to bed to keep your \(String(streak)) night streak."))
         case .morning:

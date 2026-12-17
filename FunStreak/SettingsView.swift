@@ -85,8 +85,14 @@ struct SettingsView: View {
                     }
                     .campfireRow()
                     Section {
-                        Button(SharingTexts.deleteAllTitle, role: .destructive) { confirmDeleteAll = true }
+                        HStack {
+                            Text(tr("Shared data")).foregroundStyle(Theme.text)
+                            Spacer()
+                            MoreMenu(identifier: "shared-data-more") {
+                                Button(SharingTexts.deleteAllTitle, systemImage: "trash", role: .destructive) { confirmDeleteAll = true }
+                            }
                             .disabled(model.sharingBusy)
+                        }
                         if let e = model.sharingError { Text(verbatim: e).font(.footnote).foregroundStyle(Theme.warn) }
                     } header: {
                         Text(tr("Shared Streaks")).foregroundStyle(Theme.textSecondary)
@@ -94,13 +100,6 @@ struct SettingsView: View {
                     .campfireRow()
                 }
 
-                Section {
-                    NavigationLink { SharedStreaksListView() } label: {
-                        Label(tr("Shared streaks"), systemImage: "person.2").foregroundStyle(Theme.text)
-                    }
-                    .accessibilityIdentifier("settings-shared-streaks")
-                }
-                .campfireRow()
                 PasteInviteSection()
                 HiddenPeopleSection()
                 AboutSection()
@@ -147,7 +146,8 @@ struct SettingsView: View {
                 }
             }
             .navigationDestination(for: TodayRoute.self) { route in
-                if case .shared(let id) = route { SharedStreakDetailView(streakID: id) } else { SharedStreaksListView() }
+                // Group pages opened from a habit here. Other routes belong to Today.
+                if case .shared(let id) = route { SharedStreakDetailView(streakID: id) } else { NotAvailableView() }
             }
             .confirmationDialog(SharingTexts.deleteAllTitle, isPresented: $confirmDeleteAll, titleVisibility: .visible) {
                 Button(SharingTexts.deleteAllTitle, role: .destructive) { Task { await model.deleteAllSharedData() } }

@@ -52,7 +52,10 @@ struct FeedView: View {
                         }
                     }
                     if let at = model.lastSyncAt {
-                        Text(tr("Updated \(DateText.shortTime(at))")).font(.caption2).foregroundStyle(Theme.textSecondary)
+                        TimelineView(.periodic(from: .now, by: 10)) { ctx in
+                            Text(verbatim: FeedText.updated(ctx.date.timeIntervalSince(at))).font(.caption2).foregroundStyle(Theme.textSecondary)
+                                .accessibilityIdentifier("feed-updated")
+                        }
                     }
                 }
                 .padding([.horizontal, .bottom], Theme.Space.l)
@@ -102,7 +105,7 @@ struct FeedView: View {
             .onDisappear { model.watchStop() }
             .task {
                 // First open per launch, or back after 60 s: everyone's likes too (plan 3.2).
-                if model.feedRefreshedAt.map({ Date().timeIntervalSince($0) >= 60 }) ?? true { await model.refreshFeed() }
+                if model.feedRefreshedAt.map({ Date().timeIntervalSince($0) >= 15 }) ?? true { await model.refreshFeed() }
                 try? await Task.sleep(for: .seconds(2))           // seen once the tab was open for 2 s
                 model.markFeedSeen()
             }
@@ -204,35 +207,13 @@ struct FeedCard: View {
         CampfireCard(tint: highlight ? Theme.warn.opacity(0.14) : nil) {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(alignment: .top, spacing: Theme.Space.m) {
-                if item.userID != nil || item.isMe {
-                    PersonAvatar(avatar: item.isMe ? model.myAvatar : model.avatar(user: item.userID), name: item.name,
-                                 seed: item.userID ?? "", size: 40)
-                } else {
-                    Text(verbatim: String(item.name.prefix(1)).uppercased())
-                        .font(.headline).foregroundStyle(Theme.text)
-                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)        // a decoration: keep the letter inside its 40 pt circle
-                        .frame(width: 40, height: 40)
-                        .background(Circle().fill(highlight ? Theme.warn.opacity(0.2) : Theme.row))
-                        .accessibilityHidden(true)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: FeedText.title(item)).font(highlight ? .headline : .subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.text)
-                    if let sub = FeedText.detail(item) {
-                        Text(verbatim: sub).font(.subheadline).foregroundStyle(highlight ? Theme.warn : Theme.textSecondary)
-                    }
-                    if let s = streak {
-                        Text(verbatim: "\(s.goal.emoji) \(s.goal.name)").font(.caption).foregroundStyle(Theme.textSecondary)
-                    }
-                    if let time { Text(verbatim: time).font(.caption2).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("feed-time") }
-                }
+                FeedPostHeader(item: item, highlight: highlight)
                 Spacer(minLength: 0)
                 if highlight { FlameImage(state: .done, size: 36).accessibilityHidden(true) }
-                if let photo = item.photo, photo.showsImage {
-                    PhotoThumb(streakID: item.streakID, photo: photo, size: 56, blurred: !item.isMe)
-                }
                 FeedMoreMenu(item: item, reportingPhoto: $reportingPhoto, reportingNote: $reportingNote, confirmHide: $confirmHide)
             }
+            .contentShape(Rectangle())
+            .onTapGesture { showComments = true }                      // the post page
             // One element with the full sentence, and the heart as its own button (finding 19).
             .accessibilityElement(children: .combine)
             .accessibilityLabel(Text(verbatim: FeedText.sentence(item, streak: streak?.goal.name, time: time, likes: model.likers(item).count,
@@ -240,10 +221,18 @@ struct FeedCard: View {
                                                                  comments: model.commentCount(item))))
             .accessibilityAction(named: Text(model.iLike(item) ? tr("Unlike") : tr("Like"))) { if model.canLike(item) { model.toggleLike(item) } }
             .accessibilityAction(named: Text(tr("Who liked it"))) { showLikes = true }
+            .accessibilityAction(named: Text(tr("Open post"))) { showComments = true }
             .modifier(CardPhotoActions(item: item, opening: $openingPhoto, reportingPhoto: $reportingPhoto,
                                        reportingNote: $reportingNote, confirmHide: $confirmHide))
             .accessibilityIdentifier("feed-item")
+            if let sub = FeedText.detail(item) {
+                Text(verbatim: sub).font(.subheadline).foregroundStyle(highlight ? Theme.warn : Theme.textSecondary)
+            }
             if let photo = item.photo, let note = photo.caption { CaptionView(item: item, photo: photo, text: note) }
+            if let photo = item.photo, photo.showsImage {
+                FeedBigPhoto(item: item, photo: photo, opening: $openingPhoto)
+            }
+            if item.kind == .checkin { FeedStreakChips(item: item) }
             likeRow
             }
         }
@@ -357,6 +346,14 @@ enum FeedText {
         return text
     }
 
+    /// "Updated just now", "Updated 40 s ago", "Updated 3 min ago".
+    static func updated(_ ago: TimeInterval) -> String {
+        let s = max(0, Int(ago))
+        if s < 10 { return tr("Updated just now") }
+        if s < 60 { return tr("Updated \(String(s)) s ago") }
+        return tr("Updated \(String(s / 60)) min ago")
+    }
+
     static func likes(_ n: Int) -> String { n == 1 ? tr("1 like") : tr("\(n) likes") }
     /// "5 min. ago" in the app language.
     static func ago(_ date: Date) -> String {
@@ -370,7 +367,10 @@ enum FeedText {
     /// "9:41 AM" under a post: the item's own time, else when this phone first saw it; nil when neither is known.
     static func time(_ i: FeedItem, seen: [String: Date], language: AppLanguage = L10n.current, timeZone: TimeZone = .current) -> String? {
         let t = FeedBuilder.postTime(i, seen)
-        return t == .distantPast ? nil : DateText.shortTime(t, language: language, timeZone: timeZone)
+        guard t != .distantPast else { return nil }
+        let time = DateText.shortTime(t, language: language, timeZone: timeZone)
+        // An edited post keeps its time and says so, small, next to it (VoiceOver reads it too).
+        return i.photo?.edited == true ? time + " · " + L10n.string("edited", language: language) : time
     }
 
     static func sentence(_ i: FeedItem, streak: String?, time: String? = nil, likes n: Int = 0, mine: Bool = false, pending: Bool = false, comments: Int = 0) -> String {

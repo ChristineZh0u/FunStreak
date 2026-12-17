@@ -20,9 +20,20 @@ extension AppModel {
     /// Why someone's streak number is behind their flame, by member: mine from my phone, theirs from their published marks.
     func memberPending(_ s: SharedStreak) -> [UUID: String] {
         var out: [UUID: String] = [:]
+        let index = ResultIndex.index(data.results)
         for m in s.members where m.leftDay == nil {
             if m.memberID == AppData.meID { if isSleepWaiting(habit: m.habitID) { out[m.memberID] = "sleep" } }
-            else if let u = m.userID, let p = s.feedMarks[u]?.pending { out[m.memberID] = p }
+            else if let u = m.userID {
+                if let p = s.feedMarks[u]?.pending { out[m.memberID] = p }
+                // Their day is already tomorrow (a time zone ahead, or an older build whose day starts at midnight): the
+                // check-in is in my Feed under Today, but counts for the group's next day. Say so on the row. Up to 2 days:
+                // UTC+14 against my 4 AM day, before 4 AM here, is 2 days ahead (seen in the simulator).
+                if case .timesPerPeriod = s.goal.schedule {} else if (1...2).contains(where: {
+                    index[ResultIndex.Key(memberID: m.memberID, habitID: m.habitID, day: todayKey.adding($0))]?.isSuccess == true
+                }) {
+                    out[m.memberID] = "ahead"
+                }
+            }
         }
         return out
     }
@@ -67,19 +78,21 @@ extension AppModel {
 
     /// Pull to refresh, first open, back after 60 s: the normal sync, then everyone's likes (1 + N queries per streak).
     @MainActor
-    func refreshFeed(poller: Bool = false) async {
+    func refreshFeed(poller: Bool = false, first: Set<UUID> = []) async {
+        syncFirst.formUnion(first)
         // Owned by the model and shared: a second pull joins the first instead of cancelling it.
         if let run = feedRun { await run.value; return }
         let token = UUID()
         feedToken = token
         let run = Task { @MainActor [weak self] in
             guard let self else { return }
-            await syncGroups(force: true)
+            await syncGroups(force: true, first: syncFirst)
             if let ps = publicSync {
                 ps.skipMissingLimit = !poller                       // a pull, a push or opening the Feed asks old-build people too
                 defer { ps.skipMissingLimit = false }
                 await withSharingGate {
-                    for s in data.sharedStreaks where s.pub != nil {
+                    let all = data.sharedStreaks.filter { $0.pub != nil }
+                    for s in all.filter({ first.contains($0.id) }) + all.filter({ !first.contains($0.id) }) {
                         await ps.readReactions(s.id)
                         await ps.readComments(s.id)
                     }
@@ -101,25 +114,30 @@ extension AppModel {
 
     /// A silent push: pushes that arrive within a few seconds of each other (every like and comment of a busy streak) share ONE refresh.
     @MainActor
-    func refreshForPush() async {
+    func refreshForPush(subscription: String? = nil) async {
+        if let sid = subscription, let ps = publicSync { pushFirst.formUnion(ps.streakIDs(forSubscription: sid)) }
         if pushRun == nil {
             pushRun = Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(Self.pushCoalesce))
                 guard let self else { return }
                 pushRun = nil
-                await refreshFeed()
+                let first = pushFirst
+                pushFirst = []
+                await refreshFeed(first: first)                    // the pushed group first; the Feed updates in place
             }
         }
         await pushRun?.value
     }
-    static let pushCoalesce: TimeInterval = 5
+    /// Pushes within this many seconds share one refresh (a burst of likes); short, so one check-in shows almost at once.
+    static let pushCoalesce: TimeInterval = 2
 
     /// Can I nudge this person now (in the group, not me, not hidden, not done today, not on a break, not nudged today)?
     func canNudge(_ s: SharedStreak, member m: SharedStreakMember) -> Bool {
         guard let user = m.userID, m.leftDay == nil, let ps = publicSync, ps.canNudge(s.id, user: user) else { return false }
         let row = sharedStatus(s).currentPeriod?.progress.first { $0.memberID == m.memberID }
         guard let row, row.state == .active, !row.met else { return false }
-        return true
+        // Already checked in on their own (later) day: a nudge would ask for something they did.
+        return memberPending(s)[m.memberID] != "ahead"
     }
 
     func nudgedToday(_ s: SharedStreak, user: UserID?) -> Bool {

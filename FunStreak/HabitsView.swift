@@ -59,10 +59,7 @@ struct HabitsView: View {
                         ForEach(model.data.habits) { habit in
                             NavigationLink(value: habit.id) { HabitRow(habit: habit) }
                         }
-                        .onDelete { offsets in
-                            let ids = offsets.map { model.data.habits[$0].id }
-                            ids.forEach(model.deleteHabit)
-                        }
+
                     }
                 }
             }
@@ -92,8 +89,9 @@ struct AllHabitsView: View {
                 NavigationLink(value: AllHabitsRoute.habit(habit.id)) {
                     VStack(alignment: .leading, spacing: 4) {
                         HabitRow(habit: habit)
-                        if let s = model.sharedStreak(linkedTo: habit.id), s.endedDay == nil {
-                            Label(tr("In \(s.goal.name)"), systemImage: "person.2.fill")
+                        let groups = model.sharedStreaks(linkedTo: habit.id).map(\.goal.name)
+                        if !groups.isEmpty {
+                            Label(tr("In \(ListFormatter.localizedString(byJoining: groups))"), systemImage: "person.2.fill")
                                 .font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
                                 .accessibilityIdentifier("habit-group-badge")
                         }
@@ -155,8 +153,9 @@ struct HabitDetailView: View {
     var body: some View {
         if let habit = model.habit(habitID) {
             let done = model.isCheckedInToday(habit: habitID)
+            // Scrolls: a habit in several groups lists them all below, clear of the floating tab bar.
+            ScrollView {
             VStack(spacing: 28) {
-                Spacer()
                 Text(verbatim: "🔥 \(model.current(habit: habitID))")
                     .font(.system(size: 64, weight: .heavy, design: .rounded))
                     .contentTransition(.numericText())
@@ -198,7 +197,18 @@ struct HabitDetailView: View {
                     Text(verbatim: progressLabel(prog)).font(.callout).foregroundStyle(Theme.textSecondary)
                 }
                 Text(verbatim: bestStreakLabel(model: model, habit: habitID)).font(.headline)
-                InviteFriendsRow(habitID: habitID)
+                // "Shared with N / Invite more" speaks for one group; with several, each group's page invites.
+                if model.sharedStreaks(linkedTo: habitID).count < 2 { InviteFriendsRow(habitID: habitID) }
+                if !model.sharedStreaks(linkedTo: habitID).isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(tr("In groups")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                        InGroupsList(habitID: habitID)
+                    }
+                    .padding(Theme.Space.l)
+                    .background(RoundedRectangle(cornerRadius: Theme.Radius.chip).fill(Color("CreamRow")))
+                    .padding(.horizontal, 24)
+                    .accessibilityIdentifier("in-groups")
+                }
                 if !model.upcomingBreaks(habitID).isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(tr("Upcoming breaks")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
@@ -206,9 +216,11 @@ struct HabitDetailView: View {
                     }
                     .padding(.horizontal, 24)
                 }
-                Spacer()
             }
+            .padding(.top, Theme.Space.l)
             .frame(maxWidth: .infinity)
+            }
+            .contentMargins(.bottom, 96, for: .scrollContent)
             .campfireScreen()
             .navigationTitle(habit.name)
             .navigationBarTitleDisplayMode(.inline)
@@ -228,12 +240,13 @@ struct HabitDetailView: View {
             .confirmationDialog(tr("Delete this habit and its history?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button(tr("Delete"), role: .destructive) { model.deleteHabit(habitID); dismiss() }
             } message: {
-                if model.sharedStreak(linkedTo: habitID) != nil {
-                    Text(tr("It is in a shared streak. The streak stays, and you can link another habit or leave."))
+                let groups = model.sharedStreaks(linkedTo: habitID).map(\.goal.name)
+                if !groups.isEmpty {
+                    Text(tr("It is in \(ListFormatter.localizedString(byJoining: groups)). You stop counting there, so your friends' group streaks are affected. The groups stay, and you can link another habit or leave."))
                 }
             }
         } else {
-            ContentUnavailableView(tr("Habit not found"), systemImage: "questionmark")
+            NotAvailableView()
         }
     }
 }
@@ -255,6 +268,9 @@ struct HabitEditor: View {
 
     /// Read live: a habit in a shared streak keeps the streak's days (they must match for all friends).
     private var linked: SharedStreak? { model.sharedStreak(linkedTo: draft.habitID) }
+    private var linkedAll: [SharedStreak] { model.sharedStreaks(linkedTo: draft.habitID) }
+    /// Each person picks their own count only when every group this habit counts for uses the majority rule.
+    private var ownCount: Bool { !linkedAll.isEmpty && linkedAll.allSatisfy(\.goal.usesMajority) }
 
     var body: some View {
         Form {
@@ -285,7 +301,7 @@ struct HabitEditor: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("repeat-row")
                     // D7: in a majority group each person picks their own count; it applies at once (D2).
-                    if let g = linked?.goal, g.usesMajority, case .timesPerPeriod(let per, let n) = draft.schedule {
+                    if ownCount, case .timesPerPeriod(let per, let n) = draft.schedule {
                         Stepper(value: Binding(get: { n }, set: { draft.schedule = .timesPerPeriod(per, $0) }), in: 1...Schedule.maxTimes(per)) {
                             Text(tr("My target: \(String(n)) per \(per == .week ? tr("week") : tr("period"))"))
                         }
@@ -296,13 +312,17 @@ struct HabitEditor: View {
                 if linked != nil {
                     Text(tr("Days are shared with friends, so they can't change here.")).foregroundStyle(Theme.textSecondary)
                         .accessibilityIdentifier("repeat-locked-note")
-                    if linked?.goal.usesMajority == true, case .timesPerPeriod = draft.schedule {
+                    if ownCount, case .timesPerPeriod = draft.schedule {
                         Text(tr("Your target is yours. A change counts from now, unless you already met this week's target.")).foregroundStyle(Theme.textSecondary)
                     }
                 }
             }
             .campfireRow()
             #if !NO_SCREEN_TIME
+            if !linkedAll.isEmpty {
+                Section(tr("In groups")) { InGroupsList(habitID: draft.habitID) }
+                    .campfireRow()
+            }
             SleepSection(draft: draft)          // Screen Time is optional: the section only asks for access when the person turns a sleep habit on
             ScreenLimitSection(draft: draft, locked: linked != nil && !draft.limitOn)
             #endif

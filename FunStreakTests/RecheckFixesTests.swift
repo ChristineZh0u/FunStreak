@@ -91,7 +91,9 @@ final class SavedPostTests: XCTestCase {
     }
 
     func testThePollingBacksOff() {
-        XCTAssertEqual(AppModel.pollDelays, [30, 120, 300])
+        // Build 159: faster at first, still backing off; Low Power Mode keeps the old slow steps.
+        XCTAssertEqual(AppModel.pollDelays, [10, 20, 30, 60, 120])
+        XCTAssertEqual(AppModel.lowPowerPollDelays, [30, 120, 300])
     }
 }
 

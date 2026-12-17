@@ -255,6 +255,8 @@ struct SharedPhoto: Codable, Hashable {
     var rev: Int? = nil
     var caption: String? = nil
     var hasImage: Bool? = nil
+    /// Changed after it was posted: the Feed shows a small "edited" next to the time.
+    var edited: Bool? = nil
 
     var showsImage: Bool { hasImage != false }
 }

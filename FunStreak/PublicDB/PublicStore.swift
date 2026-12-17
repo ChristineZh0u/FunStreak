@@ -111,7 +111,12 @@ final class InMemoryPublicDB {
 
     fileprivate func locked<T>(_ body: () throws -> T) rethrows -> T { lock.lock(); defer { lock.unlock() }; return try body() }
 
+    /// Every store call (for the sync-cost tests).
+    private(set) var calls = 0
+    func resetCalls() { calls = 0 }
+
     fileprivate func takeFailure() throws {
+        calls += 1
         guard let e = failNext else { return }
         if failAfterCalls > 0 { failAfterCalls -= 1; return }
         failNext = nil

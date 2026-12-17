@@ -12,10 +12,12 @@ extension AppModel {
     /// Where a friend without the app goes (the support page; the App Store link replaces it after release).
     static let appPageURL = "https://christinezh0u.github.io/funstreak-support/"
 
-    /// One habit counts for one group: why this habit cannot be linked to another group, or nil when it can.
-    func joinLinkProblem(habit: Habit.ID) -> String? {
-        guard let s = sharedStreak(linkedTo: habit), s.endedDay == nil else { return nil }
-        return tr("This habit is already in “\(s.goal.name)”. Make a new habit for this group.")
+    /// Why this habit cannot count for the group being joined, or nil when it can. A habit may already be in other groups
+    /// (one check-in counts for each); it must have a compatible schedule (daily with daily, the same weekdays, weekly with
+    /// weekly, the same every-N), and a Screen Time limit habit stays personal.
+    func joinLinkProblem(habit: Habit.ID, goal: SharedStreakGoal) -> String? {
+        guard let h = self.habit(habit) else { return nil }
+        return SharedStreakPeriods.isCompatible(h, goal) ? nil : tr("This habit has a different schedule. Make a new habit for this group.")
     }
 
     var hasPublicStreaks: Bool { data.sharedStreaks.contains { $0.pub != nil } }
@@ -48,7 +50,7 @@ extension AppModel {
     /// - myTarget: D7, my own count for a new habit on a times-per-period goal (nil: the goal's).
     func finishPublicJoin(linking habit: Habit.ID?, myTarget: Int? = nil) async {
         guard let p = pendingPublicJoin, let ps = publicSync else { return }
-        if let habit, let problem = joinLinkProblem(habit: habit) { joinError = problem; return }
+        if let habit, let problem = joinLinkProblem(habit: habit, goal: p.goal) { joinError = problem; return }
         let id: Habit.ID
         if let habit { id = habit } else {
             var schedule = p.goal.schedule
@@ -105,9 +107,9 @@ extension AppModel {
 
     /// Reconcile every public-DB streak (called from `syncGroups`).
     @MainActor
-    func syncPublicStreaks() async {
-        guard let ps = publicSync, hasPublicStreaks, remoteConfig?.syncEnabled != false, !UITestSeed.active else { return }
-        let failures = await withSharingGate { await ps.reconcileAll() }
+    func syncPublicStreaks(first: Set<UUID> = []) async {
+        guard let ps = publicSync, hasPublicStreaks, remoteConfig?.syncEnabled != false, !UITestSeed.active || Self.realSyncInDemo else { return }
+        let failures = await withSharingGate { await ps.reconcileAll(first: first) }
         let realEntry = failures.first { _, e in
             if Self.isCancellation(e) { return false }              // our own cancel is never a banner
             if let b = e as? BackendError { return !b.isTransient && b != .notSignedIn }
@@ -116,6 +118,15 @@ extension AppModel {
         }
         if let (id, real) = realEntry { sharingError = Self.message(for: real); sharingDetail = DebugReport.describe(real); sharingErrorStreak = id }
         else { sharingError = nil; sharingDetail = nil; sharingErrorStreak = nil }      // a good refresh clears a stale error
+    }
+
+    /// The Debug friend demo syncs for real (on its in-memory store); every other UI-test seed never does.
+    static var realSyncInDemo: Bool {
+        #if DEBUG
+        return DebugFriendDemo.active
+        #else
+        return false
+        #endif
     }
 
     /// A cancelled call (a Swift cancel, or CloudKit's code 20) is not a failure the person should see.

@@ -320,11 +320,14 @@ final class PublicStreakSync {
     // MARK: Reconcile
 
     @discardableResult
-    func reconcileAll() async -> [UUID: Error] {
+    /// `first`: the groups that just changed here (my check-in) or that a push named: done before the others, so a check-in
+    /// reaches its group (and a friend's reaches me) without waiting behind every other group.
+    func reconcileAll(first: Set<UUID> = []) async -> [UUID: Error] {
         await flushDeletes()
         var failures: [UUID: Error] = [:]
         let signedIn = try? await store.currentUser()
-        for s in local.snapshot.sharedStreaks where s.pub != nil {
+        let all = local.snapshot.sharedStreaks.filter { $0.pub != nil }
+        for s in all.filter({ first.contains($0.id) }) + all.filter({ !first.contains($0.id) }) {
             // Another iCloud account is signed in: nothing of this streak is read or written under it (no cross-account leak).
             if let signedIn, let mine = s.pub?.myUserID, mine != signedIn {
                 otherAccountStreaks.insert(s.id)
@@ -359,6 +362,24 @@ final class PublicStreakSync {
         await subscribeLogged(tag: k.commentTag, kind: "comment")
         await subscribeLogged(tag: k.photoTag, kind: "photo")
     }
+    /// The groups a silent push is about ("ss-<tag>" for member, react, comment and photo tags).
+    func streakIDs(forSubscription sid: String) -> Set<UUID> {
+        guard sid.hasPrefix("ss-") else { return [] }
+        let tag = String(sid.dropFirst(3))
+        var out = Set<UUID>()
+        for s in local.snapshot.sharedStreaks {
+            guard let pub = s.pub, let k = try? streakKey(s.id, generation: pub.generation) else { continue }
+            if [k.tag, k.reactTag, k.commentTag, k.photoTag].contains(tag) { out.insert(s.id) }
+        }
+        return out
+    }
+
+    /// After a post: my member record (which lists the post) goes out now, not with the next sync round.
+    func publishNow(_ id: UUID) async {
+        guard streak(id)?.pub?.joinState == .joined else { return }
+        try? await cloudStep(.publish) { try await publishMine(id) }
+    }
+
     func unsubscribeData(_ k: StreakKey) async {
         for tag in [k.tag, k.reactTag, k.commentTag, k.photoTag] { try? await store.unsubscribe(tag: tag) }
     }

@@ -5,15 +5,25 @@ import SwiftUI
 struct FeedCommentsSheet: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    let item: FeedItem
+    /// The item as the Feed had it. The page shows `item` below: the same with today's copy of the post (after an edit or a delete).
+    private let opened: FeedItem
+    init(item: FeedItem) { opened = item }
+    private var item: FeedItem {
+        guard let p = opened.photo else { return opened }
+        var i = opened
+        i.photo = model.livePhoto(opened.streakID, name: p.name)
+        return i
+    }
     @State private var draft = ""
     @State private var notice: String?
     @State private var showRules = false
     @State private var reporting: FeedCommentRow?
     @State private var hiding: FeedCommentRow?
+    @State private var deleting: FeedCommentRow?
     @State private var revealed = Set<String>()
     @FocusState private var focused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var openingPhoto = false
 
     private var rows: [FeedCommentRow] { model.comments(item) }
     private var count: Int { draft.count }
@@ -22,8 +32,23 @@ struct FeedCommentsSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Text(verbatim: FeedText.title(item)).font(.headline).foregroundStyle(Theme.text)
-                    if let sub = FeedText.detail(item) { Text(verbatim: sub).font(.subheadline).foregroundStyle(Theme.textSecondary) }
+                    VStack(alignment: .leading, spacing: Theme.Space.m) {
+                        FeedPostHeader(item: item)
+                        if let sub = FeedText.detail(item) { Text(verbatim: sub).font(.subheadline).foregroundStyle(Theme.textSecondary) }
+                        if let photo = item.photo, let note = photo.caption { CaptionView(item: item, photo: photo, text: note) }
+                        if let photo = item.photo, photo.showsImage {
+                            FeedBigPhoto(item: item, photo: photo, height: 420, opening: $openingPhoto)
+                        }
+                        if item.kind == .checkin { FeedStreakChips(item: item) }
+                        HStack(spacing: Theme.Space.l) {
+                            Label(FeedText.likes(model.likers(item).count), systemImage: model.iLike(item) ? "heart.fill" : "heart")
+                                .foregroundStyle(model.iLike(item) ? Theme.warn : Theme.textSecondary)
+                            Label(FeedText.comments(rows.count), systemImage: "bubble.left").foregroundStyle(Theme.textSecondary)
+                        }
+                        .font(.subheadline.monospacedDigit())
+                        .accessibilityElement(children: .combine)
+                    }
+                    .padding(.vertical, Theme.Space.s)
                 }
                 .campfireRow()
                 Section {
@@ -32,14 +57,24 @@ struct FeedCommentsSheet: View {
                             .accessibilityIdentifier("comment-empty")
                     }
                     ForEach(rows) { row in commentRow(row) }
+                } header: {
+                    Text(tr("Comments (\(String(rows.count)))")).font(.headline).foregroundStyle(Theme.text).textCase(nil)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 .campfireRow()
             }
             .campfireScreen()
-            .navigationTitle(tr("Comments"))
+            .navigationTitle(tr("Post details"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } }
+                // My own post only: Edit caption, Change photo, Take back check-in, Delete post.
+                if let photo = item.photo, item.isMe, MyPostMenu.applies(model, streakID: item.streakID, photo: photo) {
+                    ToolbarItem(placement: .topBarLeading) { MyPostMenu(streakID: item.streakID, photo: photo) { dismiss() } }
+                }
+            }
             .safeAreaInset(edge: .bottom) { composer }
+            .sheet(isPresented: $openingPhoto) { if let photo = item.photo { PhotoViewer(streakID: item.streakID, photo: photo).environmentObject(model) } }
             .sheet(isPresented: $showRules) {
                 PhotoRulesSheet { model.acceptPhotoRules(); showRules = false; send() }
             }
@@ -57,6 +92,10 @@ struct FeedCommentsSheet: View {
                 }
                 Button(SharingTexts.no, role: .cancel) { hiding = nil }
             } message: { Text(tr("You will not see their photos or comments in any shared streak on this phone.")) }
+            .alert(tr("Delete this comment?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+                Button(tr("Delete"), role: .destructive) { if let r = deleting { model.deleteComment(item, comment: r.id) }; deleting = nil }
+                Button(tr("Cancel"), role: .cancel) { deleting = nil }
+            } message: { Text(tr("It goes for everyone in the group.")) }
         }
         .presentationDetents([.large])
     }
@@ -89,16 +128,16 @@ struct FeedCommentsSheet: View {
         .accessibilityLabel(Text(verbatim: hidden ? "\(name), \(tr("Hidden comment"))" : "\(name), \(row.text)"))
         .accessibilityIdentifier("comment-row")
         .contextMenu { actions(row) }
-        .accessibilityAction(named: Text(tr("Delete comment"))) { if row.mine { model.deleteComment(item, comment: row.id) } }
+        .accessibilityAction(named: Text(tr("Delete comment"))) { if row.mine { deleting = row } }
         .accessibilityAction(named: Text(tr("Report comment"))) { if !row.mine { reporting = row } }
         .accessibilityAction(named: Text(tr("Hide \(name)"))) { if !row.mine { hiding = row } }
-        .swipeActions(edge: .trailing) { actions(row) }
+
     }
 
     @ViewBuilder
     private func actions(_ row: FeedCommentRow) -> some View {
         if row.mine {
-            Button(role: .destructive) { model.deleteComment(item, comment: row.id) } label: { Label(tr("Delete comment"), systemImage: "trash") }
+            Button(role: .destructive) { deleting = row } label: { Label(tr("Delete comment"), systemImage: "trash") }
         } else {
             Button { reporting = row } label: { Label(tr("Report comment"), systemImage: "exclamationmark.bubble") }
             Button(role: .destructive) { hiding = row } label: { Label(tr("Hide \(model.commentAuthor(row, in: item.streakID))"), systemImage: "eye.slash") }
@@ -111,6 +150,9 @@ struct FeedCommentsSheet: View {
             // At the largest text sizes the field and Send stack, so neither is squeezed.
             (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s))
                                           : AnyLayout(HStackLayout(alignment: .bottom, spacing: Theme.Space.s))) {
+                if !typeSize.isAccessibilitySize {
+                    PersonAvatar(avatar: model.myAvatar, name: tr("You"), seed: "me", size: 36).padding(.bottom, 6)
+                }
                 TextField(tr("Add a comment"), text: $draft, axis: .vertical)
                     .lineLimit(1...4)
                     .focused($focused)
@@ -124,6 +166,7 @@ struct FeedCommentsSheet: View {
                     .accessibilityIdentifier("feed-comment-field")
                 Button(tr("Send")) { attemptSend() }
                     .buttonStyle(.campfirePrimary)
+                    .fixedSize()
                     .frame(minWidth: 44, minHeight: 44)
                     .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || !model.canComment(item))
                     .accessibilityIdentifier("feed-send")

@@ -44,14 +44,17 @@ extension AppModel {
     /// already part of it), so members get it on their next sync and older builds read it too. The owner's own habit keeps
     /// its name. No new field, no schema change.
     @discardableResult
-    func renameSharedStreak(_ id: UUID, to raw: String) -> RenameResult {
+    func renameSharedStreak(_ id: UUID, to raw: String, emoji: String? = nil) -> RenameResult {
         guard let s = sharedStreak(id) else { return .notOwner }
         if let pub = s.pub, !(pub.isOwner && pub.joinState == .joined) { return .notOwner }
         let name = Limits.clean(raw, max: Self.sharedNameMax).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return .empty }
         if CommentFilter.blocks(name) { return .filtered }
-        guard name != s.goal.name else { return .ok }
-        commit { d in if let i = d.sharedStreaks.firstIndex(where: { $0.id == id }) { d.sharedStreaks[i].goal.name = name } }
+        let e = emoji.map { $0.isEmpty ? s.goal.emoji : String($0.prefix(4)) } ?? s.goal.emoji
+        guard name != s.goal.name || e != s.goal.emoji else { return .ok }
+        commit { d in
+            if let i = d.sharedStreaks.firstIndex(where: { $0.id == id }) { d.sharedStreaks[i].goal.name = name; d.sharedStreaks[i].goal.emoji = e }
+        }
         scheduleSharingSync()
         return .ok
     }
@@ -64,6 +67,14 @@ extension AppModel {
     /// The shared streak a habit is linked to (one per habit in v1).
     func sharedStreak(linkedTo habit: Habit.ID) -> SharedStreak? {
         data.sharedStreaks.first { s in s.members.contains { $0.memberID == AppData.meID && $0.habitID == habit && $0.leftDay == nil } }
+    }
+
+    /// Every group this habit counts for (one habit may feed several groups; each group judges its own majority from the same
+    /// day results, docs/MULTI_GROUP_HABIT_PLAN.md). Ended groups are left out.
+    func sharedStreaks(linkedTo habit: Habit.ID) -> [SharedStreak] {
+        data.sharedStreaks.filter { s in
+            s.endedDay == nil && s.members.contains { $0.memberID == AppData.meID && $0.habitID == habit && $0.leftDay == nil }
+        }
     }
 
     /// Makes a shared streak from one of my habits: the goal copies its name, emoji and schedule. I am the creator.
@@ -145,7 +156,7 @@ extension AppModel {
     /// My habit for this shared streak was deleted (or I want another): link a compatible one instead.
     func relinkSharedStreak(_ id: UUID, habit: Habit.ID) {
         guard let s = sharedStreak(id), let h = self.habit(habit), SharedStreakPeriods.isCompatible(h, s.goal),
-              sharedStreak(linkedTo: habit) == nil else { return }
+              !sharedStreaks(linkedTo: habit).contains(where: { $0.id == id }) else { return }
         commit { d in
             guard let i = d.sharedStreaks.firstIndex(where: { $0.id == id }),
                   let m = d.sharedStreaks[i].members.lastIndex(where: { $0.memberID == AppData.meID && $0.leftDay == nil }) else { return }

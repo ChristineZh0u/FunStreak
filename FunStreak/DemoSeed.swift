@@ -1,3 +1,4 @@
+import UIKit
 #if DEBUG
 import Foundation
 
@@ -83,12 +84,12 @@ enum DemoSeed {
                                                      agreementKey: Data(count: 32), state: .approved, joinedAt: Date().addingTimeInterval(-600),
                                                      joinDay: today, timeZoneID: tz.identifier))
         readTogether.photos = [
-            SharedPhoto(userID: "_mia", day: today, name: "demo-n1", gen: 1, createdAt: Date().addingTimeInterval(-2 * 3600), rev: 1,
-                        caption: "Finished chapter 3 on the bus 🚌", hasImage: false),
+            SharedPhoto(userID: "_mia", day: today, name: "demo-img-dual", gen: 1, createdAt: Date().addingTimeInterval(-2 * 3600), rev: 1,
+                        caption: "Finished chapter 3 on the bus 🚌", hasImage: true),
             SharedPhoto(userID: "_kai", day: today.adding(-1), name: "demo-n2", gen: 1, createdAt: Date().addingTimeInterval(-26 * 3600), rev: 1,
                         caption: "Short one today, but it counts!", hasImage: false),
-            SharedPhoto(userID: "_ava", day: today, name: "demo-n3", gen: 1, createdAt: Date().addingTimeInterval(-40 * 60), rev: 1,
-                        caption: "Day 99 📚 one more for 100!", hasImage: false),
+            SharedPhoto(userID: "_ava", day: today, name: "demo-img-back", gen: 1, createdAt: Date().addingTimeInterval(-40 * 60), rev: 1,
+                        caption: "Day 99 📚 one more for 100!", hasImage: true),
         ]
         var sleepTogether = streak("Bed by 11", emoji: "😴", mine: sleep, days: [
             "_mia": Array(1...5), "_kai": [1, 2, 4], "_sam": [1, 2, 3], "_lena": Array(1...6), "_ava": Array(1...6)], status: .passed, settled: true)
@@ -126,8 +127,11 @@ enum DemoSeed {
                                                 agreementKey: Data(count: 32), state: .approved, joinedAt: Date().addingTimeInterval(-86400),
                                                 joinDay: workoutLeo.joinDay, timeZoneID: tz.identifier))
 
+        // One habit in two groups (docs/MULTI_GROUP_HABIT_PLAN.md): "Bed by 11" also counts for "Work Friends".
+        let workFriends = streak("Work Friends", emoji: "🌙", mine: sleep, days: ["_mia": [1, 2, 3], "_lena": [1, 2]],
+                                 status: .passed, settled: true, startDay: today.adding(-4), only: ["_mia", "_lena"])
         var data = AppData(habits: [read, sleep, water, gym], groups: [], results: results)
-        data.sharedStreaks = [readTogether, sleepTogether, workout]
+        data.sharedStreaks = [readTogether, sleepTogether, workFriends, workout]
         data.exceptions = exceptions
         data.savesInitialized = true
         data.photoRulesAccepted = true
@@ -172,6 +176,13 @@ enum DemoSeed {
             d.sharedStreaks[i].reactions["_lena", default: [:]][myItem] = FeedLike(on: true, v: 1, at: Date().addingTimeInterval(-4 * 3600), itemDay: yesterday)
             d.sharedStreaks[i].reactions["_kai", default: [:]][miaItem] = FeedLike(on: true, v: 1, at: Date().addingTimeInterval(-1800), itemDay: m.todayKey)
         }
+    }
+}
+extension DemoSeed {
+    /// Demo photos for screenshots (Debug only; real photos come sealed from the public database).
+    static func photo(_ p: SharedPhoto) -> UIImage? {
+        guard p.name.hasPrefix("demo-img"), let back = UIImage(named: p.name == "demo-img-dual" ? "hero-evening" : "hero-day") else { return nil }
+        return DualPhotoCompositor.compose(back: back, selfie: p.name == "demo-img-dual" ? UIImage(named: "avatar_04") : nil)
     }
 }
 #endif

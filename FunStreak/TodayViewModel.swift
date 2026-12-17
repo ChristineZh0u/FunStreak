@@ -433,7 +433,8 @@ struct TodayViewModel {
             }
             return SharedLine(id: r.memberID, name: r.name, isMe: r.memberID == AppData.meID, kind: kind, met: r.met, mark: mark, streak: streak,
                               avatar: s.members.first { $0.memberID == r.memberID }?.avatar,
-                              unit: Unit(s.goal.schedule.period), pending: r.met ? pending[r.memberID] : nil)
+                              unit: Unit(s.goal.schedule.period),
+                              pending: r.state == .joining && r.met ? "joining" : (r.met || pending[r.memberID] == "ahead" ? pending[r.memberID] : nil))
         }
         let ordered = lines.filter(\.isMe) + lines.filter { !$0.isMe }
         var total: (Int, Int)?
@@ -458,7 +459,6 @@ struct TodayViewModel {
 
     /// Every shared streak, as cards in the user's order (the caller shows 3 and "See all").
     /// Including ended ones (read-only history), for the "See all" list.
-    var allSharedCards: [SharedCard] { model.todaySharedStreaks.map { Self.sharedCard($0, model: model) } }
 
     var hasEndedShared: Bool { model.todaySharedStreaks.contains { $0.endedDay != nil } }
 
@@ -507,8 +507,17 @@ struct TodayViewModel {
         return tr("Nobody has joined \(s.goal.name) yet")
     }
 
-    /// More shared streaks than the ones on Today (merged into habit cards, or ended): "See all" has them.
-    var hasMoreShared: Bool { model.todaySharedStreaks.count > sharedCards.count }
+    /// A group with no card under Today > Groups, shown as a plain row there.
+    struct OtherGroup: Identifiable, Equatable { var id: UUID; var title: String; var note: String }
+
+    /// Groups that get no card under Groups: ended, no habit linked on this phone, a request waiting, or an answer.
+    var otherGroups: [OtherGroup] {
+        let shown = Set(groupCards.map(\.id))
+        return model.todaySharedStreaks.filter { !shown.contains($0.id) }.map { s in
+            OtherGroup(id: s.id, title: "\(s.goal.emoji) \(s.goal.name)",
+                       note: s.endedDay != nil ? tr("Ended") : needsText(s, Self.sharedCard(s, model: model)))
+        }
+    }
 }
 
 extension TodayModeling {
@@ -560,10 +569,14 @@ extension TodayViewModel {
     /// One card per running group I am in, in the order of my habits.
     var groupCards: [GroupCard] {
         let me = model.myMemberID()
-        return model.todayHabits.compactMap { h -> GroupCard? in
-            guard let s = model.todaySharedStreaks.first(where: { s in
+        return model.todayHabits.flatMap { h -> [GroupCard] in
+            model.todaySharedStreaks.filter { s in
                 s.endedDay == nil && s.members.contains { $0.memberID == me && $0.habitID == h.id && $0.leftDay == nil }
-            }) else { return nil }
+            }.map { s in groupCard(s, habit: h) }
+        }
+    }
+
+    private func groupCard(_ s: SharedStreak, habit h: Habit) -> GroupCard {
             let st = model.sharedStatus(s)
             let shared = Self.sharedCard(s, st, streaks: model.memberStreaks(s), now: model.todayNow)
             var weekly = false
@@ -572,7 +585,6 @@ extension TodayViewModel {
             return GroupCard(shared: shared, habit: groupHabitCard(h), members: shared.lines.count,
                              status: GroupStatus.make(state: shared.state, tally: shared.tally, now: model.todayNow, deadline: deadline),
                              weekly: weekly)
-        }
     }
 
     /// "3 groups · Daily streaks together".

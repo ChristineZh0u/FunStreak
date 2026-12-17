@@ -267,6 +267,23 @@ extension TodayViewModelTests {
         XCTAssertEqual(card.current, 8)
     }
 
+    /// The hourglass uses each member's own saved zone, not the reader's: 23:00 in Shanghai is 07:00 in LA.
+    func testTheHourglassUsesEachMembersOwnZone() {
+        var s = streak(.daily)
+        let kai = UUID(), sam = UUID(), habit = UUID()
+        let d = LocalDay(year: 2026, month: 12, day: 2)
+        s.members = [SharedStreakMember(memberID: kai, userID: "Kai", name: "Kai", habitID: habit, joinDay: s.createdDay, isCreator: true, timeZoneID: "Asia/Shanghai"),
+                     SharedStreakMember(memberID: sam, userID: "Sam", name: "Sam", habitID: habit, joinDay: s.createdDay, isCreator: false, timeZoneID: "America/Los_Angeles")]
+        let eval = PeriodEvaluation(period: SharedStreakPeriod(start: d, end: d), outcome: .open, isFinal: false, allMet: false,
+                                    progress: [row(kai, "Kai", .active, done: 0, target: 1), row(sam, "Sam", .active, done: 0, target: 1)])
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        let now = c.date(from: DateComponents(year: 2026, month: 12, day: 2, hour: 23))!
+        let card = TodayViewModel.sharedCard(s, SharedStreakStatus(state: .active, current: 5, best: 5, currentPeriod: eval, waitingOn: []),
+                                             streaks: [kai: 5, sam: 5], now: now)
+        XCTAssertEqual(card.lines.first { $0.id == kai }?.mark, .hourglass, "Kai's day ends in 1 h, in Shanghai")
+        XCTAssertEqual(card.lines.first { $0.id == sam }?.mark, StreakMark.none, "Sam's day has 17 h left, in LA")
+    }
+
     func testSharedCardShowsAPersonOnceAfterARejoinAndHasNoTotalForDayGoals() {
         let s = streak(.daily)
         let old = UUID(), new = UUID()
@@ -324,7 +341,6 @@ extension TodayViewModelTests {
         XCTAssertEqual(badge?.met, 2)
         XCTAssertEqual(badge?.counted, 3)
         XCTAssertTrue(vm.sharedCards.isEmpty, "the same streak is not shown a second time")
-        XCTAssertTrue(vm.hasMoreShared, "See all still lists it")
     }
 
     func testAStreakThatNeedsSomethingKeepsItsSectionCardAndHasNoBadge() {

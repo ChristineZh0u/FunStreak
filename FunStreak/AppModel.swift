@@ -49,8 +49,11 @@ final class AppModel: ObservableObject, LocalStore {
     var syncToken = UUID()                                    // which sync run owns `syncRun` (see the watchdog in syncGroups)
     var feedToken = UUID()
     var pushRun: Task<Void, Never>?                           // a silent push waiting a few seconds to join the others
+    var pushFirst: Set<UUID> = []                             // the groups the waiting pushes named
     /// A shared streak the Today screen should open (set after a join, also on a cold launch).
     @Published var openSharedID: UUID?
+    /// A new personal habit was just saved: Today shows Personal (it is hidden under Groups).
+    @Published var openHabitID: UUID?
     /// Join notifications: the question to show now, the one waiting for a sheet to close, and whether the system has them off.
     @Published var notifyPrompt: NotifyMoment?
     @Published var pendingNotify: NotifyMoment?
@@ -71,6 +74,11 @@ final class AppModel: ObservableObject, LocalStore {
     /// The sync that is running now (owned by the model, not by a screen) and whether another was asked for meanwhile.
     var syncRun: Task<Void, Never>?
     var syncAgain = false
+    /// Groups to sync before the others in the next round (my check-in's groups, a push's group).
+    var syncFirst: Set<UUID> = []
+    /// A check-in waiting to reach its group(s): when it was tapped (the debug report says how long it took).
+    @Published var checkInSendingSince: Date?
+    @Published var lastCheckInSentAt: Date?
     var feedRun: Task<Void, Never>?
     /// Light polling while a sharing screen is open (watchers), with backoff; and the remote switch (see RemoteConfig).
     var pollTask: Task<Void, Never>?
@@ -568,7 +576,9 @@ final class AppModel: ObservableObject, LocalStore {
         // "Going to bed" after the phone was already used past the limit tonight: say so first; the person may still tap.
         if !confirmed, !isUndo, sleepAlreadyFailedTonight(habit) { sleepTapWarning = habit; return }
         let shared = member == AppData.meID ? sharedStreak(linkedTo: habit) : nil
-        let sharedBefore = shared.map(sharedStatus)
+        // One habit may count for several groups: each group's banner and today's post are checked on its own.
+        let linkedGroups = member == AppData.meID ? sharedStreaks(linkedTo: habit) : []
+        let before = Dictionary(uniqueKeysWithValues: linkedGroups.map { ($0.id, sharedStatus($0)) })
         commit { d in
             if let i = d.results.firstIndex(where: { $0.habitID == habit && $0.memberID == member && $0.day == day }) {
                 guard !d.results[i].settled else { return }   // a settled night can't be changed by a tap
@@ -606,19 +616,25 @@ final class AppModel: ObservableObject, LocalStore {
         }
         if isUndo { deletePersonal(habit: habit, day: day) }     // taking the check-in back deletes its personal post
         // Taking a check-in back takes its photo back too (the record is deleted, not left on the server).
-        if isUndo, let shared, let ps = publicSync {
-            Task { @MainActor [weak self] in await self?.withSharingGate { await ps.removePhoto(shared.id, day: day) } }
+        if isUndo, let ps = publicSync, !linkedGroups.isEmpty {
+            let ids = linkedGroups.map(\.id)
+            Task { @MainActor [weak self] in for id in ids { await self?.withSharingGate { await ps.removePhoto(id, day: day) } } }
         }
         settleSharedLedgers()
-        if let shared, let sharedBefore, let now = sharedStreak(shared.id) {
+        if !isUndo, !linkedGroups.isEmpty, publicSync != nil, linkedGroups.contains(where: { $0.pub != nil }) {
+            checkInSendingSince = checkInSendingSince ?? now()
+        }
+        var shown = false
+        for g in linkedGroups {
+            guard let b = before[g.id], let now = sharedStreak(g.id) else { continue }
             let after = sharedStatus(now)
-            if let done = SharedCompletion.detect(streak: now, before: sharedBefore, after: after, me: AppData.meID) {
-                sharedCompletion = done
-            } else if sharedCompletion?.streakID == shared.id, !(after.currentPeriod?.allMet ?? false) {
+            if let done = SharedCompletion.detect(streak: now, before: b, after: after, me: AppData.meID) {
+                if !shown { sharedCompletion = done; shown = true }          // one banner: the first group that completed
+            } else if sharedCompletion?.streakID == g.id, !(after.currentPeriod?.allMet ?? false) {
                 sharedCompletion = nil                     // an undo takes the moment back
             }
         }
-        scheduleSharingSync()
+        scheduleSharingSync(first: Set(linkedGroups.map(\.id)))
     }
 
     // MARK: Streak saves (the ice-flame pool)

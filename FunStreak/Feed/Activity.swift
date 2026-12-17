@@ -320,7 +320,10 @@ extension AppModel {
             approved[s.id] = Set(pub.roster.filter { $0.state == .approved }.map(\.userID))
             names[s.id] = s.goal.name
         }
-        return ActivityBuilder.postEvents(feedItems.filter { $0.kind == .checkin }, approved: approved, streakNames: names,
+        // A friend in two of my groups with one habit: one "checked in" note, not one per group.
+        var once = Set<String>()
+        let items = feedItems.filter { $0.kind == .checkin }.filter { once.insert("\($0.userID ?? "-")|\($0.day)|\($0.habitID?.uuidString ?? "-")").inserted }
+        return ActivityBuilder.postEvents(items, approved: approved, streakNames: names,
                                           hidden: Set(data.hiddenPhotoCreators), seen: data.feedFirstSeen, today: todayKey, now: currentTime)
     }
 
@@ -371,7 +374,8 @@ extension AppModel {
     @MainActor
     func notifyAboutActivity() async {
         guard hasPublicStreaks else { return }
-        let events = activityEvents + newPostEvents() + nudgeEvents()
+        var nudgedBy = Set<UserID>()                                         // one nudge note per friend, whatever the group
+        let events = activityEvents + newPostEvents() + nudgeEvents().filter { nudgedBy.insert($0.userID).inserted }
         var state = (UserDefaults.standard.data(forKey: Self.stateKey)).flatMap { try? JSONDecoder().decode(ActivityNotifier.State.self, from: $0) } ?? .init()
         let notes = ActivityNotifier.plan(events: events, state: &state, now: currentTime, enabled: true,
                                           appActive: UIApplication.shared.applicationState == .active,
