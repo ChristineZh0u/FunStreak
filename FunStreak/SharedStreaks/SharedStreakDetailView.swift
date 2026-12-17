@@ -46,7 +46,7 @@ struct SharedStreakDetailView: View {
             if let s = model.sharedStreak(streakID) {
                 content(s, model.sharedStatus(s))
             } else {
-                ContentUnavailableView(tr("Not found"), systemImage: "questionmark")
+                NotAvailableView()
             }
         }
         .background(Theme.page.ignoresSafeArea())

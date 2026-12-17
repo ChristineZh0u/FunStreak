@@ -52,6 +52,8 @@ final class AppModel: ObservableObject, LocalStore {
     var pushFirst: Set<UUID> = []                             // the groups the waiting pushes named
     /// A shared streak the Today screen should open (set after a join, also on a cold launch).
     @Published var openSharedID: UUID?
+    /// A new personal habit was just saved: Today shows Personal (it is hidden under Groups).
+    @Published var openHabitID: UUID?
     /// Join notifications: the question to show now, the one waiting for a sheet to close, and whether the system has them off.
     @Published var notifyPrompt: NotifyMoment?
     @Published var pendingNotify: NotifyMoment?

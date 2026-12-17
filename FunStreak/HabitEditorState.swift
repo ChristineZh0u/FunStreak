@@ -55,6 +55,7 @@ final class HabitEditorState: ObservableObject {
             }
         }
         let wasSleep = model.habit(habitID)?.sleep != nil
+        let isNew = model.habit(habitID) == nil
         let habit = Habit(id: habitID,
                           name: name.trimmingCharacters(in: .whitespaces),
                           emoji: emoji.isEmpty ? "⭐️" : emoji,
@@ -68,6 +69,7 @@ final class HabitEditorState: ObservableObject {
            let s = model.createSharedStreak(habit: habit.id, startDay: model.pickedDay(sharedStart)) {
             model.openSharedID = s.id                    // Today switches to Groups and opens it, with "Invite people"
         }
+        else if isNew && model.sharedStreak(linkedTo: habit.id) == nil { model.openHabitID = habit.id }
         problem = model.syncMonitoring(for: habit, selection: selection)
         // A sleep habit's phone check is optional: no access or no apps chosen yet never keeps the editor open. The bedtime
         // and wake time are saved, and the Sleep section and the Today card say the check is off.

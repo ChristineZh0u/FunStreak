@@ -246,7 +246,7 @@ struct HabitDetailView: View {
                 }
             }
         } else {
-            ContentUnavailableView(tr("Habit not found"), systemImage: "questionmark")
+            NotAvailableView()
         }
     }
 }

@@ -5815,22 +5815,6 @@
         }
       }
     },
-    "Habit not found" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Habit not found"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "找不到这个习惯"
-          }
-        }
-      }
-    },
     "Habits" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7712,22 +7696,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今天无需打卡。"
-          }
-        }
-      }
-    },
-    "Not found" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not found"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "找不到"
           }
         }
       }
@@ -15228,6 +15196,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已打卡"
+          }
+        }
+      }
+    },
+    "This is not available any more" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is not available any more"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里的内容已经没有了"
+          }
+        }
+      }
+    },
+    "Go back" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
           }
         }
       }
